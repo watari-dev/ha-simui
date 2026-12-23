@@ -3,31 +3,40 @@
 Presets are **editable starting points**, not fixed layouts. Onboarding = pick a preset → it
 lays out *your* real devices → you edit. Auto-generate is one preset among several. Each preset
 is just **data**: an ordered list of Blocks ([`FRAMEWORK.md`](FRAMEWORK.md)) bound to entities
-resolved from the area/entity registry. Specs below cite real patterns from
-[`INSPIRATION.md`](INSPIRATION.md) but are written to **generalize** — they must look right
-whether a home has 3 lights or 280 ([`AGENTS.md`](AGENTS.md): templates for other people).
+resolved from the area/entity registry. They must look right whether a home has 3 lights or 280
+([`AGENTS.md`](../AGENTS.md): templates for other people).
+
+The builders are in `src/dashboard/presets/`. This page says what each surface is meant to be. The
+builder is what it does now.
 
 > **Degradation is part of every spec.** A preset that only looks good on a 6,000-entity home
 > is a failure. Every surface states how it scales down.
 
-## Gallery (planned)
+## Gallery
 
 | Preset | For | Core idea |
 |---|---|---|
-| **Home summary** | everyone (the landing) | status strip → favorites → category launcher → live status → security |
+| **Home summary** | everyone (the landing) | status strip → rooms → scenes → category launcher → security |
 | **Lights** (category) | everyone | all lights, grouped by room, group-entity leads |
+| **Media** (category) | most | now playing with transport, then a list of speakers and displays |
 | **Climate** (category) | most | feature-control tiles (mode + setpoint inline) |
 | **Sensors** (category) | most | binary → status tiles; numeric → sparklines; summary-first |
 | **Power** (category) | metered homes | merged generation + consumption; sparkline wall |
+| **Security** (category) | most | a status board with unsecured things first, plus an attention strip |
 | **Server / Homelab** | homelab owners | node vitals · VM/container control · ZFS · backups · launchpad |
-| *Minimal / Family hub / Wall tablet* | (later) | density/role variants of the above |
+
+Scenes and System have no builder. They use the fallback surface in `CategoryView.tsx`.
+
+Six **page templates** are in the editor's template gallery (`src/editor/templates/templates.ts`):
+Minimal, Standard home, Family hub, Wall tablet, Power user, By category.
 
 ---
 
 ## 1. Home summary
 
-The landing surface — a vertical **priority feed**, not a card grid
-([`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14). Proven against the real `Home` view.
+The landing surface ([`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14). Since 0.5.0-beta.1 it is
+**room-first**: under the status strip, each room shows its own device tiles (`RoomSection.tsx`). The
+blocks below come after the rooms.
 
 **StatusStrip (chrome):**
 - Presence + weather + commute (StatusTile/entity badges).
@@ -109,8 +118,8 @@ entity a stable color identity across its charts.
 
 ## 5. Power (category surface)
 
-Answers the Energy-vs-Power question: **merged**. The real config puts generation and
-consumption on one chart.
+Energy and Power are **one surface**. With solar and a battery or grid sensor it also shows an
+energy-flow diagram (`components/EnergyFlow.tsx`).
 
 **Blocks:**
 1. **Flow HeroBlock / ChartBlock** — solar (area) under load (line), dual-axis if needed, 24h,
@@ -129,7 +138,7 @@ single-series consumption. No battery → drop that series.
 A standout surface stock Lovelace can't reach — and a template **any** Proxmox + Docker + NAS
 owner could adopt (auto-detect those integrations, compose from them). **Native simUI controls
 only — no embedded iframes** (decision); deep-links open the real console in a new tab.
-Grounded in the real inventory ([`INSPIRATION.md`](INSPIRATION.md)).
+
 
 **StatusStrip:** overall health (hosts up / containers up / backups OK); a "what's wrong"
 CountPill → Sheet.
@@ -138,7 +147,7 @@ CountPill → Sheet.
 1. **Homelab health HeroBlock** — a synthesized score + a self-collapsing ListBlock of *only*
    what needs attention: container down, pool > 80%, backup stale, update available, cert
    expiring (`source` glob+state, `hideWhenEmpty`).
-2. **Per-node GroupBlock** (one per host: DeltaServer, GammaServer…) — status dot, CPU / mem /
+2. **Per-node GroupBlock** (one per host) — status dot, CPU / mem /
    disk / temp **sparklines**, uptime, VMs-running count; deep-link tiles (Proxmox / IPMI /
    Cockpit) open in a new tab.
 3. **VM / LXC inventory** — a tile per guest: running/stopped tint, start / stop / restart
@@ -151,10 +160,6 @@ CountPill → Sheet.
 7. **Service launchpad** — self-hosted apps (Immich, Paperless, Seafile, Plex…) as
    action-only tiles with **up/down status** (ping/uptime) + one-tap open; NPM reverse-proxy health.
 8. **Network** (optional) — WAN status, throughput, clients, PoE port control.
-
-**Provocations (beyond replication):** cost-of-running per host (rack power × tariff — Power
-data already exists); a ZFS dataset treemap; a dependency/topology map (NPM → services); an
-incident timeline from the logbook; WoL/power control for hosts.
 
 **Degradation:** no Proxmox → drop nodes/VMs, keep containers. No Docker → drop block 4. No
 NAS → drop ZFS/backups. A minimal homelab = health hero + one node + launchpad. The preset

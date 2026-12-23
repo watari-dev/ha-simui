@@ -3,7 +3,7 @@
 > **Frozen on 2026-12-24.** History only: search it, do not add to it. New entries are one file each in [`log/`](log/README.md).
 
 What's been built and decided. Pairs with [TODO.md](TODO.md) (what's next) and
-[AGENTS.md](AGENTS.md) (vision + architecture). Keep this current at the end of each chunk.
+[AGENTS.md](AGENTS.md) (vision + architecture).
 
 ## Where things stand
 
@@ -17,7 +17,7 @@ now **specified** (INSPIRATION / FRAMEWORK / PRESETS). The owner's **real** HA i
 ## Shipped
 
 - **Apple-Home redesign + UX bug-fix sweep (4 phases, branch `feat/applehome-redesign`).**
-  Plan in [REDESIGN_PLAN.md](REDESIGN_PLAN.md); diagnosed by an 11-agent workflow + live repro.
+  Plan in `REDESIGN_PLAN.md`; diagnosed by an 11-agent workflow + live repro.
   - **Phase 1 — bug fixes.** *R0:* design tokens moved off the `.simui-root` class onto
     `:root, :host`; a new `.simui-overlay` class gives body-portals token/colour/box-sizing
     without the `.simui-root` paint side-effects (background/min-height) that scrimmed the
@@ -122,7 +122,7 @@ now **specified** (INSPIRATION / FRAMEWORK / PRESETS). The owner's **real** HA i
   differentiator was dropped from the docs (Home Assistant already ships a quick-bar). *Process note:* the
   first fan-out's worktrees were created from a stale base (`0d231f4`); three agents self-corrected and were
   merged, four were re-run against the correct tip with a `git reset --hard` safeguard.
-- **Competitiveness sprint (in progress, [`ROADMAP.md`](ROADMAP.md))** — (1) **`area_id` + floor fix**:
+- **Competitiveness sprint (in progress, `ROADMAP.md`)** — (1) **`area_id` + floor fix**:
   the resolver + all preset builders are now entity-keyed (HA doesn't put `area_id` in state — the
   bug); `areas.ts` resolves the floor registry; `GroupBlock` `axis:'floor'` buckets by floor — so on
   a real home, category surfaces group by the real areas/floors. (2) **`unavailable`/`unknown`
@@ -172,7 +172,7 @@ now **specified** (INSPIRATION / FRAMEWORK / PRESETS). The owner's **real** HA i
 - **Entity widgets** — light, sensor (live sparkline), climate, media_player, cover, lock,
   and a generic fallback. Lucide icons, slim filled sliders, warm/cool/amber state tints.
 - **Design language** — Linear / Apple / TradingView, codified in
-  [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (the binding spec; core rule: *compose,
+  [`DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) (the binding spec; core rule: *compose,
   don't tile*).
 - **Dashboard framework** — first a Lovelace-style card grid (edit mode, dnd-kit
   drag-reorder, add/remove/resize, per-user persistence), then **rebuilt** into the composed
@@ -188,7 +188,7 @@ now **specified** (INSPIRATION / FRAMEWORK / PRESETS). The owner's **real** HA i
 - **Navigation model decided** — no in-app sidebar, Home-summary landing, device-type
   categories, native detail sheets, right-click/long-press + smart-click, presets, minimal
   motion. Captured in `DESIGN_PRINCIPLES.md` §14.
-- **Design Phase 1** (direction: *C-base + A-touch* per [`DESIGN_DIRECTIONS.md`](DESIGN_DIRECTIONS.md),
+- **Design Phase 1** (direction: *C-base + A-touch* per `DESIGN_DIRECTIONS.md`,
   chosen from a 7-agent inspiration brainstorm) — the fork-independent quick-win pass:
   (a) **two-tier colour tokens** — state accents (`--warm/--cool/--up/--down/--warn`) + categorical
   hues (`--violet/--cyan/--pink/--teal/--slate`) + `--hairline`; category launcher recoloured
@@ -241,13 +241,13 @@ now **specified** (INSPIRATION / FRAMEWORK / PRESETS). The owner's **real** HA i
   `span:1|2|'full'` with a 1×→2×→Full cycle control and a load-time `size`→`span` migration.
   Typecheck clean; verified headless (recency renders; span cycles, applies, and persists as
   `span` with no `size`; no console/server errors). Next: tile `features` strip, split
-  tap/icon actions, action-only launcher tile ([`FRAMEWORK.md`](FRAMEWORK.md) §1).
+  tap/icon actions, action-only launcher tile ([`FRAMEWORK.md`](docs/FRAMEWORK.md) §1).
 - **Real HA connected + dashboard reverse-engineered** — `simbas-home-assistant` MCP ("Simba's
   Home", ~6,257 entities, 3 floors, 20 areas, HA 2026.6.3). A 9-analyst pass over all 23
   dashboard views + cross-cutting DNA (tiles / layout / charts) drove the framework direction,
-  captured in three new docs: [`INSPIRATION.md`](INSPIRATION.md) (evidence + generalizable
-  patterns), [`FRAMEWORK.md`](FRAMEWORK.md) (Tile / Block / Chart / StatusStrip contracts),
-  [`PRESETS.md`](PRESETS.md) (Home + category + Server/Homelab specs). Decisions: inspiration ≠
+  captured in three new docs: `INSPIRATION.md` (evidence + generalizable
+  patterns), [`FRAMEWORK.md`](docs/FRAMEWORK.md) (Tile / Block / Chart / StatusStrip contracts),
+  [`PRESETS.md`](docs/PRESETS.md) (Home + category + Server/Homelab specs). Decisions: inspiration ≠
   replication; block owns layout / tile owns entity; Energy + Power merged; Server preset =
   native controls only (no iframes).
 

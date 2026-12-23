@@ -16,23 +16,15 @@ generalizability, not fidelity to any one home.
 
 ## Status
 
-Working prototype, HACS-installable (see `custom_components/simui/`). The view layer is a
-**composed, per-room** dashboard (not a card grid): a home overview menu of rooms →
-each room is a surface composed of `hero / group / list / card` blocks on a state-reactive
-**ambient canvas**, per [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md). Per-entity
-subscriptions (`useEntity` / `useAggregate`) keep updates surgical. Per-room edit mode
-(drag-reorder / resize / add). Persistence via HA user-data store (localStorage fallback);
-defaults auto-generated per room (never the whole entity registry). Entity widgets: light,
-sensor, climate, media_player, cover, lock + generic fallback. `npm run dev` (mock data
-when no token) → `dist/simui-panel.js`. Verified end-to-end in a headless browser.
+Quiet since June 2026. Installs through HACS (`custom_components/simui/`). The last stable release is
+0.4.1; `feat/room-first-home` holds 0.5.0-beta.2.
 
-**Current pivot:** from the per-room dashboard to a navigation **shell** — a Home summary,
-device-type category views, native detail sheets, and preset templates. The shell, primitive
-contracts, and first presets are now specified: [`INSPIRATION.md`](INSPIRATION.md) (real-world
-evidence), [`FRAMEWORK.md`](FRAMEWORK.md) (Tile / Block / Chart / StatusStrip contracts),
-[`PRESETS.md`](PRESETS.md) (the gallery). See also [`TODO.md`](TODO.md) / [`PROGRESS.md`](PROGRESS.md).
-Smaller known gaps: real HA **area registry** for rooms (currently a name heuristic); richer
-in-UI composition; the `lightweight-charts` history card.
+Home is room-first: a status strip, then each room with its own device tiles, then scenes, a category
+launcher and security. Rooms and categories open as composed surfaces (`hero / group / list / chart /
+card / attention` blocks) on a state-reactive ambient canvas. Every surface can be edited in the app.
+Edits are saved per user in Home Assistant, with local storage as a fallback.
+
+How it works: [`docs/`](docs/README.md). What is left: [`TODO.md`](TODO.md).
 
 ## Vision & principles
 
@@ -55,9 +47,6 @@ in-UI composition; the `lightweight-charts` history card.
   3 floors, 20 areas) — use it to inspect entities, areas, devices, dashboards, history when
   designing; don't guess at what exists. `mcp__Home_Assistant__*` is the older HA **demo**
   sandbox (`ha-mcp-demo-server.qc-h.net` — "Bed Light / Ecobee / Paulus"); ignore it for real work.
-- **The real dashboard has been analyzed** for inspiration — see [`INSPIRATION.md`](INSPIRATION.md).
-  It is category-organized + tile-first (317 native `tile` cards, surgical custom cards), which
-  strongly validates the navigation-shell pivot.
 
 ## Architecture (decided)
 
@@ -82,25 +71,23 @@ Minimalist, clean, modern — show *the right* information, not the most. Refere
   hierarchy; Apple Home's active-color tile tint (a device that's *on* softly tints its card).
   Borrow the card feel; improve on the low density.
 - **TradingView** — precise data viz: thin lines, subtle area fills, gridlines, crosshair
-  value readouts, tabular numerals. Plan to use TradingView's open-source `lightweight-charts`
+  value readouts, tabular numerals. Uses TradingView's open-source `lightweight-charts`
   (Apache-2.0) for sensor/energy history.
 
 Principles: dark-first; monochrome base + a single accent (color reserved for state/active);
 generous-but-purposeful spacing; tabular figures for all values; glanceable tiles with detail
 on interaction (progressive disclosure).
 
-**The binding spec is [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md)** — read it before any
+**The binding spec is [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md)** — read it before any
 UI work. Core rule: *compose, don't tile* (the card is a primitive, not the layout); the
 room is the surface; the background is a living ambient canvas; minimize chrome.
 
 ## Navigation & interaction (decided)
 
-Mid-pivot from a per-room dashboard to a **shell**:
-
 - **No in-app sidebar** — HA already owns the left sidebar; nav lives in the panel's
   top / summary chrome.
-- **Land on a Home summary** (status strip → scenes/favorites → rooms strip → an
-  "Everything" categories list), *not* a card grid.
+- **Land on Home, room first**: status strip → each room's own device tiles → scenes, category launcher
+  and security.
 - **Two axes:** rooms + device categories — Lights / Climate / Media / Security / Sensors /
   Energy / Power & outlets / System / Scenes — each a *composed* cross-room view.
 - **Tap = native Sheet** (bottom sheet on phone, popover on desktop); **right-click /
@@ -110,7 +97,7 @@ Mid-pivot from a per-room dashboard to a **shell**:
   page), then edits. Auto-generate becomes one preset among several.
 - **Minimal motion** — state changes appear, not animate.
 
-Full spec: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14.
+Full spec: [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) §14.
 
 ## Decisions made
 
@@ -121,22 +108,13 @@ Full spec: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14.
 - **Stack:** Vite + React 19 + TypeScript, `home-assistant-js-websocket`, dnd-kit,
   lucide-react; plain CSS with HA-theme-aware variables.
 - **Inspiration ≠ replication** — patterns are generalized for other people, built for
-  editability + approachability, not cloned from the owner's home ([`INSPIRATION.md`](INSPIRATION.md)).
+  editability + approachability, not cloned from the owner's home.
 - **Block owns layout; tile owns the entity** — one Tile leaf flexed by props; blocks own
-  placement + grouping ([`FRAMEWORK.md`](FRAMEWORK.md)).
+  placement + grouping ([`docs/FRAMEWORK.md`](docs/FRAMEWORK.md)).
 - **Energy + Power = one merged surface** — the real config already merges generation +
   consumption in a single chart.
 - **Server / Homelab preset = native controls only** — no embedded Proxmox / Portainer /
   Cockpit iframes; deep-links open the real console in a new tab.
-
-## Open questions
-
-- Beyond the first presets (Home summary · Lights / Climate / Sensors / Power · Server),
-  which *role/density variants* ship by default (Minimal / Family hub / Wall tablet…).
-- Real **area registry** integration (replace the name-keyword room heuristic) — needed to
-  drive per-category auto-grouping.
-- *Resolved this session:* Energy + Power **merged** into one surface (see Decisions); the
-  real HA is now connected (`simbas-home-assistant`) and its dashboard analyzed.
 
 ## Conventions
 
