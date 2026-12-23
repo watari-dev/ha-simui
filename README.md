@@ -9,11 +9,11 @@ simUI is two things:
 
 - **A framework** — a small, legible block/widget model plus a binding system. One
   universal **Tile** leaf (owns a single entity), composed by a handful of **Block**
-  primitives (`hero / group / list / chart / card`) that own layout and grouping, bound
-  to live Home Assistant state. See [`FRAMEWORK.md`](FRAMEWORK.md).
+  primitives (`hero / group / list / chart / card / attention`) that own layout and grouping, bound
+  to live Home Assistant state. See [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md).
 - **A preset gallery** — pre-composed, editable starting points (Home summary, Lights,
-  Climate, Sensors, Power, Server/Homelab). Pick one, it lays out *your* real devices,
-  then you edit it in the app. See [`PRESETS.md`](PRESETS.md).
+  Media, Climate, Security, Sensors, Power, Server/Homelab). Pick one, it lays out *your* real devices,
+  then you edit it in the app. See [`docs/PRESETS.md`](docs/PRESETS.md).
 
 It is built to be a template gallery **for other people** — every surface is editable
 without YAML, approachable to non-power users (sensible auto-defaults, progressive
@@ -22,7 +22,7 @@ disclosure, graceful degradation), and adaptive across phone, tablet, and deskto
 > **Status: working prototype.** HACS-installable and published. The shell (Home summary
 > + device-type category views + native detail sheets), the editor, and the first presets
 > are in place and verified end-to-end in a headless browser. Known gaps and what's next
-> are tracked in [`TODO.md`](TODO.md) and [`ROADMAP.md`](ROADMAP.md).
+> are tracked in [`TODO.md`](TODO.md).
 
 > _Screenshots coming._
 
@@ -41,8 +41,8 @@ frontend. No manual file copy, no YAML, no token (it inherits HA auth).
 
 ## What it does
 
-- **Lands on a Home summary**, not a card grid — a status strip, favorites/scenes, a
-  category launcher, live status, and security, as a vertical priority feed.
+- **Lands on Home, room first** — a status strip, then each room with its own device tiles, then
+  scenes, a category launcher and security. (0.4.1 and older show room cards instead.)
 - **Two navigation axes** — rooms and device categories (Lights / Climate / Media /
   Security / Sensors / Power / System / Scenes), each a *composed* cross-room surface.
 - **Layered disclosure** — glance at a tile, tap for a native detail Sheet (bottom sheet
@@ -54,7 +54,8 @@ frontend. No manual file copy, no YAML, no token (it inherits HA auth).
   from a page template, drag to reorder and resize, with undo / redo. Home, room, and
   category surfaces are all editable. Edits persist per user.
 - **Entity widgets** — light, sensor, climate, media_player, cover, lock, camera, weather,
-  gauge, fan, vacuum, scene/script/button actions, and a generic fallback. Unavailable and
+  gauge, fan, vacuum, valve, water heater, alarm, person, number and select helpers,
+  scene/script/button actions, and a generic fallback. Unavailable and
   unknown states degrade gracefully (dimmed, no controls, no fabricated history).
 - **TradingView-grade history** — `lightweight-charts` history cards with a colorized
   header readout, area/line fills, and dual-axis (e.g. merged generation + consumption on
@@ -67,7 +68,7 @@ monochrome base plus a single accent (color reserved for state/active); tabular 
 for all values. References: **Linear** (restrained dark palette, hairline borders, calm
 motion), **Apple / Apple Home** (continuous-radius cards, active-state tile tint),
 **TradingView** (thin lines, gridlines, crosshair readouts). The binding spec is
-[`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) — core rule: *compose, don't tile*.
+[`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) — core rule: *compose, don't tile*.
 
 ## How it connects to Home Assistant
 
@@ -113,12 +114,9 @@ npm run build:integration # build, then copy the bundle into custom_components/s
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md) — vision and locked architecture decisions (source of truth).
-- [`FRAMEWORK.md`](FRAMEWORK.md) — the Tile / Block / Chart / StatusStrip contracts.
-- [`PRESETS.md`](PRESETS.md) — the preset gallery and how each surface degrades.
-- [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) — the binding look-and-feel spec.
-- [`INSPIRATION.md`](INSPIRATION.md) — the real-world evidence behind the framework.
-- [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) — what shipped and what's next.
+- [`docs/`](docs/README.md) — the framework, the editor, the presets and the look-and-feel rules.
+- [`CHANGELOG.md`](CHANGELOG.md) — releases. [`TODO.md`](TODO.md) — what's next.
+- [`AGENTS.md`](AGENTS.md) — vision and locked architecture decisions.
 
 ## License
 

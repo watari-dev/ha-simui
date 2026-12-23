@@ -22,8 +22,8 @@ not premium.
   ambient canvas. **Reserve the card treatment; don't default to it.**
 - **The compose mechanism, validated on a real dashboard:** a *section heading* followed by a
   run of quiet rows *is* a group — no panel, no border; the structure is typography. The one
-  legitimate exception is a **camera video wall**, where the stream content *is* the card. See
-  [`INSPIRATION.md`](INSPIRATION.md) and the block contracts in [`FRAMEWORK.md`](FRAMEWORK.md).
+  legitimate exception is a **camera video wall**, where the stream content *is* the card. Block
+  contracts: [`FRAMEWORK.md`](FRAMEWORK.md).
 
 ## 2. The room is the surface
 
@@ -41,7 +41,8 @@ The background is not a neutral slab that cards float on. It is a canvas that **
 state**: warm when lights are on, cooler at night, shifting with time / weather / presence.
 
 - Content sits *on* and *in* the canvas — embedded, not pasted.
-- Ambient light is how we create depth — **not** drop shadows or heavy elevation.
+- Tiles and cards sit on a soft, small drop shadow (`--bezel`). This is the UI-Lovelace-Minimalist look
+  chosen in 0.5.0-beta.1. It replaced the older flat, light-only depth.
 
 ## 4. Minimize chrome
 
@@ -75,7 +76,7 @@ Dark-first. **Monochrome base + a single accent.** Color is reserved for *state 
 meaning*, never decoration.
 
 - `warm` = a light is on / heating. `accent` (cool blue) = cooling / active / interactive.
-  `amber` = attention (e.g. a door unlocked). `up`/`down` = positive/negative deltas.
+  `warn` (amber) = attention (e.g. a door unlocked). `up`/`down` = positive/negative deltas.
 - When embedded, inherit Home Assistant's theme variables; the palette below is the
   fallback / standalone default.
 - Two reserved roles: a **state accent** (the single accent, applied *only* when an entity is
@@ -140,9 +141,8 @@ Smoothness is part of "premium." Lag breaks the ambient illusion.
 
 - **No in-app sidebar.** simUI is an HA panel; HA already owns the left sidebar — a
   second one is wrong. Navigation lives in the panel's top / summary chrome.
-- **Land on a Home summary, not a card grid.** Status strip → scenes/favorites →
-  a rooms strip → an "Everything" categories list. The menu is integrated chrome
-  (lists / chips), never a grid of tiles.
+- **Land on Home, room first.** Status strip → each room with its own device tiles → scenes,
+  category launcher and security.
 - **Two axes:** by room, and by device category — Lights, Climate, Media, Security,
   Sensors, Energy, Power & outlets, System, Scenes. Each category is a *composed*
   view ("all your lights, grouped by room"), not a card grid.
@@ -174,34 +174,18 @@ Smoothness is part of "premium." Lag breaks the ambient illusion.
 
 ---
 
-## Design tokens (current defaults)
+## Design tokens
 
-Fallback palette when not inheriting HA's theme. Dark-first, layered near-black.
+The tokens are at the top of `src/styles.css`, on `:root`. That file is the source; read it for exact
+values. Base, surface, text, line and accent colours come from the Home Assistant theme first and fall
+back to a dark palette. The state colours are soft pastels: warm `#fcd663`, cool `#89b3f8`, up `#80c994`,
+down `#f18b82`.
 
-```
---bg:        #0a0b0d   /* base canvas */
---surface:   #15171c   /* solid surface (a real card/object) */
---surface-2: #1b1e25   /* nested / control surface */
---group:     rgba(255,255,255,0.035)  /* quiet group surface on the ambient canvas */
---text:      #edeef2
---muted:     #8a909c
---faint:     rgba(255,255,255,0.06)   /* hairlines, dividers (≈ #23262e solid) */
+- Spacing: `--s-1` to `--s-6`, 4 to 24px. Radius: surfaces 20px, controls 12px, sheets 22px.
+- Type: label 11, meta 12, body 13, value 22, hero 44px.
+- An active card gets a 12% tint (`--tint-bg`). Its round icon disc gets 18%.
+- Pop-ups must render inside `OverlayRoot`, in the panel's own subtree. Attached to `document.body` they
+  lose all styles inside Home Assistant.
 
---accent:    #5b8cff   /* interactive / cooling */
---warm:      #ffb267   /* light on / heating */
---up:        #3fd08a   /* positive delta */
---down:      #f0735e   /* negative delta */
---warn:      #f0a84b   /* attention (e.g. unlocked) */
-
-ambient glow (lights-on, evening):
-  radial-gradient(120% 75% at 22% -8%, rgba(255,178,103,0.13), transparent 55%)
-
-radius:  groups/objects 18–20px · small controls 8–9px (continuous/squircle feel)
-type:    label 11px (uppercase, +0.6 tracking) · meta 12px · body 13px ·
-         value 22–26px · hero numeral 40–46px weight 300, tight tracking
-icons:   Lucide, 15–18px, stroke 2
-```
-
-*These principles are the source of truth for look and feel. `AGENTS.md` summarizes the
-project; [`FRAMEWORK.md`](FRAMEWORK.md) specifies the primitive contracts; [`PRESETS.md`](PRESETS.md)
-the template gallery; [`INSPIRATION.md`](INSPIRATION.md) the real-world evidence behind them.*
+The personality chosen in June 2026: precise and tabular like a trading terminal, with Apple Home's touch
+(drag to set, split tap), and a dot-matrix background only in kiosk mode.
