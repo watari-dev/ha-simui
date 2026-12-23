@@ -140,9 +140,8 @@ Full spec: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14.
 
 ## Conventions
 
-- **`CLAUDE.md` is a symlink to this file (`AGENTS.md`)** — edit either; they are the same
-  file on disk. If a tool ever *replaces* the file instead of editing it and breaks the
-  link, re-run: `ln -sf AGENTS.md CLAUDE.md`
+- `AGENTS.md` is the only instructions file. Do not add a `CLAUDE.md`: Claude Code would then
+  skip this file.
 - **Keep [`PROGRESS.md`](PROGRESS.md) and [`TODO.md`](TODO.md) current** as work proceeds —
   log what shipped in PROGRESS, and what's queued/decided in TODO. Update them at the end of
   each meaningful chunk of work.
