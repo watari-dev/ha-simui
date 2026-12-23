@@ -118,6 +118,9 @@ Full spec: [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) §14.
 
 ## Conventions
 
+- **Before you say it works, run `npm run check`** (a few seconds). It checks types, builds the panel
+  into a scratch folder, compiles the Python and looks for whitespace errors. It does not touch the
+  shipped bundle, and it does not prove how the panel looks: open it in a browser for that.
 - `AGENTS.md` is the only instructions file. Do not add a `CLAUDE.md`: Claude Code would then
   skip this file.
 - **[`TODO.md`](TODO.md) holds open work only**: delete a line when it is done. What changed and

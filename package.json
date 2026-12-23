@@ -11,7 +11,8 @@
     "build:panel": "vite build --mode panel",
     "build:integration": "npm run build && node -e \"require('fs').copyFileSync('dist/simui-panel.js','custom_components/simui/simui-panel.js')\"",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && vite build --mode panel --outDir node_modules/.cache/check --logLevel warn && PYTHONPYCACHEPREFIX=node_modules/.cache/pycache python3 -m py_compile custom_components/simui/*.py && git diff --check HEAD && echo 'check: pass'"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
