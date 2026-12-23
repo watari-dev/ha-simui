@@ -142,6 +142,6 @@ Full spec: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14.
 
 - `AGENTS.md` is the only instructions file. Do not add a `CLAUDE.md`: Claude Code would then
   skip this file.
-- **Keep [`PROGRESS.md`](PROGRESS.md) and [`TODO.md`](TODO.md) current** as work proceeds —
-  log what shipped in PROGRESS, and what's queued/decided in TODO. Update them at the end of
-  each meaningful chunk of work.
+- **[`TODO.md`](TODO.md) holds open work only**: delete a line when it is done. What changed and
+  what was checked goes in the commit message; a release or a check by hand gets a file in
+  [`log/`](log/README.md). [`PROGRESS.md`](PROGRESS.md) is frozen history.

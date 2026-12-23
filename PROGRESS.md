@@ -1,5 +1,7 @@
 # simUI — Progress log
 
+> **Frozen on 2026-12-24.** History only: search it, do not add to it. New entries are one file each in [`log/`](log/README.md).
+
 What's been built and decided. Pairs with [TODO.md](TODO.md) (what's next) and
 [AGENTS.md](AGENTS.md) (vision + architecture). Keep this current at the end of each chunk.
 
