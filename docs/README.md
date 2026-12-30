@@ -1,5 +1,7 @@
 # Docs
 
+- [HOME.md](HOME.md): Home, the tabs and room pages: from entities to lines.
+- [CAMERAS.md](CAMERAS.md): still pictures and live video.
 - [FRAMEWORK.md](FRAMEWORK.md): surfaces, blocks, tiles, charts, colours, and what is designed but not in use.
 - [EDITOR.md](EDITOR.md): how in-app editing works and what is saved.
 - [PRESETS.md](PRESETS.md): what each ready-made surface is meant to be.

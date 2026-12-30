@@ -6,7 +6,7 @@
 // (no connection) we degrade gracefully to the same name-keyword guess the
 // auto-generator uses, so rooms still resolve offline.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { HassEntities, HassEntity, HassSource } from '../types';
 import { domainOf, friendly } from '../util';
 import { useHassSource } from '../hass/context';
@@ -40,24 +40,27 @@ export type RegistryMeta = Record<string, EntityMeta>;
 
 // --- Registry shapes (only the fields we join on). HA may add more; we ignore them.
 
-interface AreaRegistryEntry {
+export interface AreaRegistryEntry {
   area_id: string;
   name: string;
   floor_id?: string | null;
+  /** The sensors the user chose for this room in Home Assistant's area settings. */
+  temperature_entity_id?: string | null;
+  humidity_entity_id?: string | null;
 }
 
-interface FloorRegistryEntry {
+export interface FloorRegistryEntry {
   floor_id: string;
   name: string;
   level?: number | null;
 }
 
-interface DeviceRegistryEntry {
+export interface DeviceRegistryEntry {
   id: string;
   area_id: string | null;
 }
 
-interface EntityRegistryEntry {
+export interface EntityRegistryEntry {
   entity_id: string;
   device_id: string | null;
   area_id: string | null; // per-entity override; wins over the device's area
@@ -101,26 +104,22 @@ export function heuristicAreas(states: HassEntities): AreaMap {
 // --- Registry resolver --------------------------------------------------------
 
 /** The raw registry lists, fetched once per source (or null when offline / no access). */
-interface RawRegistry {
+export interface RawRegistry {
   areas: AreaRegistryEntry[];
   devices: DeviceRegistryEntry[];
   entities: EntityRegistryEntry[];
   floors: FloorRegistryEntry[];
 }
 
-/**
- * Per-source memo so the registry WS calls fire ONCE and every consumer (the
- * store at config-gen, each `useAreas`, each `useRegistry`) shares one in-flight
- * promise (FRAMEWORK.md §8: resolve once per source). Keyed by the source object;
- * a new source (reconnect) gets a fresh fetch. The raw fetch is cached separately
- * so the area map and the curation meta both derive from a single round-trip.
- */
+/** Asked once per source, however many parts of the page want it. */
 const _rawCache = new WeakMap<HassSource, Promise<RawRegistry | null>>();
-const _areaCache = new WeakMap<HassSource, Promise<AreaMap>>();
-const _metaCache = new WeakMap<HassSource, Promise<RegistryMeta>>();
+/** Worked out once per version of the registry. */
+const _areaCache = new WeakMap<HassSource, { raw: RawRegistry | null; map: AreaMap }>();
+const _metaCache = new WeakMap<HassSource, { raw: RawRegistry | null; meta: RegistryMeta }>();
 
-/** Fetch (and memoize) the raw registry lists; null when there is no access. */
-function fetchRawRegistry(source: HassSource): Promise<RawRegistry | null> {
+/** The raw registry lists; null when there is no access. Home Assistant's own live copy wins. */
+export function fetchRawRegistry(source: HassSource): Promise<RawRegistry | null> {
+  if (source.registry) return Promise.resolve(source.registry);
   let p = _rawCache.get(source);
   if (!p) {
     p = fetchRawRegistryUncached(source);
@@ -131,6 +130,7 @@ function fetchRawRegistry(source: HassSource): Promise<RawRegistry | null> {
 
 async function fetchRawRegistryUncached(source: HassSource): Promise<RawRegistry | null> {
   const { connection } = source;
+  if (source.registry) return source.registry; // the sample home brings its own
   if (!connection) return null;
   try {
     const [areas, devices, entities, floors] = await Promise.all([
@@ -162,18 +162,17 @@ async function fetchRawRegistryUncached(source: HassSource): Promise<RawRegistry
  * Entities present in `getStates()` but absent from the entity registry (rare:
  * legacy / template) fall through to the heuristic so they still land somewhere.
  */
-export function resolveAreas(source: HassSource): Promise<AreaMap> {
-  let p = _areaCache.get(source);
-  if (!p) {
-    p = resolveAreasUncached(source);
-    _areaCache.set(source, p);
-  }
-  return p;
+export async function resolveAreas(source: HassSource): Promise<AreaMap> {
+  const raw = await fetchRawRegistry(source);
+  const had = _areaCache.get(source);
+  if (had?.raw === raw) return had.map;
+  const map = areaMapOf(raw, source.getStates());
+  _areaCache.set(source, { raw, map });
+  return map;
 }
 
-async function resolveAreasUncached(source: HassSource): Promise<AreaMap> {
-  const raw = await fetchRawRegistry(source);
-  if (!raw) return heuristicAreas(source.getStates());
+function areaMapOf(raw: RawRegistry | null, states: HassEntities): AreaMap {
+  if (!raw) return heuristicAreas(states);
   const { areas, devices, entities, floors } = raw;
 
   const floorName = new Map<string, string>();
@@ -205,7 +204,6 @@ async function resolveAreasUncached(source: HassSource): Promise<AreaMap> {
 
   // Backfill anything the registry didn't cover with the heuristic so no live
   // entity is left orphaned (keeps surfaces populated during migration).
-  const states = source.getStates();
   for (const e of Object.values(states)) {
     if (map[e.entity_id] || registered.has(e.entity_id)) continue;
     const name = roomNameFor(e);
@@ -222,11 +220,12 @@ async function resolveAreasUncached(source: HassSource): Promise<AreaMap> {
  * async registry fetch settles; renders the heuristic immediately would also be
  * fine, but `undefined` lets callers distinguish "loading" from "no areas".
  *
- * The registries are config (not live state), so this runs once per source —
- * no per-tick re-subscription. Re-resolve by remounting if the registry changes.
+ * The registries are config (not live state): this runs again only when Home
+ * Assistant hands over a new version of them.
  */
 export function useAreas(): AreaMap | undefined {
   const source = useHassSource();
+  const version = useSyncExternalStore(source.subscribe, () => source.registry);
   const [areas, setAreas] = useState<AreaMap | undefined>(undefined);
 
   useEffect(() => {
@@ -237,7 +236,7 @@ export function useAreas(): AreaMap | undefined {
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [source, version]);
 
   return areas;
 }
@@ -255,26 +254,19 @@ export function useAreas(): AreaMap | undefined {
  * registry is unavailable — callers MUST treat an empty map as "no registry, use
  * pattern fallback", never as "everything is noise".
  */
-export function resolveRegistryMeta(source: HassSource): Promise<RegistryMeta> {
-  let p = _metaCache.get(source);
-  if (!p) {
-    p = resolveRegistryMetaUncached(source);
-    _metaCache.set(source, p);
-  }
-  return p;
-}
-
-async function resolveRegistryMetaUncached(source: HassSource): Promise<RegistryMeta> {
+export async function resolveRegistryMeta(source: HassSource): Promise<RegistryMeta> {
   const raw = await fetchRawRegistry(source);
-  if (!raw) return {};
+  const had = _metaCache.get(source);
+  if (had?.raw === raw) return had.meta;
   const meta: RegistryMeta = {};
-  for (const e of raw.entities) {
+  for (const e of raw?.entities ?? []) {
     meta[e.entity_id] = {
       entityCategory: e.entity_category ?? null,
       hidden: e.hidden_by != null,
       disabled: e.disabled_by != null,
     };
   }
+  _metaCache.set(source, { raw, meta });
   return meta;
 }
 
@@ -285,6 +277,7 @@ async function resolveRegistryMetaUncached(source: HassSource): Promise<Registry
  */
 export function useRegistry(): RegistryMeta | undefined {
   const source = useHassSource();
+  const version = useSyncExternalStore(source.subscribe, () => source.registry);
   const [meta, setMeta] = useState<RegistryMeta | undefined>(undefined);
 
   useEffect(() => {
@@ -295,7 +288,7 @@ export function useRegistry(): RegistryMeta | undefined {
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [source, version]);
 
   return meta;
 }
@@ -304,17 +297,7 @@ export function useRegistry(): RegistryMeta | undefined {
 // an always-on backstop even when one does. These are integration-agnostic and
 // safe: they only match telemetry/maintenance entities a person never puts on a
 // dashboard, never primary controls or readings.
-const NOISE_ID_PATTERNS: RegExp[] = [
-  /^browser_mod_/i, // browser_mod_* helper entities
-  /\.browser_mod_/i, // domain.browser_mod_*
-  /_signal_strength$/i, // RSSI / link telemetry
-  /_link_?quality$/i, // Zigbee/Z-Wave LQI
-  /^update\./i, // update.* (firmware/HACS update entities)
-  // Shelly / power-monitor fault diagnostics (validated against a large real
-  // home: "Switch Overvoltage/Overheating/Overcurrent/overpowering"). The registry
-  // marks these entity_category=diagnostic; this is the dev / no-registry backstop.
-  /_over(voltage|heating|current|powering)$/i,
-];
+const NOISE_ID = /^browser_mod_|\.browser_mod_|_signal_strength$|_link_?quality$|^update\.|_over(voltage|heating|current|powering)$/i;
 
 // Restart / reboot / identify / update / power-cycle maintenance buttons & switches.
 // These leak onto Lights/System surfaces as noise; a person controls them from device
@@ -349,7 +332,7 @@ export function isPrimaryEntity(
 
   // 2. entity_id pattern noise — always applied (the dev/mock fallback AND a
   //    backstop for integrations that never set entity_category).
-  for (const rx of NOISE_ID_PATTERNS) if (rx.test(entityId)) return false;
+  if (NOISE_ID.test(entityId)) return false;
 
   // 3. Maintenance buttons/switches: restart / identify / reboot / update.
   const domain = domainOf(entityId);

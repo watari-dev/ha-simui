@@ -1,191 +1,103 @@
-# simUI — Design Principles
+# Design principles
 
-The contract for how simUI looks and feels. Every screen, component, and change is
-measured against this. When a decision is unclear, these principles win over convenience.
+How simUI looks and feels, and why. The owner approved this look on 31 December 2026 after turning several
+down. The approved picture is [`design/home-mock.html`](design/home-mock.html). When a rule here and that
+picture disagree, the picture wins.
 
-> **North star:** simUI should feel like *a place*, not a feed of widgets — minimalist,
-> genuinely beautiful, integrated, and premium. Show the *right* information, not the most.
-> Lineage: **Linear** (restraint, calm), **Apple / Apple Home** (cards done well, but we
-> fix their flat density), **TradingView** (precise, legible data).
+The aim: calm, exact and warm, like a well-made object. Show the right information, not the most.
 
----
+## 1. One line per device
 
-## 1. Compose, don't tile — the card is a *primitive*, not the layout
+Every device reads the same way, on Home, on a room's page and in lists:
 
-A uniform grid of identical bordered boxes reads as "list of widgets," never as a place.
-It is the ceiling that makes Lovelace, Google Home, and even Apple Home feel competent but
-not premium.
+**picture (44px) → name, with its state under it → one control.** The line is 58px high.
 
-- A **card** is the right answer only when something is a genuine *object* — a now-playing
-  player, a chart, a camera. Then a card *means* something.
-- Everything else is composed from quieter elements: heroes, groups, lists, and the
-  ambient canvas. **Reserve the card treatment; don't default to it.**
-- **The compose mechanism, validated on a real dashboard:** a *section heading* followed by a
-  run of quiet rows *is* a group — no panel, no border; the structure is typography. The one
-  legitimate exception is a **camera video wall**, where the stream content *is* the card. Block
-  contracts: [`FRAMEWORK.md`](FRAMEWORK.md).
+- The picture shows the state without words. A blind that is half down is drawn half down. A window, a
+  garage door and a door are drawn in a frame. A light's round disc takes the light's own colour.
+- The state is in words: "71%", "Cooling, 23° now", "Open for 5 hours". Never `heat_cool`.
+- One control: a slider, a switch, two small buttons, or the bolt. The rest is in the sheet.
+- Do not mix layouts in one card.
 
-## 2. The room is the surface
+## 2. Rooms are cards. Floors are headings.
 
-A room is not N cards — it is **one cohesive region** with internal hierarchy. Lights,
-climate, and locks live *inside* a unified surface that shares a background, with one
-primary element and quieter secondary ones.
+- A floor name, then its rooms. The room's name and temperature sit above its card, outside it.
+- One open card per room, with no lines or gaps inside it.
+- Home shows at most seven or so lines per room, then "3 more". Things that are on stay; quiet things go first.
+- Two rooms with one or two devices share a row. Floors with few rooms share a row too.
+- Offline devices are one quiet line at the end of the card, by name. They never leave a hole.
 
-- The **area/room is the primary unit** of the dashboard.
-- Group by meaning. A "Lighting" group is one surface with a master + quiet rows — not four
-  separate light cards.
+## 3. Colour means state
 
-## 3. The ambient canvas — the background is alive
+The page is grey. Colour appears only when something is happening:
 
-The background is not a neutral slab that cards float on. It is a canvas that **reflects
-state**: warm when lights are on, cooler at night, shifting with time / weather / presence.
+| Colour | Means |
+|---|---|
+| The lamp's own colour | A light is on |
+| `--heat`, `--chill` | A thermostat is heating or cooling right now, not waiting |
+| `--hot` | Look at this: unlocked, open garage, alarm, water, smoke |
+| `--plain` grey | On, but not a lamp: a fan, a blind, a socket |
 
-- Content sits *on* and *in* the canvas — embedded, not pasted.
-- Tiles and cards sit on a soft, small drop shadow (`--bezel`). This is the UI-Lovelace-Minimalist look
-  chosen in 0.5.0-beta.1. It replaced the older flat, light-only depth.
+The chosen tab or option is lighter, never coloured. No colour per category, no tinted cards, no gradients,
+no glow, no tinted page background.
 
-## 4. Minimize chrome
+## 4. Safe hands
 
-Borders + gaps on everything is the "card next card" failure. Separate elements with
-**whitespace, hairlines, and typography** instead.
+- Nothing that lets someone into the house opens on a tap. Locks, garage doors, gates and valves have a bolt:
+  a tap makes it safe, a full slide opens it. From a keyboard or a screen reader it takes two presses.
+- A control shows what Home Assistant says. It may show your finger for a moment. If the command fails, it goes back.
+- Never cut power to a fridge or a server in one tap. Such sockets stay off Home.
 
-- Most things are **borderless rows or quiet groups**. A visible box is the exception that
-  signals "this is a discrete object."
-- Hairline dividers (`~6% white`) over boxes for lists. One subtle surface to hold a group,
-  not a box per item.
+## 5. The top of the page
 
-## 5. Compose with varied weight
+One sentence says the thing to know ("Kitchen door is unlocked."), and a second, quieter one says the rest.
+It turns `--hot` only for smoke, water or an alarm that has gone off. "Everything is locked." appears only when every
+lock says so. Tabs go to device pages. Everything rarer is behind "More". There is no sidebar.
 
-Premium layouts are **deliberately asymmetric**: a hero element, supporting elements,
-varied sizes. The uniform repeating grid is exactly what reads as mechanical.
+## 6. Type and space
 
-- Give the most important thing the most space and the quietest chrome.
-- Vary element size and density on purpose; never repeat one tile shape down the page.
+- Host Grotesk, shipped with the panel, with the system font as fallback.
+- Figures are tabular. Sentence case everywhere; no capital labels.
+- Headline 30/600, floor 21/600, room 16/600, name 14/600, state 13/500. Nothing smaller than 12.5.
+- Card radius 26, gap 16, 24 between rooms, 34 between floors. Round buttons are 38 to look at, 44 to touch.
 
-## 6. Density of meaning, not pixels — progressive disclosure
+## 7. Light and dark
 
-"Information density" means **the right information is glanceable**, not that everything is
-crammed on screen.
+- Two palettes of our own, in `src/tokens.css`: dark ground `#17191c` with cards `#24272b`, light ground
+  `#e4e6e9` with cards `#fbfbfc`. They follow Home Assistant's light or dark. The switch at the top changes it on this
+  device.
+- Text needs 4.5:1 contrast. A coloured track also has a thumb with an edge, so its level never rests on colour alone.
 
-- Each element shows the one thing that matters at a glance; detail appears on interaction.
-- Put ambient summary in the frame ("21° · 3 lights on · all locked"), not in a card.
+## 8. Motion
 
-## 7. Color & light
+Short and rare: 120 to 240 ms. A press shrinks a button a little. A garage door slides. A fan that is on turns.
+Nothing else moves by itself. `prefers-reduced-motion` turns all of it off.
 
-Dark-first. **Monochrome base + a single accent.** Color is reserved for *state and
-meaning*, never decoration.
+## 9. Words
 
-- `warm` = a light is on / heating. `accent` (cool blue) = cooling / active / interactive.
-  `warn` (amber) = attention (e.g. a door unlocked). `up`/`down` = positive/negative deltas.
-- When embedded, inherit Home Assistant's theme variables; the palette below is the
-  fallback / standalone default.
-- Two reserved roles: a **state accent** (the single accent, applied *only* when an entity is
-  on/active — the Apple-Home tint) and a **categorical accent** (a fixed per-category color for
-  navigation only). Static color elsewhere is decoration — avoid it. Detail: [`FRAMEWORK.md`](FRAMEWORK.md) §7.
+- Plain and short. "Turn on", "Done", "Offline in Study".
+- Say what is true. Never call a still picture "Live". Never say a thing is locked when it has not reported.
+- No message for a wait under 0.4 seconds.
 
-## 8. Typography
+## 10. Speed is part of the look
 
-- Clean sans (system / SF-like; Inter or Geist acceptable). Sentence case everywhere — never
-  Title Case, never ALL CAPS except small uppercase labels.
-- **Tabular numerals on every value** (`font-variant-numeric: tabular-nums`) so digits don't
-  jitter as state updates. This is a core part of feeling "precise."
-- Restrained weights (400 / 500, 600 sparingly). Hero numerals are large and *light* with
-  tight negative letter-spacing.
+- A line redraws only when its own entity changes. Lists and headlines read all their entities as one string.
+- Home loads first. The editor, sheets and charts load later, in their own files.
+- Camera pictures refresh only while they are on screen. Live video runs only while its view is open.
 
-## 9. Data & charts — TradingView-grade
+## 11. Works for every home
 
-Charts are first-class, not afterthoughts: thin precise lines, a subtle area fill, faint
-gridlines, a crosshair value readout, tabular axes. Use TradingView's open-source
-`lightweight-charts` for history/energy. A chart *is* an object → it earns a card.
+It has to look right with 3 lights or 280, long names, no rooms set up, Fahrenheit, and half the devices offline.
+Never list every entity. A page that needs a big home to look good is a bug.
 
-- The current value, colorized, belongs in the chart **header** — a glance readout, not
-  decoration; it is **required**, not optional. A compact sparkline is the glance tier; the
-  full chart is the smart-click *expand* tier (selectable 24h/7d/30d range).
-- Generation and consumption share **one merged Power chart** (dual-axis), not separate views.
-  Contract: [`FRAMEWORK.md`](FRAMEWORK.md) §5.
+## Turned down. Do not bring these back.
 
-## 10. Iconography
+- A floor plan as Home. A 24-hour chart as Home.
+- Light tiles with an amber glow and ruler ticks. Lights as big flat blocks of cream.
+- Cells packed into one rounded block with hairline gaps.
+- Different layouts for different devices in one card.
 
-**Lucide** — clean, SF-adjacent, consistent stroke width, inline (not boxed). Icons inherit
-color from state (warm / cool / amber / muted). Never decorative; an icon clarifies or it's
-removed.
+## Pop-ups
 
-## 11. Motion
-
-Subtle, fast, purposeful (Linear-like). State changes are *felt*, not announced. No bouncy,
-attention-seeking animation. Transitions ~120–180ms, eased.
-
-## 12. Defaults & customization
-
-- **Never dump the entity registry.** Defaults are generated **per room and per category**
-  with a curated set of key entities — preferring group/aggregate entities — useful and quiet
-  out of the box. Presets are editable starting points: [`PRESETS.md`](PRESETS.md).
-- Customization uses a richer vocabulary than "card": **hero / group / list / card /
-  ambient-layer**. The user composes and arranges *regions*; the system keeps it cohesive.
-- Bias toward curated composition over infinite freeform; premium beats maximally-fiddly.
-- **Graceful degradation is a design rule:** every surface must look right whether a domain
-  has 3 entities or 280 (auto column count; aggregate when many). A layout that only works on
-  a huge home is a bug — simUI is a framework for *other people*, not one home.
-
-## 13. Performance is a design property
-
-Smoothness is part of "premium." Lag breaks the ambient illusion.
-
-- **Per-entity subscriptions:** an element re-renders only when *its* entity changes — never
-  re-render the whole dashboard on every state tick.
-- The ambient canvas and live updates must stay at 60fps; treat jank as a design bug.
-
----
-
-## 14. Navigation & interaction
-
-- **No in-app sidebar.** simUI is an HA panel; HA already owns the left sidebar — a
-  second one is wrong. Navigation lives in the panel's top / summary chrome.
-- **Land on Home, room first.** Status strip → each room with its own device tiles → scenes,
-  category launcher and security.
-- **Two axes:** by room, and by device category — Lights, Climate, Media, Security,
-  Sensors, Energy, Power & outlets, System, Scenes. Each category is a *composed*
-  view ("all your lights, grouped by room"), not a card grid.
-- **Tap = a native Sheet** (bottom sheet on phone, popover on desktop) with the
-  entity's full controls. Glance on the surface; depth in the sheet.
-- **Right-click / long-press = a context menu** of relevant actions; **smart-click
-  expands** (a chart → a full detailed chart). Disclosure is layered:
-  glance → tap (sheet) → context / expand.
-- **Adaptive:** one tree re-flows — top nav ⇄ tab bar, popover ⇄ bottom sheet,
-  multi-column ⇄ single.
-
----
-
-## Do / Don't
-
-**Do**
-- Start from the room and compose down into it.
-- Use whitespace, hairlines, and type for separation.
-- Let the background carry state and mood.
-- Reserve cards for true objects (media, charts, cameras).
-- Use tabular numerals and a single accent.
-
-**Don't**
-- Default to a grid of identical bordered boxes.
-- Put a border + gap around every entity.
-- Use color for decoration, or more than one accent.
-- Add an entity to the dashboard "because it exists."
-- Re-render everything on every state change.
-
----
-
-## Design tokens
-
-The tokens are at the top of `src/styles.css`, on `:root`. That file is the source; read it for exact
-values. Base, surface, text, line and accent colours come from the Home Assistant theme first and fall
-back to a dark palette. The state colours are soft pastels: warm `#fcd663`, cool `#89b3f8`, up `#80c994`,
-down `#f18b82`.
-
-- Spacing: `--s-1` to `--s-6`, 4 to 24px. Radius: surfaces 20px, controls 12px, sheets 22px.
-- Type: label 11, meta 12, body 13, value 22, hero 44px.
-- An active card gets a 12% tint (`--tint-bg`). Its round icon disc gets 18%.
-- Pop-ups must render inside `OverlayRoot`, in the panel's own subtree. Attached to `document.body` they
-  lose all styles inside Home Assistant.
-
-The personality chosen in June 2026: precise and tabular like a trading terminal, with Apple Home's touch
-(drag to set, split tap), and a dot-matrix background only in kiosk mode.
+Tap a name: a sheet with everything that device can do. Right-click or hold: a short menu with the likely action
+first. On a phone a sheet comes from the bottom; on a wide screen it is in the middle. All of them render inside
+`OverlayRoot`, because Home Assistant's shadow tree has no page-wide styles.

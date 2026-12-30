@@ -1,430 +1,227 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AreaSeries,
-  ColorType,
-  CrosshairMode,
-  LineSeries,
-  LineStyle,
-  createChart,
-  type IChartApi,
-  type ISeriesApi,
-  type LineData,
-  type SeriesType,
-  type Time,
-  type UTCTimestamp,
+  AreaSeries, ColorType, CrosshairMode, LineSeries, LineStyle, createChart,
+  type AutoscaleInfo, type IChartApi, type ISeriesApi, type LineData, type SeriesType, type Time, type UTCTimestamp, type WhitespaceData,
 } from 'lightweight-charts';
-import type { ChartSpec, ChartSeries, ChartAxis } from '../dashboard/types';
-import { useHistory, type HistoryWindow } from '../hass/history';
-import { useEntity } from '../hass/context';
+import type { ChartSeries, ChartSpec } from '../dashboard/types';
+import { useAggregate } from '../hass/context';
+import { useEvery, useHistoryFeed, type HistoryWindow } from '../hass/history';
+import { useTheme } from '../home/theme';
 import { formatNumber } from '../util';
+import { energyOf, evenly, kw, onScale } from './chartData';
 
-/**
- * The always-on chart's range control (24h / 7d / 30d). Mirrors the toggle in
- * `ExpandableChart`'s Sheet — kept here as a tiny local twin rather than a shared
- * import, since ExpandableChart owns the canonical copy and this is a one-off.
- */
-type ChartRange = '24h' | '7d' | '30d';
+const HOUR = 3_600_000;
+type RangeId = 'today' | 'own' | '24h' | '7d' | '30d';
+const DAYS: [RangeId, string, HistoryWindow][] = [['7d', '7 days', { value: 7, unit: 'd' }], ['30d', '30 days', { value: 30, unit: 'd' }]];
+const DAY: [RangeId, string, HistoryWindow] = ['24h', '24 hours', { value: 24, unit: 'h' }];
+/** Since midnight. Just after it, the last hour, so there is something to see. */
+const today = (): HistoryWindow => ({ value: Math.max(1, (Date.now() - new Date().setHours(0, 0, 0, 0)) / HOUR), unit: 'h' });
 
-const RANGES: { id: ChartRange; label: string; window: HistoryWindow }[] = [
-  { id: '24h', label: '24h', window: { value: 24, unit: 'h' } },
-  { id: '7d', label: '7d', window: { value: 7, unit: 'd' } },
-  { id: '30d', label: '30d', window: { value: 30, unit: 'd' } },
-];
+const spanWords = ({ value, unit }: HistoryWindow) => (unit === 'd' || value % 24 === 0 ? `${unit === 'd' ? value : value / 24} days` : `${value} hours`);
 
-/** Map a window to its nearest range id (for the toggle's initial selection). */
-function rangeIdFor(w: HistoryWindow): ChartRange {
-  return RANGES.find((r) => r.window.value === w.value && r.window.unit === w.unit)?.id ?? '24h';
+/** Same order everywhere: cool, lamp, good, then the rest. No red: that means trouble. */
+const PALETTE = ['--cool', '--warm', '--up', '--violet', '--pink', '--teal'];
+const colorOf = (s: ChartSeries, i: number) => s.color ?? `var(${PALETTE[i % PALETTE.length]})`;
+const nameOf = (s: ChartSeries) => s.name ?? (s.entity.split('.')[1] ?? s.entity).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+
+interface Drawn { points: { t: number; v: number | null }[]; unit: string }
+
+/** Watts and kilowatts on one scale, in the unit that reads best. */
+function useDrawn(spec: ChartSpec, win: HistoryWindow, again: number) {
+  const entities = useMemo(() => spec.series.map((s) => s.entity), [spec.series]);
+  const units = useAggregate((s) => entities.map((id) => s[id]?.attributes.unit_of_measurement ?? '').join('|'), entities);
+  const { data, ready } = useHistoryFeed(entities, win, again);
+  return useMemo(() => {
+    const span = win.value * (win.unit === 'd' ? 24 : 1) * HOUR;
+    const step = Math.max(5, Math.round(span / 288 / 60_000)) * 60_000;
+    const to = Date.now();
+    const unit = units.split('|');
+    const power = unit.every((u) => u === 'W' || u === 'kW');
+    const big = power && (unit.includes('kW') || entities.some((id) => data[id]?.some((p) => Math.abs(p.v) >= 1000)));
+    const lines: Drawn[] = entities.map((id, i) => {
+      const scale = big && unit[i] === 'W' ? 0.001 : 1;
+      const points = data[id]?.length ? evenly(data[id], to - span, to, step) : [];
+      return { points: scale === 1 ? points : points.map((p) => ({ t: p.t, v: p.v === null ? null : p.v * scale })), unit: big ? 'kW' : unit[i] };
+    });
+    return { lines, step, ready, power, some: lines.some((l) => l.points.length) };
+  }, [data, units, ready, win.value, win.unit]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+const say = (n: number, unit: string) => `${unit === 'kW' ? kw(n) : formatNumber(n)}${unit === '%' || unit.startsWith('°') || !unit ? unit : ` ${unit}`}`;
+
 /**
- * The TradingView-grade history block (FRAMEWORK.md §5). A thin, theme-aware
- * shell around `lightweight-charts`: AreaSeries for `fill:'area'`, LineSeries
- * for `fill:'line'`, an optional second right-hand scale (`axis.opposite`),
- * fixed scales from `axis.min/max`, faint gridlines + a crosshair readout.
- *
- * The HEADER row is the glance layer (REQUIRED when `header.showCurrent`): each
- * series' current value, tabular and tinted by its series color. The chart is
- * the *expand* tier; `Sparkline.tsx` is the glance tier on a tile.
- *
- * When `rangeToggle` is set, the header also carries a compact 24h/7d/30d
- * segmented control (the same one ExpandableChart shows in its Sheet) that
- * re-windows the feed locally — so the always-on flow chart gains range control
- * without opening a sheet. Defaults to off, keeping mini-charts toggle-free.
+ * History as lines on one scale, on the right. Above it, what each line is now; pointing at the
+ * chart shows that moment instead. `totals` adds up power as kWh, for "today so far".
  */
-export function Chart({ spec, rangeToggle = false }: { spec: ChartSpec; rangeToggle?: boolean }) {
-  const [range, setRange] = useState<ChartRange>(() => rangeIdFor(spec.window));
-  const win = rangeToggle
-    ? RANGES.find((r) => r.id === range)?.window ?? spec.window
-    : spec.window;
-
-  // Re-window the spec the canvas + feed consume so the toggle drives a fresh
-  // recorder fetch, exactly as ExpandableChart re-windows its passed spec.
-  const liveSpec = useMemo<ChartSpec>(
-    () => (win === spec.window ? spec : { ...spec, window: win }),
-    [spec, win],
+export function Chart({ spec, rangeToggle = false, totals = false }: { spec: ChartSpec; rangeToggle?: boolean; totals?: boolean }) {
+  const own = `${spec.window.value}${spec.window.unit}`;
+  const known = own === '7d' || own === '30d' || own === '24h';
+  const [range, setRange] = useState<RangeId>(totals ? 'today' : known ? own : 'own');
+  // A chart left open on a wall keeps up, but only while somebody can see it.
+  const again = useEvery(5);
+  const ranges: typeof DAYS = totals ? [['today', 'Today', spec.window], ...DAYS] : known ? [DAY, ...DAYS] : [DAY, ['own', spanWords(spec.window), spec.window], ...DAYS];
+  const win = useMemo(
+    () => (!rangeToggle ? spec.window : range === 'today' ? today() : range === 'own' ? spec.window : [DAY, ...DAYS].find((r) => r[0] === range)![2]),
+    [rangeToggle, range, own, again], // eslint-disable-line react-hooks/exhaustive-deps
   );
-
-  const entities = useMemo(() => liveSpec.series.map((s) => s.entity), [liveSpec.series]);
-  const data = useHistory(entities, liveSpec.window);
-
-  const chartLabel =
-    spec.title ?? `History chart: ${spec.series.map((s) => s.name ?? seriesLabel(s.entity)).join(', ')}`;
-  const showHead = spec.title || spec.header.showCurrent || rangeToggle;
+  const drawn = useDrawn(spec, win, again);
+  const [at, setAt] = useState<number | null>(null);
 
   return (
-    <div className="simui-chart" role="group" aria-label={chartLabel}>
-      {showHead && (
+    <div className="simui-chart" role="group" aria-label={spec.title ?? `History of ${spec.series.map(nameOf).join(', ')}`}>
+      {(spec.title || spec.header.showCurrent || rangeToggle) && (
         <div className="simui-chart-head">
           {spec.title && <span className="simui-chart-title">{spec.title}</span>}
-          {rangeToggle && (
-            <div className="simui-range-toggle" role="tablist" aria-label="Chart range">
-              {RANGES.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={range === r.id}
-                  className={`simui-range-btn${range === r.id ? ' active' : ''}`}
-                  onClick={() => setRange(r.id)}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          )}
           {spec.header.showCurrent && (
             <div className="simui-chart-readout">
-              {spec.series.map((s, i) => (
-                <CurrentValue
-                  key={`${s.entity}-${i}`}
-                  series={s}
-                  color={seriesTokenColor(s, i)}
-                  colorize={spec.header.colorize}
-                />
+              {spec.series.map((s, i) => <Readout key={`${s.entity}-${i}`} series={s} color={colorOf(s, i)} line={drawn.lines[i]} at={at} step={drawn.step} totals={totals && drawn.power} />)}
+            </div>
+          )}
+          {rangeToggle && (
+            <div className="simui-range-toggle" role="group" aria-label="Time shown">
+              {ranges.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={range === id} className={`simui-range-btn${range === id ? ' active' : ''}`} onClick={() => setRange(id)}>{label}</button>
               ))}
             </div>
           )}
         </div>
       )}
-      <ChartCanvas spec={liveSpec} data={data} />
+      <div className="simui-chart-box">
+        <Canvas spec={spec} lines={drawn.lines} step={drawn.step} byDay={win.unit === 'd'} onAt={setAt} />
+        {!drawn.some && <p className="simui-chart-msg">{drawn.ready ? 'No history yet.' : 'Loading history…'}</p>}
+      </div>
     </div>
   );
 }
 
-/**
- * One header cell: the live current value for a series, tabular and tinted.
- * Subscribes to its own entity (surgical) — the glance layer (FRAMEWORK.md §5).
- */
-function CurrentValue({
-  series,
-  color,
-  colorize,
-}: {
-  series: ChartSeries;
-  color: string;
-  colorize: boolean;
+/** One line's name, and its value: at the pointer, added up, or now. */
+function Readout({ series, color, line, at, step, totals }: {
+  series: ChartSeries; color: string; line: Drawn; at: number | null; step: number; totals: boolean;
 }) {
-  const entity = useEntity(series.entity);
-  const raw = entity?.state;
-  const num = raw != null ? Number.parseFloat(raw) : NaN;
-  const unit = entity?.attributes.unit_of_measurement as string | undefined;
-  const value = Number.isFinite(num) ? formatNumber(num) : (raw ?? '—');
+  const live = useAggregate((s) => s[series.entity]?.state ?? '', [series.entity]);
+  const sum = useMemo(() => (totals ? energyOf(line.points, step, line.unit === 'kW' ? 1 : 1000) : 0), [totals, line, step]);
+  const unit = useAggregate((s) => String(s[series.entity]?.attributes.unit_of_measurement ?? ''), [series.entity]);
+  const now = Number(live) * (unit === 'W' && line.unit === 'kW' ? 0.001 : 1);
+  const past = at === null ? undefined : line.points[at]?.v;
+  const text = at !== null ? (past == null ? '–' : say(past, line.unit))
+    : totals ? (line.points.length ? `${kw(sum)} kWh` : '–')
+      : live === 'unknown' ? 'No report yet' : live === 'unavailable' || live === '' ? 'Offline' : Number.isFinite(now) ? say(now, line.unit) : live;
   return (
     <span className="simui-chart-cur">
-      <span className="simui-chart-dot" style={{ background: color }} />
-      <span className="simui-chart-cur-name">{series.name ?? seriesLabel(series.entity)}</span>
-      <span className="simui-chart-cur-val" style={colorize ? { color } : undefined}>
-        {value}
-        {unit && Number.isFinite(num) ? <small> {unit}</small> : null}
-      </span>
+      <i className="simui-chart-dot" style={{ background: color }} />
+      <span className="simui-chart-cur-name">{nameOf(series)}</span>
+      <b className="simui-chart-cur-val">{text}</b>
     </span>
   );
 }
 
-type Series = Record<string, { t: number; v: number }[]>;
+/** The chart library, made once and fed when the lines change. */
+function Canvas({ spec, lines, step, byDay, onAt }: { spec: ChartSpec; lines: Drawn[]; step: number; byDay: boolean; onAt: (i: number | null) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const chart = useRef<IChartApi | null>(null);
+  const series = useRef<ISeriesApi<SeriesType>[]>([]);
+  const reach = useRef({ size: 0, unit: '' });
+  const { dark } = useTheme(); // the canvas cannot read CSS colours by itself
+  const shape = JSON.stringify([spec.series, spec.axes, spec.thresholds, byDay, dark]);
 
-/** The lightweight-charts canvas. Imperative — created once, fed on data change. */
-function ChartCanvas({ spec, data }: { spec: ChartSpec; data: Series }) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ISeriesApi<SeriesType>[]>([]);
-
-  // Resolve theme colors at mount (CSS vars don't reach the canvas). Read from
-  // the host element so we inherit hass.themes when embedded.
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const css = getComputedStyle(host);
-    const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-    const text = v('--text', '#edeef2');
-    const muted = v('--muted', '#838996');
-    const faint = v('--faint', '#23262e');
-
-    const chart = createChart(host, {
-      layout: {
-        background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: muted,
-        fontFamily: getComputedStyle(host).fontFamily,
-        attributionLogo: false,
-      },
-      grid: {
-        vertLines: { color: faint, style: LineStyle.Solid },
-        horzLines: { color: faint, style: LineStyle.Solid },
-      },
-      rightPriceScale: { borderColor: faint, visible: true },
-      leftPriceScale: { borderColor: faint, visible: false },
-      timeScale: { borderColor: faint, timeVisible: spec.window.unit === 'h', secondsVisible: false },
+    const el = host.current;
+    if (!el) return;
+    const css = getComputedStyle(el);
+    const real = (c: string) => {
+      const name = c.trim().match(/^(?:var\(\s*)?(--[\w-]+)/)?.[1];
+      return name ? css.getPropertyValue(name).trim() || c : c;
+    };
+    const quiet = { borderVisible: false, textColor: real('--muted') };
+    const c = createChart(el, {
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: real('--muted'), fontFamily: css.fontFamily, fontSize: 12, attributionLogo: false },
+      grid: { vertLines: { visible: false }, horzLines: { color: real('--hairline') } },
+      rightPriceScale: { ...quiet, visible: true, scaleMargins: { top: 0.08, bottom: 0.04 } },
+      leftPriceScale: { visible: false },
+      timeScale: { borderVisible: false, timeVisible: !byDay, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true },
       crosshair: {
         mode: CrosshairMode.Magnet,
-        vertLine: { color: muted, width: 1, style: LineStyle.Dotted, labelBackgroundColor: faint },
-        horzLine: { color: muted, width: 1, style: LineStyle.Dotted, labelBackgroundColor: faint, labelVisible: true },
+        vertLine: { color: real('--muted'), width: 1, style: LineStyle.Dotted, labelBackgroundColor: real('--surface-2') },
+        horzLine: { visible: false, labelVisible: false },
       },
       handleScale: false,
       handleScroll: false,
-      autoSize: false,
     });
-    chart.applyOptions({ layout: { textColor: muted } });
-    chartRef.current = chart;
-
-    // Show the left scale only when some axis lives there; `opposite` → right.
-    const usesLeft = (spec.axes.length ? spec.axes : [undefined]).some((a) => priceScaleId(a) === 'left');
-    chart.priceScale('left').applyOptions({ visible: usesLeft, borderColor: faint, textColor: text });
-    chart.priceScale('right').applyOptions({ borderColor: faint, textColor: text });
-
-    // Build series.
-    seriesRef.current = spec.series.map<ISeriesApi<SeriesType>>((s, i) => {
-      const color = seriesColor(s, i, css);
-      const axis = findAxis(spec, s);
-      const scaleId = priceScaleId(axis);
-      const lineWidth = clampLineWidth(s.strokeWidth ?? 2);
-
-      if (s.fill === 'area') {
-        const op = s.opacity ?? 0.18;
-        const series = chart.addSeries(AreaSeries, {
-          lineColor: color,
-          topColor: withAlpha(color, op),
-          bottomColor: withAlpha(color, 0),
-          lineWidth,
-          priceScaleId: scaleId,
-          priceLineVisible: false,
-          lastValueVisible: true,
-          crosshairMarkerVisible: true,
-        });
-        applyFixedScale(series, axis);
-        return series;
-      }
-      const series = chart.addSeries(LineSeries, {
-        color,
-        lineWidth,
-        priceScaleId: scaleId,
+    chart.current = c;
+    // One scale is drawn. A line that saved its own second scale keeps it, unlabelled.
+    const main = spec.series[0]?.axisId ?? spec.axes[0]?.id;
+    series.current = spec.series.map((s, i) => {
+      const axis = spec.axes.find((a) => a.id === (s.axisId ?? spec.axes[0]?.id));
+      const color = real(colorOf(s, i));
+      const width = Math.max(1, Math.min(4, Math.round(s.strokeWidth ?? 2))) as 1 | 2 | 3 | 4;
+      const shared = {
+        priceScaleId: !axis || axis.id === main ? 'right' : `own-${axis.id}`,
+        lineWidth: width,
         priceLineVisible: false,
-        lastValueVisible: true,
-        crosshairMarkerVisible: true,
-      });
-      applyFixedScale(series, axis);
-      return series;
+        lastValueVisible: spec.series.length === 1,
+        crosshairMarkerRadius: 4,
+        priceFormat: {
+          type: 'custom' as const,
+          minMove: 0.01,
+          formatter: (v: number) => {
+            const { size, unit } = reach.current;
+            return `${onScale(v, size)}${unit === '%' || unit.startsWith('°') || !unit ? unit : ` ${unit}`}`;
+          },
+        },
+        autoscaleInfoProvider: (fit: () => AutoscaleInfo | null): AutoscaleInfo | null => {
+          if (axis?.min != null && axis.max != null) return { priceRange: { minValue: axis.min, maxValue: axis.max } };
+          const got = fit();
+          // Power is an amount, so its scale starts at nothing. A temperature only has highs and lows.
+          if (!got?.priceRange || !/^k?W$/.test(reach.current.unit)) return got;
+          return { ...got, priceRange: { ...got.priceRange, minValue: Math.min(0, got.priceRange.minValue) } };
+        },
+      };
+      return s.fill === 'area'
+        ? c.addSeries(AreaSeries, { ...shared, lineColor: color, topColor: fade(color, s.opacity ?? 0.18), bottomColor: fade(color, 0.02) })
+        : c.addSeries(LineSeries, { ...shared, color });
     });
-
-    // Value-banded reference lines (FRAMEWORK.md §5) — e.g. a comfort band — drawn
-    // as faint dashed horizontals on the primary series.
-    const primary = seriesRef.current[0];
-    if (primary && spec.thresholds?.length) {
-      for (const t of spec.thresholds) {
-        primary.createPriceLine({
-          price: t.value,
-          color: resolveColor(t.color, css),
-          lineWidth: 1,
-          lineStyle: LineStyle.Dashed,
-          axisLabelVisible: false,
-        });
-      }
+    for (const t of spec.thresholds ?? []) {
+      series.current[0]?.createPriceLine({ price: t.value, color: real(t.color), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
     }
-
-    const ro = new ResizeObserver((entries) => {
-      const box = entries[0]?.contentRect;
-      if (!box || !chartRef.current) return;
-      try { chartRef.current.resize(box.width, box.height); } catch { /* disposed mid-resize */ }
-    });
-    ro.observe(host);
-    // `|| 1` guards the first paint, where the host may not be laid out yet.
-    try { chart.resize(host.clientWidth || 1, host.clientHeight || 1); } catch { /* not ready */ }
-
+    c.subscribeCrosshairMove((p) => onAt(p.point && p.logical != null ? Math.round(p.logical) : null));
+    const ro = new ResizeObserver(([e]) => { if (chart.current === c) { c.resize(e.contentRect.width, e.contentRect.height); c.timeScale().fitContent(); } });
+    ro.observe(el);
     return () => {
       ro.disconnect();
-      try { chart.remove(); } catch { /* already disposed */ }
-      chartRef.current = null;
-      seriesRef.current = [];
+      chart.current = null;
+      series.current = [];
+      c.remove();
     };
-    // Rebuild only when the spec's structure changes (series/axes/window), not
-    // on every data tick — data flows through the separate effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specStructure(spec)]);
+  }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Feed data into the existing series whenever history changes.
   useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart) return;
-    try {
-      let any = false;
-      let maxSec = 0;
-      spec.series.forEach((s, i) => {
-        const series = seriesRef.current[i];
-        if (!series) return;
-        const points = data[s.entity] ?? [];
-        const line: LineData<Time>[] = dedupeByTime(points).map((p) => ({
-          time: Math.floor(p.t / 1000) as UTCTimestamp,
-          value: p.v,
-        }));
-        // Area & Line both consume LineData (SingleValueData); the union series
-        // api types setData against every series shape, so narrow at the call.
-        (series as ISeriesApi<'Line'>).setData(line);
-        if (line.length) {
-          any = true;
-          const last = line[line.length - 1].time as number;
-          if (last > maxSec) maxSec = last;
-        }
+    const c = chart.current;
+    if (!c) return;
+    // The labels belong to the first line's scale.
+    const scaleOf = (i: number) => spec.series[i]?.axisId ?? spec.axes[0]?.id;
+    const on = lines.filter((_, i) => scaleOf(i) === scaleOf(0));
+    let lo = Infinity, hi = -Infinity;
+    for (const l of on) for (const p of l.points) if (p.v !== null) { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); }
+    reach.current = { size: hi > lo ? hi - lo : Math.abs(hi), unit: on.every((l) => l.unit === on[0].unit) ? on[0]?.unit ?? '' : '' };
+    // The library writes times as UTC; shifted, they read as the clock on the wall.
+    const shift = new Date().getTimezoneOffset() * 60;
+    lines.forEach((l, i) => {
+      const data: (LineData<Time> | WhitespaceData<Time>)[] = l.points.map((p) => {
+        const time = (Math.floor(p.t / 1000) - shift) as UTCTimestamp;
+        return p.v === null ? { time } : { time, value: p.v };
       });
-      if (any) {
-        // Show the chart's WINDOW (anchored at the latest point), not fit-to-data.
-        // fitContent() stretches to the earliest point across all series, so a single
-        // stray/old sample squashes the real data into a sliver on one edge.
-        const span = spec.window.unit === 'd' ? spec.window.value * 86_400 : spec.window.value * 3_600;
-        const ts = chart.timeScale();
-        if (maxSec > 0 && span > 0) {
-          try {
-            ts.setVisibleRange({ from: (maxSec - span) as UTCTimestamp, to: maxSec as UTCTimestamp });
-          } catch {
-            ts.fitContent();
-          }
-        } else {
-          ts.fitContent();
-        }
-      }
-    } catch {
-      // Series/chart disposed between effects (StrictMode/resize race) — the next
-      // data tick re-renders against the live chart.
-    }
-  }, [data, spec.series]);
+      (series.current[i] as ISeriesApi<'Line'> | undefined)?.setData(data);
+    });
+    c.timeScale().fitContent();
+  }, [lines, step, shape]);
 
-  // The canvas conveys the same series as the (real-text) header readout, which AT
-  // can read; the pixel chart itself is decorative to a screen reader.
-  return <div className="simui-chart-canvas" ref={hostRef} aria-hidden="true" />;
+  // The numbers above say the same in words a screen reader can read.
+  return <div className="simui-chart-canvas" ref={host} aria-hidden="true" />;
 }
 
-/* ---------------------------------------------------------------------------
- * Helpers
- * ------------------------------------------------------------------------- */
-
-/** A restrained default palette: monochrome accent first, then category hues. */
-const PALETTE = ['--accent', '--warm', '--up', '--down', '--warn'] as const;
-
-function seriesColor(s: ChartSeries, i: number, css?: CSSStyleDeclaration): string {
-  // Resolve a `var(--token)` string to a real hex — the lightweight-charts canvas
-  // can't parse CSS vars, so an unresolved 'var(--warn)' rendered as a dead line.
-  if (s.color) return resolveColor(s.color, css);
-  const token = PALETTE[i % PALETTE.length];
-  const fallback = ['#5b8cff', '#ffb267', '#3fd08a', '#f0735e', '#f0a84b'][i % PALETTE.length];
-  const value = css?.getPropertyValue(token).trim();
-  return value || fallback;
-}
-
-/**
- * DOM-native color for the header readout: an explicit series color, else the
- * theme CSS var (the browser resolves `var()` and inherits hass.themes), so the
- * header swatch always matches the canvas series — even under a custom HA theme.
- */
-function seriesTokenColor(s: ChartSeries, i: number): string {
-  return s.color ?? `var(${PALETTE[i % PALETTE.length]})`;
-}
-
-/** Resolve a `--token` / `var(--token)` color string to its computed value (else pass through). */
-function resolveColor(color: string, css?: CSSStyleDeclaration): string {
-  const c = color.trim();
-  if (c.startsWith('--')) return css?.getPropertyValue(c).trim() || c;
-  const m = c.match(/^var\(\s*(--[a-z0-9-]+)\s*\)$/i);
-  if (m) return css?.getPropertyValue(m[1]).trim() || c;
-  return c;
-}
-
-function seriesLabel(entityId: string): string {
-  const obj = entityId.split('.')[1] ?? entityId;
-  return obj.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
-}
-
-function findAxis(spec: ChartSpec, s: ChartSeries): ChartAxis | undefined {
-  if (s.axisId) return spec.axes.find((a) => a.id === s.axisId);
-  return spec.axes[0];
-}
-
-function priceScaleId(axis: ChartAxis | undefined): string {
-  return axis?.opposite ? 'right' : 'left';
-}
-
-/** Pin a series' visible range to the axis' fixed [min, max] when both given. */
-function applyFixedScale(series: ISeriesApi<SeriesType>, axis: ChartAxis | undefined): void {
-  if (!axis || axis.min == null || axis.max == null) return;
-  const minValue = axis.min;
-  const maxValue = axis.max;
-  series.applyOptions({
-    autoscaleInfoProvider: () => ({
-      priceRange: { minValue, maxValue },
-    }),
-  });
-}
-
-/** lightweight-charts only accepts integer line widths 1..4. */
-function clampLineWidth(w: number): 1 | 2 | 3 | 4 {
-  const r = Math.round(w);
-  return (r < 1 ? 1 : r > 4 ? 4 : r) as 1 | 2 | 3 | 4;
-}
-
-/** Apply an alpha to a hex/rgb color → rgba(); pass through other forms. */
-function withAlpha(color: string, alpha: number): string {
-  const a = Math.max(0, Math.min(1, alpha));
-  const hex = color.trim();
-  if (/^#([0-9a-f]{3})$/i.test(hex)) {
-    const r = parseInt(hex[1] + hex[1], 16);
-    const g = parseInt(hex[2] + hex[2], 16);
-    const b = parseInt(hex[3] + hex[3], 16);
-    return `rgba(${r}, ${g}, ${b}, ${a})`;
-  }
-  if (/^#([0-9a-f]{6})$/i.test(hex)) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r}, ${g}, ${b}, ${a})`;
-  }
-  const rgb = hex.match(/^rgb\(([^)]+)\)$/i);
-  if (rgb) return `rgba(${rgb[1]}, ${a})`;
-  // color-mix / named / already-rgba: fall back to a CSS color-mix with transparent.
-  return `color-mix(in srgb, ${hex} ${Math.round(a * 100)}%, transparent)`;
-}
-
-/** lightweight-charts requires strictly ascending, unique times. */
-function dedupeByTime(points: { t: number; v: number }[]): { t: number; v: number }[] {
-  const sorted = [...points].sort((a, b) => a.t - b.t);
-  const out: { t: number; v: number }[] = [];
-  let lastSec = -1;
-  for (const p of sorted) {
-    const sec = Math.floor(p.t / 1000);
-    if (sec === lastSec) out[out.length - 1] = p; // keep the latest for that second
-    else {
-      out.push(p);
-      lastSec = sec;
-    }
-  }
-  return out;
-}
-
-/**
- * A cheap structural signature: rebuild the chart only when series identity,
- * axis layout, or the window changes — not when data or current values move.
- */
-function specStructure(spec: ChartSpec): string {
-  const series = spec.series
-    .map((s) => `${s.entity}:${s.fill}:${s.color ?? ''}:${s.strokeWidth ?? ''}:${s.axisId ?? ''}:${s.opacity ?? ''}`)
-    .join(',');
-  const axes = spec.axes.map((a) => `${a.id}:${a.opposite ? 1 : 0}:${a.min ?? ''}:${a.max ?? ''}:${a.ticks ?? ''}`).join(',');
-  const thresholds = (spec.thresholds ?? []).map((t) => `${t.value}:${t.color}`).join(',');
-  return `${spec.window.value}${spec.window.unit}|${series}|${axes}|${thresholds}`;
+function fade(color: string, alpha: number): string {
+  const hex = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
+  if (!hex) return color;
+  const six = hex.length === 3 ? [...hex].map((x) => x + x).join('') : hex;
+  return `rgba(${[0, 2, 4].map((i) => parseInt(six.slice(i, i + 2), 16)).join(', ')}, ${alpha})`;
 }

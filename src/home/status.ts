@@ -1,0 +1,153 @@
+// What is on, off or gone: the state a line boils down to, and which lines a room shows.
+
+import type { HassEntities, HassEntity } from '../types';
+import type { HomeModel, Line, LineKind } from './model';
+import { TABS } from './model';
+import { countWord } from './names';
+import { friendly } from '../util';
+
+/** Gone. `unknown` is not gone: many remotes and shades stay unknown until first used. */
+export const isDead = (e: HassEntity | undefined): boolean => !e || e.state === 'unavailable';
+/** Nothing to read, for things that only report. */
+export const isBlank = (e: HassEntity | undefined): boolean => isDead(e) || e!.state === 'unknown';
+/** Kinds with nothing to show or press until they report. */
+const REPORTS = new Set<LineKind>(['contact', 'energy', 'appliance', 'alarm']);
+
+/** a: active, i: idle, o: offline. One letter, so a room can watch all its lines as one string. */
+export type Mark = 'a' | 'i' | 'o';
+
+const ACTIVE: Partial<Record<LineKind, (e: HassEntity) => boolean>> = {
+  climate: (e) => e.state !== 'off',
+  lock: (e) => e.state !== 'locked',
+  contact: (e) => e.state === 'on',
+  cover: (e) => e.state !== 'closed',
+  garage: (e) => e.state !== 'closed',
+  valve: (e) => e.state !== 'closed',
+  robot: (e) => ['cleaning', 'returning', 'mowing', 'error'].includes(e.state),
+  air: (e) => e.state !== 'off',
+  media: (e) => e.state === 'playing' || (e.state === 'paused' && !!e.attributes.media_title),
+  camera: () => false,
+  alarm: (e) => e.state !== 'disarmed',
+  energy: () => true,
+  appliance: (e) => !/^(off|idle|0|none|standby|finished|complete[d]?)$/i.test(e.state),
+};
+
+export function markOf(line: Line, states: HassEntities): Mark {
+  const live = line.ids.map((id) => states[id]).filter((e) => !isDead(e) && !(REPORTS.has(line.kind) && isBlank(e)));
+  if (!live.length || (line.kind === 'energy' && isBlank(states[line.ids[0]]))) return 'o';
+  const on = ACTIVE[line.kind] ?? ((e: HassEntity) => e.state === 'on');
+  return live.some((e) => e.state !== 'unknown' && on(e)) ? 'a' : 'i';
+}
+
+/** Lines a room shows on Home before "3 more". */
+const CAP = 6;
+/** The first to go when a room is full. */
+const LEAVE_FIRST: LineKind[] = ['valve', 'switch', 'air', 'robot', 'media', 'fan', 'cover', 'climate', 'garage', 'light'];
+
+export interface Shown {
+  lines: Line[];
+  offline: Line[];
+  more: number;
+}
+
+export function pickLines(lines: Line[], marks: string, tab: string | null): Shown {
+  const mark = new Map(lines.map((l, i) => [l.key, marks[i] as Mark]));
+  const at = (l: Line) => mark.get(l.key) ?? 'o';
+
+  if (tab) {
+    const kinds = TABS[tab] ?? [];
+    const of = lines.filter((l) => kinds.includes(l.kind));
+    return { lines: of.filter((l) => at(l) !== 'o'), offline: of.filter((l) => at(l) === 'o' && l.kind !== 'media'), more: 0 };
+  }
+
+  const wanted = lines.filter((l) => !l.quiet && l.kind !== 'camera' && (l.kind !== 'contact' || at(l) === 'a') && (l.kind !== 'appliance' || at(l) === 'a'));
+  const offline = wanted.filter((l) => at(l) === 'o' && l.kind !== 'media');
+  let live = wanted.filter((l) => at(l) !== 'o');
+  // One quiet speaker is enough. Everything that plays stays.
+  const idle = live.filter((l) => l.kind === 'media' && at(l) === 'i');
+  if (idle.length) {
+    const keep = live.some((l) => l.kind === 'media' && at(l) === 'a') ? null : idle.find((l) => /speaker|sonos|homepod/i.test(l.name)) ?? idle[0];
+    live = live.filter((l) => !idle.includes(l) || l === keep);
+  }
+  const all = live.length;
+  if (all > CAP + 1) {
+    for (const kind of LEAVE_FIRST) {
+      for (let i = live.length - 1; i >= 0 && live.length > CAP; i--) {
+        if (live[i].kind === kind && at(live[i]) === 'i') live.splice(i, 1);
+      }
+    }
+    live.splice(CAP + 2); // a room where nearly everything is on
+  }
+  return { lines: live, offline, more: all - live.length };
+}
+
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const list = (n: string[]) => (n.length < 2 ? n[0] ?? '' : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
+
+/** "TV Lightstrip and fan offline" */
+export const offlineText = (lines: Line[]): string => {
+  const names = lines.map((l) => l.name);
+  return names.length > 3 ? `${countWord(names.length)} devices offline` : `${list(names)} offline`;
+};
+
+/** The two sentences at the top, a line each: the thing to know, then the rest. A third line, "hot", means act now. */
+export function headline(m: HomeModel, states: HassEntities, hello: string): string {
+  const rooms = m.floors.flatMap((f) => f.rooms).filter((r) => !r.hidden && !r.aside);
+  const lines = [
+    ...m.house.map((l) => ({ l, room: '' })),
+    ...rooms.flatMap((r) => r.lines.filter((l) => !r.hiddenLines.includes(l.key)).map((l) => ({ l, room: r.name }))),
+  ];
+  const on = (ids: string[]) => ids.filter((id) => states[id]?.state === 'on');
+  const active = (kind: LineKind) => lines.filter((x) => x.l.kind === kind && markOf(x.l, states) === 'a');
+  const where = (x: { l: Line; room: string }) =>
+    !x.room || x.l.name.toLowerCase().includes(x.room.toLowerCase()) || /front|back|side/i.test(x.l.name)
+      ? x.l.name
+      : `${x.room} ${lower(x.l.name)}`;
+
+  const smoke = on(m.watch.smoke);
+  const water = on(m.watch.water);
+  const rung = m.watch.alarms.filter((id) => ['triggered', 'pending'].includes(states[id]?.state));
+  // Every lock counts here, hidden from Home or not: this line is trusted on the way to bed.
+  const everyLock = [...m.house.map((l) => ({ l, room: '' })), ...m.floors.flatMap((f) => f.rooms.flatMap((r) => r.lines.map((l) => ({ l, room: r.name }))))]
+    .filter((x) => x.l.kind === 'lock');
+  const everyDoor = m.floors.flatMap((f) => f.rooms.flatMap((r) => r.lines)).filter((l) => (l.kind === 'garage' && !l.quiet) || l.kind === 'contact');
+  const shut = everyDoor.every((l) => l.ids.every((id) => (l.kind === 'garage' ? states[id]?.state === 'closed' : states[id]?.state === 'off')));
+  const silent = everyLock.filter((x) => x.l.ids.some((id) => isBlank(states[id])));
+  const locks = active('lock').filter((x) => x.l.ids.some((id) => !['locked', 'locking', 'unknown', 'unavailable'].includes(states[id]?.state ?? 'unknown')));
+  const jammed = locks.find((x) => x.l.ids.some((id) => states[id]?.state === 'jammed'));
+  const garages = active('garage').filter((x) => !x.l.quiet);
+  const open = active('contact');
+
+  let first: string;
+  if (smoke.length) first = `${friendly(states[smoke[0]])} has gone off.`;
+  else if (rung.length) first = states[rung[0]].state === 'pending' ? 'The alarm is about to go off.' : 'The alarm has gone off.';
+  else if (water.length) first = `Water found: ${lower(friendly(states[water[0]]).replace(/\s*(flood|leak|water)?\s*sensor$/i, ''))}.`;
+  else if (jammed) first = `${where(jammed).replace(/\s*lock$/i, '') || 'A door'} lock is jammed.`;
+  else if (locks.length) {
+    first = locks.length === 1
+      ? `${where(locks[0]).replace(/\s*lock$/i, '') || 'A door'} is unlocked.`
+      : `${countWord(locks.length)} doors are unlocked.`;
+  } else if (garages.length) first = garages.length === 1 ? `${where(garages[0])} is open.` : `${countWord(garages.length)} garage doors are open.`;
+  else if (open.length) {
+    const word = open.every((x) => /window/i.test(x.l.name)) ? 'windows' : 'doors';
+    first = open.length === 1 ? `${where(open[0])} is open.` : `${countWord(open.length)} ${word} are open.`;
+  } else if (silent.length) first = silent.length === 1 ? `${where(silent[0])} lock is offline.` : `${countWord(silent.length)} locks are offline.`;
+  else if (everyLock.length && shut && everyLock.every((x) => x.l.ids.every((id) => states[id]?.state === 'locked'))) first = 'Everything is locked.';
+  else first = `${hello}.`;
+
+  const roomsWith = (kind: LineKind, test: (e: HassEntity) => boolean) =>
+    new Set(lines.filter((x) => x.l.kind === kind && x.l.ids.some((id) => states[id] && test(states[id]))).map((x) => x.room)).size;
+  const lit = roomsWith('light', (e) => e.state === 'on');
+  const playing = roomsWith('media', (e) => e.state === 'playing');
+  const inRooms = (n: number) => `${lower(countWord(n))} room${n === 1 ? '' : 's'}`;
+  const parts: string[] = [];
+  const lamps = [...new Set(lines.filter((x) => x.l.kind === 'light').flatMap((x) => x.l.ids))];
+  const quietLamps = lamps.filter((id) => isBlank(states[id])).length;
+  // A light in a hidden room is none of Home's business, but "all" would be untrue.
+  const hiddenLit = !lit && m.floors.some((f) => f.rooms.some((r) => r.lines.some((l) => l.kind === 'light' && l.ids.some((id) => states[id]?.state === 'on'))));
+  if (lit) parts.push(`Lights on in ${inRooms(lit)}`);
+  else if (lamps.length && !hiddenLit && quietLamps < lamps.length) parts.push(quietLamps ? `Lights off, ${lower(countWord(quietLamps))} offline` : 'All lights off');
+  if (playing) parts.push(`${parts.length ? 'sound' : 'Sound'} in ${inRooms(playing)}`);
+  const second = parts.join(', ');
+  return `${first}\n${second ? `${second.charAt(0).toUpperCase()}${second.slice(1)}.` : ''}${smoke.length || rung.length || water.length ? '\nhot' : ''}`;
+}

@@ -47,7 +47,8 @@ was studied for inspiration.
     and R3 (see-through), which only reproduce inside HA — the integration bundle
     (`custom_components/simui/simui-panel.js`) is rebuilt + committed, so load it in HA to confirm.
   - **Follow-ups shipped** (merged to main, bundle rebuilt):
-    - *Real-home hardening:* pressure-tested the highlight aggregates against a large real home; the strip now applies registry curation like the builders do
+    - *Real-home hardening:* pressure-tested the highlight aggregates against a real home
+      (a large home); the strip now applies registry curation like the builders do
       (drops hidden/diagnostic, e.g. "Screen" lights) — no-op in dev.
     - *Power surface:* decluttered the energy-flow object (removed redundant mid-wire value
       badges, tighter viewBox, bigger card); fixed the chart's battery series (was pinned to a

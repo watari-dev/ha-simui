@@ -1,10 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// In lib mode, component-imported CSS (e.g. editor/*.css) is emitted as a separate
-// asset. The HACS integration serves ONLY simui-panel.js, so the panel must be fully
-// self-contained: collect every emitted CSS asset and inject it as a <style> on load
-// (the same mechanism panel.tsx uses for styles.css?inline), then drop the asset.
+// Every component's CSS goes into a global that panel.tsx puts in its own <style>. Not
+// <head>: Home Assistant mounts panels inside a shadow tree, where document styles don't apply.
 function inlineCss(): Plugin {
   return {
     name: 'simui-inline-css',
@@ -22,7 +20,7 @@ function inlineCss(): Plugin {
       for (const chunk of Object.values(bundle)) {
         if (chunk.type === 'chunk' && chunk.isEntry) {
           chunk.code =
-            `(function(){try{var s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.appendChild(s);}catch(e){}})();` +
+            `globalThis.__simuiCss=${JSON.stringify(css)};` +
             chunk.code;
           break;
         }
@@ -32,21 +30,22 @@ function inlineCss(): Plugin {
 }
 
 // Two build targets share one codebase:
-//  - default (dev server / standalone): `vite` / `vite build`
-//  - `--mode panel`: a single self-contained ES module that defines the
-//    <simui-panel> custom element, to be served by Home Assistant from /local/.
+//  - default: the local dev page
+//  - `--mode panel`: `simui-panel.js`, which defines <simui-panel> and draws Home, plus the
+//    parts it loads when needed (chunks/). The integration serves the whole folder.
 export default defineConfig(({ mode }) => {
   if (mode === 'panel') {
     return {
+      base: './',
       plugins: [react(), inlineCss()],
       define: { 'process.env.NODE_ENV': '"production"' },
       build: {
-        lib: {
-          entry: 'src/panel.tsx',
-          formats: ['es'],
-          fileName: () => 'simui-panel.js',
+        // Not `lib` mode: that one leaves the white space in an ES module.
+        modulePreload: false,
+        rollupOptions: {
+          input: 'src/panel.tsx',
+          output: { format: 'es', entryFileNames: 'simui-panel.js', chunkFileNames: 'chunks/[name]-[hash].js' },
         },
-        rollupOptions: { output: { inlineDynamicImports: true } },
         cssCodeSplit: false,
         target: 'es2020',
         emptyOutDir: true,

@@ -1,0 +1,45 @@
+/* Cards that hold a picture instead of lines (weather, a dial, a camera), and the small
+   controls the detail sheets share. */
+
+.simui-tile { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px 18px; border-radius: 26px; background: var(--cell); }
+.simui-tile.is-clickable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.simui-tile.is-clickable:hover { background: var(--surface-hover); }
+.simui-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.simui-tile.is-off { color: var(--muted); }
+
+.simui-tt { display: grid; min-width: 0; gap: 1px; }
+.simui-tt > b { font-size: 14px; font-weight: 600; }
+.simui-tt > span { font-size: 13px; color: var(--muted); }
+.simui-tt > :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simui-big { font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -0.035em; }
+.simui-big small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.is-off .simui-big { font-size: 19px; }
+
+.simui-spacer { flex: 1; }
+
+.simui-controls { display: flex; align-items: center; gap: 8px; }
+.simui-sbtn { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--btn); color: var(--text); cursor: pointer; transition: background 0.15s; }
+.simui-sbtn:hover { background: var(--btnh); }
+.simui-sbtn:disabled { opacity: 0.35; cursor: default; }
+
+/* Words for a wait. A short wait gets none. */
+.simui-msg { padding: 32px 24px; font-size: 15px; color: var(--muted); }
+.simui-msg.is-wait { animation: simui-late 0.2s 0.4s both; }
+@keyframes simui-late { from { opacity: 0; } }
+.simui-iconbtn-h { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--btn); color: var(--text); cursor: pointer; }
+.simui-iconbtn-h:hover { background: var(--btnh); }
+
+/* ---- weather ---- */
+.simui-wx-now { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.simui-wx-now > svg { flex: none; color: var(--muted); }
+.simui-wx-now .simui-tt { flex: 1; }
+.simui-wx-days { display: flex; justify-content: space-between; gap: 6px; }
+.simui-wx-days > span { display: grid; justify-items: center; gap: 5px; flex: 1; font-size: 13px; color: var(--muted); }
+.simui-wx-days b { font-size: 14px; font-weight: 600; color: var(--text); }
+
+/* ---- dial ---- */
+.simui-gauge { flex-direction: row; align-items: center; gap: 16px; }
+.simui-gauge svg { flex: none; }
+.simui-gauge path { fill: none; stroke-width: 9; stroke-linecap: round; }
+.simui-gauge-track { stroke: var(--btn); }
+.simui-gauge-fill { stroke: var(--plain); transition: stroke-dasharray 0.25s; }

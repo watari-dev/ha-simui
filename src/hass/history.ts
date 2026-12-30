@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useHassSource } from './context';
 import type { HassEntities, HassSource } from '../types';
+
+type Connection = NonNullable<HassSource['connection']>;
 
 /** One sample: epoch millis + numeric value. The shape ChartBlock plots. */
 export interface HistoryPoint {
@@ -53,13 +55,12 @@ function hashString(str: string): number {
 }
 
 /**
- * Synthesize a plausible history for ONE entity from its current value via a
- * seeded random walk ending at `current`. Used in mock/dev when no HA
- * connection is present, so charts still render with something lifelike.
+ * A made-up past for one entity, ending at its value now. Only for the sample home, which
+ * has no recorder; with a connection a missing past is shown as missing.
  */
 function synthesize(entityId: string, current: number, win: HistoryWindow): HistoryPoint[] {
   const span = windowMs(win);
-  const count = win.unit === 'd' ? Math.min(win.value * 24, 240) : Math.min(win.value * 12, 240);
+  const count = Math.max(2, Math.round(Math.min(win.value * (win.unit === 'd' ? 24 : 12), 240)));
   const now = Date.now();
   const start = now - span;
   const step = span / Math.max(1, count - 1);
@@ -72,7 +73,8 @@ function synthesize(entityId: string, current: number, win: HistoryWindow): Hist
   for (let i = count - 2; i >= 0; i--) {
     vals[i] = vals[i + 1] + (rand() - 0.5) * scale;
   }
-  return vals.map((v, i) => ({ t: Math.round(start + i * step), v: Math.round(v * 100) / 100 }));
+  const floor = current >= 0 ? 0 : -Infinity; // a walk must not take power or humidity below nothing
+  return vals.map((v, i) => ({ t: Math.round(start + i * step), v: Math.round(Math.max(floor, v) * 100) / 100 }));
 }
 
 interface HistoryRow {
@@ -101,9 +103,7 @@ function signatureOf(states: HassEntities, ids: string[]): string {
 }
 
 /**
- * Subscribe surgically to the numeric values of a fixed entity set; returns a
- * cheap signature string that changes only when one of those states moves.
- * Drives the synth path's re-derivation without re-rendering on unrelated ticks.
+ * One string for the values of a few entities. It changes only when one of them does.
  */
 function useTrackedSignature(source: HassSource, ids: string[]): string {
   const idsKey = ids.join(',');
@@ -118,83 +118,93 @@ function useTrackedSignature(source: HassSource, ids: string[]): string {
   return sig;
 }
 
-/**
- * TradingView-grade history feed (FRAMEWORK.md §5). Fetches the real recorder
- * history over the HA WebSocket (`history/history_during_period`) when a
- * connection is available; otherwise synthesizes a seeded walk from current
- * state so charts render in mock/dev.
- *
- * Returns `Record<entityId, HistoryPoint[]>`. Subscribes surgically: re-fetches
- * only when the entity set or window changes, and (in the synth/mock path) when
- * a tracked entity's live value moves. One subscription, not N.
- */
-export function useHistory(entities: string[], window: HistoryWindow): Series {
-  const source = useHassSource();
+interface StatRow { start: number | string; mean?: number | null; state?: number | null }
 
-  // Stable identity for the dependency arrays (avoid re-fetch on array re-creation).
-  const idsKey = entities.filter(Boolean).join(',');
-  const winKey = `${window.value}${window.unit}`;
-  const ids = useMemo(() => entities.filter(Boolean), [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+/** Hourly averages, kept for years. The detailed history goes back about ten days. */
+const LONG = 7 * 24 * 3_600_000;
 
-  const hasConnection = !!source.connection;
-  const [fetched, setFetched] = useState<Series>({});
-
-  // --- Real backend path: fetch once per (entities, window) when connected. ---
-  const reqRef = useRef(0);
-  useEffect(() => {
-    const conn = source.connection;
-    if (!conn || ids.length === 0) {
-      setFetched({});
-      return;
-    }
-    const req = ++reqRef.current;
-    const end = new Date();
-    const start = new Date(end.getTime() - windowMs(window));
-
-    conn
-      .sendMessagePromise<HistoryResponse>({
-        type: 'history/history_during_period',
-        start_time: start.toISOString(),
-        end_time: end.toISOString(),
-        entity_ids: ids,
-        minimal_response: true,
-        no_attributes: true,
-        significant_changes_only: false,
-      })
-      .then((res) => {
-        if (req !== reqRef.current) return; // a newer request superseded this one
-        const next: Series = {};
-        for (const id of ids) {
-          const rows = res?.[id] ?? [];
-          const pts: HistoryPoint[] = [];
-          for (const row of rows) {
-            const p = rowToPoint(row);
-            if (p) pts.push(p);
-          }
-          if (pts.length) next[id] = pts;
-        }
-        setFetched(next);
-      })
-      .catch(() => {
-        if (req === reqRef.current) setFetched({});
+async function load(conn: Connection, ids: string[], span: number): Promise<Series> {
+  const end = Date.now();
+  const start_time = new Date(end - span).toISOString();
+  const end_time = new Date(end).toISOString();
+  const out: Series = {};
+  if (span >= LONG) {
+    const stats = await conn.sendMessagePromise<Record<string, StatRow[] | undefined>>({
+      type: 'recorder/statistics_during_period', start_time, end_time, statistic_ids: ids, period: 'hour', types: ['mean', 'state'],
+    }).catch(() => ({} as Record<string, StatRow[] | undefined>)); // no recorder, or an old one: use the history below
+    for (const id of ids) {
+      const pts = (stats[id] ?? []).flatMap((r) => {
+        const v = r.mean ?? r.state;
+        const t = typeof r.start === 'number' ? (r.start < 1e12 ? r.start * 1000 : r.start) : Date.parse(r.start);
+        return v == null || !Number.isFinite(t) ? [] : [{ t, v }];
       });
-  }, [source, ids, winKey]); // eslint-disable-line react-hooks/exhaustive-deps
+      if (pts.length) out[id] = pts;
+    }
+  }
+  const rest = ids.filter((id) => !out[id]);
+  if (rest.length) {
+    const rows = await conn.sendMessagePromise<HistoryResponse>({
+      type: 'history/history_during_period', start_time, end_time, entity_ids: rest,
+      minimal_response: true, no_attributes: true, significant_changes_only: false,
+    });
+    for (const id of rest) {
+      const pts = (rows?.[id] ?? []).map(rowToPoint).filter((p) => p !== null);
+      if (pts.length) out[id] = pts;
+    }
+  }
+  return out;
+}
 
-  // --- Synth/mock path: re-derive only when a tracked live value changes. ---
-  const sig = useTrackedSignature(source, ids);
+const NOTHING: Series = {};
 
-  return useMemo(() => {
+/**
+ * The past of a few entities: from Home Assistant when connected, made up for the sample
+ * home. `ready` is false until the first answer, so a page can tell "loading" from "none".
+ * Asks again when the entities, the window or `again` change; until then the last answer stays.
+ */
+export function useHistoryFeed(entities: string[], window: HistoryWindow, again = 0): { data: Series; ready: boolean } {
+  const source = useHassSource();
+  const idsKey = entities.filter(Boolean).join(',');
+  const ids = useMemo(() => (idsKey ? idsKey.split(',') : []), [idsKey]);
+  const span = windowMs(window);
+  const conn = source.connection;
+  const [got, setGot] = useState<{ key: string; data: Series }>({ key: '', data: NOTHING });
+  const key = `${idsKey}|${span}`;
+
+  useEffect(() => {
+    if (!conn || !ids.length) return;
+    let live = true;
+    const done = (data: Series) => { if (live) setGot({ key, data }); };
+    // A failed refresh leaves the last answer on screen.
+    load(conn, ids, span).then(done, () => { if (live) setGot((g) => (g.key === key ? g : { key, data: NOTHING })); });
+    return () => { live = false; };
+  }, [conn, ids, span, key, again]);
+
+  const sig = useTrackedSignature(source, conn ? NONE : ids);
+  const sample = useMemo(() => {
+    if (conn) return NOTHING;
     const states = source.getStates();
     const out: Series = {};
     for (const id of ids) {
-      if (fetched[id]?.length) {
-        out[id] = fetched[id]; // prefer real recorder rows
-        continue;
-      }
-      const cur = numericState(states[id]?.state);
-      if (cur != null) out[id] = synthesize(id, cur, window);
+      const now = numericState(states[id]?.state);
+      if (now != null) out[id] = synthesize(id, now, window);
     }
     return out;
-    // `sig` captures live-state moves; `fetched` captures the WS response.
-  }, [source, ids, fetched, sig, winKey, hasConnection]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conn, source, ids, sig, span]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return conn ? { data: ids.length ? got.data : NOTHING, ready: !ids.length || got.key === key } : { data: sample, ready: true };
 }
+const NONE: string[] = [];
+
+/** Counts up every `minutes` while the page is on screen, to ask for the newest history. */
+export function useEvery(minutes: number): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = globalThis.setInterval(() => { if (document.visibilityState === 'visible') setN((x) => x + 1); }, minutes * 60_000);
+    return () => globalThis.clearInterval(t);
+  }, [minutes]);
+  return n;
+}
+
+/** History for the small lines in lists. A tablet on a wall keeps them up to date. */
+export const useHistory = (entities: string[], window: HistoryWindow): Series => useHistoryFeed(entities, window, useEvery(10)).data;

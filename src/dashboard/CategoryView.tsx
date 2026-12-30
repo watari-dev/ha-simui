@@ -1,165 +1,93 @@
-import { useMemo } from 'react';
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
-import { ChevronLeft, Pencil, RotateCcw } from 'lucide-react';
-import { useHassSource, useEntityKeys } from '../hass/context';
-import { useAreas, useRegistry } from './areas';
-import { useDashboard } from './store';
-import { useKioskOptional } from './kioskMode';
-import { useEditableSurface } from './useEditableSurface';
+import { useEffect, useMemo, useRef } from 'react';
+import { Pencil, RotateCcw } from 'lucide-react';
+import { CardGrid } from '../editor/CardGrid';
 import { EditorToolbar, EmptyState } from '../editor/chrome';
+import { useHassSource, useEntityKeys } from '../hass/context';
+import { Header } from '../home/Header';
+import { useHomeModel } from '../home/useHomeModel';
+import '../home/home.css';
+import { useAreas, useRegistry } from './areas';
+import { BlockGrid } from './BlockGrid';
+import { pageName, usePageTabs } from './pageTabs';
+import { getPreset, type Surface } from './presets/index';
+import { buildScenes } from './presets/scenes';
+import { useDashboard } from './store';
 import { SurfaceStrip } from './SurfaceStrip';
-import { BlockChrome, StaticBlock } from './BlockChrome';
-import { AmbientCanvas } from '../components/AmbientCanvas';
-import { getPreset } from './presets/index';
-import type { Surface } from './presets/index';
-import { blockId, ofDomain, isLive } from './presets/index';
-import type { HassEntities } from '../types';
+import { useEditableSurface } from './useEditableSurface';
 
-// Categories that get a living ambient field behind their surface. Lights warms to
-// its own members; Climate's cooling-wash + time-of-day base alone give it life.
-const AMBIENT_CATEGORIES = new Set(['lights', 'climate']);
-
-// The category id → preset id. `scenes` has no dedicated builder yet, so it uses the
-// generic cross-room fallback below.
-const PRESET_FOR: Record<string, string> = {
-  lights: 'lights',
-  climate: 'climate',
-  media: 'media',
-  sensors: 'sensors',
-  power: 'power',
-  security: 'security',
-  server: 'server',
-};
-
-const CATEGORY_TITLE: Record<string, string> = {
-  lights: 'Lights',
-  climate: 'Climate',
-  media: 'Media',
-  security: 'Security',
-  sensors: 'Sensors',
-  power: 'Power',
-  scenes: 'Scenes',
-  server: 'System',
+const EMPTY: Record<string, string> = {
+  power: 'No energy sensors yet. Add one in Home Assistant and it shows here.',
+  sensors: 'No sensors yet. Add one in Home Assistant and it shows here.',
+  scenes: 'No scenes yet. Make one in Home Assistant and it shows here.',
+  server: 'No servers yet. Add one in Home Assistant and it shows here.',
 };
 
 /**
- * A composed cross-room device-category surface (DESIGN_PRINCIPLES §14, the second
- * navigation axis). Built live from a preset builder; **read-only until you edit it**,
- * at which point the generated blocks are snapshotted into a persisted, editable
- * override (drag-reorder / resize / remove / add — the same chrome as a room).
- * "Reset to preset" drops the override and goes back to the live surface.
+ * Energy, Sensors, Scenes, System, and any tab somebody customised. The page is made fresh
+ * from what the home has. Editing keeps a copy of it, and "Reset" goes back to the fresh one.
  */
-export function CategoryView({ categoryId }: { categoryId: string }) {
+export function CategoryView({ categoryId, startEditing }: { categoryId: string; startEditing?: boolean }) {
   const source = useHassSource();
-  const keysVersion = useEntityKeys();
-  const areaMap = useAreas();
-  const registryMeta = useRegistry();
-  const { config, goHome } = useDashboard();
-  const { enabled: kiosk } = useKioskOptional();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const keys = useEntityKeys();
+  const areas = useAreas();
+  const registry = useRegistry();
+  const model = useHomeModel();
+  const { config, goHome, openCategory } = useDashboard();
+  const ready = !!areas && !!registry;
 
-  // Rebuild the live surface only when the entity SET changes (keysVersion) — NOT on
-  // value ticks; each block subscribes to its own values. areaMap is entity-keyed.
-  const surface: Surface = useMemo(() => {
-    const states = source.getStates();
-    const presetId = PRESET_FOR[categoryId];
-    const preset = presetId ? getPreset(presetId) : undefined;
-    if (preset) return preset.build({ states, areas: areaMap, registry: registryMeta });
-    return fallbackSurface(categoryId, states);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryId, keysVersion, areaMap, registryMeta]);
+  // Made again only when devices come or go. Every block follows its own values.
+  const surface = useMemo<Surface>(() => {
+    if (!ready) return { blocks: [] };
+    const ctx = { states: source.getStates(), areas, registry };
+    return categoryId === 'scenes' ? buildScenes(ctx) : getPreset(categoryId)?.build(ctx) ?? { blocks: [] };
+  }, [categoryId, keys, areas, registry]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // An override (a user-edited snapshot) takes over from the live surface. The
-  // shared hook resolves the rendered block list (editor working copy while active,
-  // else the override, else the live surface) and the edit lifecycle.
   const override = config?.overrides?.[`category:${categoryId}`];
-  const { blocks, active, onEditToggle, onReset, onBack, moveBlock, openGallery, openTemplates } =
-    useEditableSurface({
-      surface: { kind: 'category', id: categoryId },
-      surfaceBlocks: surface.blocks,
-      override: override?.blocks,
-    });
-  const ids = blocks.map((b) => b.id);
+  const { blocks, active, onEditToggle, onReset, openGallery, openTemplates } = useEditableSurface({
+    surface: { kind: 'category', id: categoryId },
+    surfaceBlocks: surface.blocks,
+    override: override?.blocks,
+  });
+  const { tabs, more } = usePageTabs(model, categoryId, [{ label: 'Customise this page', icon: <Pencil size={15} />, onClick: onEditToggle }]);
+  const name = pageName(categoryId);
 
-  const title = CATEGORY_TITLE[categoryId] ?? categoryId;
-  const ambient = AMBIENT_CATEGORIES.has(categoryId);
-  const surfaceLightIds = useMemo(
-    () => (ambient ? blocks.flatMap((b) => b.entityIds).filter((id) => id.startsWith('light.')) : []),
-    [ambient, blocks],
-  );
+  // Opened from "Customise this page": go straight to editing, once the home is known.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!startEditing || begun.current || !ready || active) return;
+    begun.current = true;
+    onEditToggle();
+  }, [startEditing, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onDragEnd = (e: DragEndEvent) => {
-    const { active: dragged, over } = e;
-    if (!over || dragged.id === over.id) return;
-    const o = ids.indexOf(String(dragged.id));
-    const n = ids.indexOf(String(over.id));
-    if (o >= 0 && n >= 0) moveBlock(o, n);
-  };
+  if (!active) {
+    if (!model) return <div className="simui-msg is-wait">Loading your home…</div>;
+    return (
+      <div className="sh">
+        <div className="sh-in">
+          <Header model={model} tabs={tabs} tab={categoryId} more={more} onTab={(id) => { if (id === 'home') goHome(); else openCategory(id); }} />
+          {surface.statusStrip && <SurfaceStrip pills={surface.statusStrip} />}
+          {blocks.length > 0 ? <BlockGrid blocks={blocks} />
+            : ready && <p className="sh-empty">{override ? 'This page is empty. Use More, then Customise this page, to add cards.' : EMPTY[categoryId] ?? `Nothing in ${name} yet.`}</p>}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="simui-app">
-      <header className="simui-head">
-        <button className="simui-back" onClick={() => onBack(goHome)} aria-label="Back to home"><ChevronLeft size={18} /></button>
-        <span className="simui-head-title">{title}</span>
+      <header className="simui-head is-editing">
+        <span className="simui-head-title">{name}</span>
         <span className="simui-spacer" />
-        {active && override && onReset && (
-          <button className="simui-iconbtn-h" onClick={onReset} aria-label="Reset to preset"><RotateCcw size={15} /></button>
+        {override && onReset && (
+          <button type="button" className="simui-iconbtn-h" onClick={onReset} aria-label="Go back to the ready-made page" title="Go back to the ready-made page"><RotateCcw size={15} /></button>
         )}
-        {/* While editing, the inline edit bar (Undo / Redo / Add card / Saved / Done)
-            takes over the header's right side; otherwise just the Edit pencil. */}
-        {active ? (
-          <EditorToolbar />
-        ) : (
-          <button className="simui-iconbtn-h" onClick={onEditToggle} aria-label="Edit surface">
-            <Pencil size={15} />
-          </button>
-        )}
+        <EditorToolbar />
       </header>
-      <div className={`simui-content${ambient ? ' simui-cat-content' : ''}`}>
-        {ambient && <AmbientCanvas mode={kiosk ? 'dots' : 'field'} lightIds={surfaceLightIds} maxOpacity={0.12} />}
-        <div className={ambient ? 'simui-cat-layer' : undefined}>
-          {surface.statusStrip && surface.statusStrip.length > 0 && (
-            <SurfaceStrip pills={surface.statusStrip} />
-          )}
-          {blocks.length ? (
-            active ? (
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-                <SortableContext items={ids} strategy={rectSortingStrategy}>
-                  <div className="simui-grid simui-surface-grid">
-                    {blocks.map((b) => <BlockChrome key={b.id} block={b} editing />)}
-                  </div>
-                </SortableContext>
-              </DndContext>
-            ) : (
-              <div className="simui-grid simui-surface-grid">
-                {blocks.map((b) => <StaticBlock key={b.id} block={b} />)}
-              </div>
-            )
-          ) : active ? (
-            <EmptyState
-              title={`${title} is empty`}
-              onAddCard={() => openGallery()}
-              onPickTemplate={() => openTemplates()}
-            />
-          ) : (
-            <div className="simui-msg">Nothing in {title.toLowerCase()} yet.</div>
-          )}
-        </div>
+      <div className="simui-content">
+        {blocks.length ? (
+          <CardGrid blocks={blocks} />
+        ) : <EmptyState title={`${name} is empty`} onAddCard={() => openGallery()} onPickTemplate={() => openTemplates()} />}
       </div>
     </div>
   );
-}
-
-/** Generic surface for categories without a dedicated preset (scenes). */
-function fallbackSurface(categoryId: string, states: HassEntities): Surface {
-  const surface: Surface = { blocks: [] };
-
-  if (categoryId === 'scenes') {
-    const ids = [...ofDomain(states, 'scene'), ...ofDomain(states, 'script')].filter(isLive).map((e) => e.entity_id);
-    if (ids.length) surface.blocks.push({ id: blockId('cat-scenes'), type: 'group', title: 'Scenes & scripts', axis: 'function', entityIds: ids, span: 'full' });
-    return surface;
-  }
-
-  return surface;
 }

@@ -1,208 +1,89 @@
-// EntityPicker — the area-grouped, faceted entity chooser (SPEC_EDITOR.md §entity-picker).
-//
-// Replaces the flat AddCardPanel: filter by domain / area / text, fuzzy-match,
-// multi-select, and confirm. CONTROLLED per the foundation contract
-// (`EntityPickerProps` in ./types): facets + selection are owned by the parent so
-// the picker is reusable for "add members" (multi) and "pick a chart series"
-// (single). Live entity data arrives as a snapshot; the picker does not subscribe.
-//
-// This is a thin host: it builds the AREA-AWARE `EntityIndex` once per
-// states/areas/registry identity and composes the prebuilt picker polish module
-// (`./picker/*`) — a SearchBox, a faceting FacetBar, and an AreaGroupedList that
-// groups ranked rows under sticky area headers (graceful caps, never an infinite
-// wall). All the windowing / ranking / grouping lives in those pieces; here we only
-// wire facets → index queries and rows → selection.
-//
-// Design law (DESIGN_PRINCIPLES.md): dark-first, monochrome + single accent, tabular
-// numerals, minimal motion, hairline chrome. Group entities are preferred (surfaced
-// + badged) because composing from a `group.*` is denser than hand-picking members.
+import { useDeferredValue, useMemo, useState } from 'react';
+import { Check } from 'lucide-react';
+import { Sheet } from '../components/Sheet';
+import { useAreas, useRegistry } from '../dashboard/areas';
+import { useHassSource } from '../hass/context';
+import { choicesOf, KIND_NAMES, matching, numeric, stateWords, type Choice } from './pickerModel';
+import { SearchField } from './SearchField';
 
-import { useCallback, useMemo } from 'react';
-import { X } from 'lucide-react';
-import type { EntityPickerProps } from './types';
-import { buildEntityIndex } from './entityIndex';
-import {
-  AreaGroupedList,
-  EmptyState,
-  FacetBar,
-  SearchBox,
-  rowsFromIndex,
-} from './picker';
-import './EntityPicker.css';
+const STEP = 60;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// EntityPicker
-// ─────────────────────────────────────────────────────────────────────────────
+/** Choose devices, by room, with a search field and a few plain kinds. */
+export function EntityPicker({ title, one, numbers, have = [], onPick, onClose }: {
+  title: string;
+  /** Pick a single one: a tap chooses it and closes. */
+  one?: boolean;
+  /** Only readings that are numbers, for a chart. */
+  numbers?: boolean;
+  /** Already on the card: shown ticked, and left alone. */
+  have?: string[];
+  onPick: (ids: string[]) => void;
+  onClose: () => void;
+}) {
+  const source = useHassSource();
+  const areas = useAreas();
+  const registry = useRegistry();
+  const states = useMemo(() => source.getStates(), [source]); // as it was on opening
+  const all = useMemo(() => {
+    const list = choicesOf(states, areas, registry);
+    return numbers ? list.filter((c) => c.kind === 'Readings' && numeric(states[c.id])) : list;
+  }, [states, areas, registry, numbers]);
 
-export function EntityPicker({
-  states,
-  areas,
-  registry,
-  existing,
-  multi = true,
-  facets,
-  onFacetsChange,
-  selected,
-  onSelectedChange,
-  onConfirm,
-  onClose,
-}: EntityPickerProps) {
-  const existingSet = useMemo(() => new Set(existing ?? []), [existing]);
-  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<string | null>(null);
+  const [everything, setEverything] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [limit, setLimit] = useState(STEP);
+  const query = useDeferredValue(q);
+  const found = useMemo(() => matching(all, { q: query, kind, everything }), [all, query, kind, everything]);
+  const kinds = useMemo(() => { const has = new Set(all.filter((c) => c.main).map((c) => c.kind)); return KIND_NAMES.filter((k) => has.has(k)); }, [all]);
+  const more = useMemo(() => (everything ? 0 : matching(all, { q: query, kind, everything: true }).length - found.length), [all, query, kind, everything, found]);
 
-  // ── Build the AREA-AWARE faceted index once per states / areas / registry
-  //    identity. This is the expensive pass (the per-entity universe + sort); it
-  //    survives keystrokes via memo, and the returned closures are cheap.
-  const index = useMemo(
-    () => buildEntityIndex({ states, areas, registry }),
-    [states, areas, registry],
-  );
+  const rooms = useMemo(() => {
+    const m = new Map<string, Choice[]>();
+    for (const c of found.slice(0, limit)) { const l = m.get(c.room); if (l) l.push(c); else m.set(c.room, [c]); }
+    return [...m];
+  }, [found, limit]);
 
-  const primaryOnly = facets.primaryOnly !== false;
-
-  // ── Facet option lists (counts respect the curation gate).
-  const domainOptions = useMemo(() => index.domainFacets(primaryOnly), [index, primaryOnly]);
-  const areaOptions = useMemo(() => index.areaFacets(primaryOnly), [index, primaryOnly]);
-
-  // Resolve an area key → its header label (from the index's area facets); fall
-  // back to the key itself so a row's area always has a name.
-  const areaName = useCallback(
-    (areaId: string) => areaOptions.find((o) => o.id === areaId)?.label ?? areaId,
-    [areaOptions],
-  );
-
-  // ── Apply facets + fuzzy query → the ranked, render-ready rows. Selection /
-  //    on-surface entities stay visible behind the curation gate (handled inside).
-  const rows = useMemo(
-    () => rowsFromIndex(index, states, facets, selectedSet, existingSet),
-    [index, states, facets, selectedSet, existingSet],
-  );
-
-  const querying = !!facets.query?.trim();
-
-  // ── Selection mutator. Multi: toggle in place. Single: replace + confirm for a
-  //    one-tap flow (matches the controlled single-pick contract).
-  const toggle = useCallback(
-    (entityId: string) => {
-      if (multi) {
-        const next = selectedSet.has(entityId)
-          ? selected.filter((id) => id !== entityId)
-          : [...selected, entityId];
-        onSelectedChange(next);
-      } else {
-        onSelectedChange([entityId]);
-        onConfirm([entityId]);
-      }
-    },
-    [multi, selected, selectedSet, onSelectedChange, onConfirm],
-  );
-
-  // Select / deselect every shown row in an area at once (multi only). If all are
-  // already selected, the action removes them; otherwise it adds the missing ones.
-  const onSelectArea = useCallback(
-    (entityIds: string[]) => {
-      if (!entityIds.length) return;
-      const allSelected = entityIds.every((id) => selectedSet.has(id));
-      if (allSelected) {
-        const drop = new Set(entityIds);
-        onSelectedChange(selected.filter((id) => !drop.has(id)));
-      } else {
-        const next = [...selected];
-        for (const id of entityIds) if (!selectedSet.has(id)) next.push(id);
-        onSelectedChange(next);
-      }
-    },
-    [selected, selectedSet, onSelectedChange],
-  );
-
-  // Controlled facet mutators.
-  const setQuery = useCallback(
-    (query: string) => onFacetsChange({ ...facets, query }),
-    [facets, onFacetsChange],
-  );
-  const clearFilters = useCallback(
-    () => onFacetsChange({ domains: [], areas: [], query: '', primaryOnly: facets.primaryOnly }),
-    [facets.primaryOnly, onFacetsChange],
-  );
-
-  const selCount = selected.length;
+  const tap = (id: string) => {
+    if (one) { onPick([id]); onClose(); } else setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
+  const narrow = (fn: () => void) => { fn(); setLimit(STEP); };
 
   return (
-    <div className="simui-modal ep-overlay" onClick={onClose}>
-      <div
-        className="ep-card"
-        role="dialog"
-        aria-label="Choose entities"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header: search + close */}
-        <div className="ep-head">
-          <SearchBox
-            value={facets.query ?? ''}
-            onChange={setQuery}
-            placeholder={multi ? 'Search entities…' : 'Search for an entity…'}
-          />
-          <button className="simui-iconbtn-h" onClick={onClose} aria-label="Close" type="button">
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="ep-body">
-          {/* Facet rail */}
-          <FacetBar
-            facets={facets}
-            onFacetsChange={onFacetsChange}
-            domainOptions={domainOptions}
-            areaOptions={areaOptions}
-          />
-
-          {/* Area-grouped result list */}
-          {rows.length === 0 ? (
-            <EmptyState querying={querying} onClearFilters={clearFilters} />
-          ) : (
-            <AreaGroupedList
-              rows={rows}
-              areaName={areaName}
-              multi={multi}
-              querying={querying}
-              onToggle={toggle}
-              onSelectArea={onSelectArea}
-              onClearFilters={clearFilters}
-            />
-          )}
-        </div>
-
-        {/* Footer: selection summary + confirm (multi only) */}
-        {multi ? (
-          <div className="ep-foot">
-            <span className="ep-selcount simui-value">
-              {selCount === 0 ? 'Nothing selected' : `${selCount} selected`}
-            </span>
-            <div className="ep-foot-actions">
-              {selCount > 0 ? (
-                <button
-                  className="ep-btn ep-btn-ghost"
-                  onClick={() => onSelectedChange([])}
-                  type="button"
-                >
-                  Clear
-                </button>
-              ) : null}
-              <button className="ep-btn ep-btn-ghost" onClick={onClose} type="button">
-                Cancel
-              </button>
-              <button
-                className="ep-btn ep-btn-primary"
-                onClick={() => onConfirm(selected)}
-                disabled={selCount === 0}
-                type="button"
-              >
-                Add{selCount > 0 ? ` ${selCount}` : ''}
-              </button>
-            </div>
+    <Sheet open title={title} className="is-picker" onClose={onClose}>
+      <div className="simui-gal-top">
+        <SearchField value={q} label="Search by name or room" onChange={(v) => narrow(() => setQ(v))} />
+        {kinds.length > 1 && (
+          <div className="simui-chips" role="group" aria-label="Kind of device">
+            <button type="button" aria-pressed={!kind} onClick={() => narrow(() => setKind(null))}>All</button>
+            {kinds.map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => narrow(() => setKind(kind === k ? null : k))}>{k}</button>)}
           </div>
-        ) : null}
+        )}
       </div>
-    </div>
+      {rooms.map(([room, list]) => (
+        <section key={room} className="simui-pickroom">
+          <h3>{room}</h3>
+          {list.map((c) => {
+            const had = have.includes(c.id);
+            const on = had || picked.includes(c.id);
+            return (
+              <button key={c.id} type="button" className="simui-choice" role={one ? undefined : 'checkbox'} aria-checked={one ? undefined : on} disabled={had} title={c.id} onClick={() => tap(c.id)}>
+                <span><b>{c.name}</b><small>{had ? 'Already here' : stateWords(states[c.id])}</small></span>
+                {!one && <i className={on ? 'is-on' : undefined} aria-hidden>{on && <Check size={15} strokeWidth={3} />}</i>}
+              </button>
+            );
+          })}
+        </section>
+      ))}
+      {found.length > limit && <button type="button" className="simui-epill simui-gal-more" onClick={() => setLimit(limit + STEP * 2)}>Show more</button>}
+      {!found.length && <p className="simui-none">{q ? `Nothing called “${q}”.` : 'Nothing here.'}</p>}
+      {more > 0 && <button type="button" className="simui-quiet" onClick={() => narrow(() => setEverything(true))}>Also show {more} settings and technical readings</button>}
+      {!one && (
+        <div className="simui-pickbar">
+          <button type="button" className="simui-epill is-strong" disabled={!picked.length} onClick={() => { onPick(picked); onClose(); }}>{picked.length ? `Add ${picked.length}` : 'Add'}</button>
+        </div>
+      )}
+    </Sheet>
   );
 }

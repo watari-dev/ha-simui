@@ -1,5 +1,6 @@
 import type { Connection, HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import type { ActionMap } from './editor/types';
+import type { RawRegistry } from './dashboard/areas';
 
 export type { HassEntities, HassEntity };
 
@@ -28,6 +29,10 @@ export interface HassSource {
    * wrapper (`useEntityKeys`); absent on a raw source (treated as 0 / never bumps).
    */
   getKeysVersion?: () => number;
+  /** Areas, floors, devices and entities for a source without a connection (the sample home). */
+  registry?: RawRegistry;
+  /** Whether Home Assistant is in dark mode. Absent ⇒ ask the browser. */
+  isDark?: () => boolean;
 }
 
 export interface WidgetProps {
@@ -37,7 +42,9 @@ export interface WidgetProps {
    * honors a slot ONLY when it is explicitly set, otherwise it keeps its own domain
    * default (so absence === today's behavior). Threaded by CardBlock from
    * `block.tiles?.[id]?.actions ?? block.actions`. Run them with `useTapHandler`
-   * (src/runtime/actions.ts).
+   * (src/dashboard/useActions.ts).
    */
   actions?: ActionMap;
+  /** A name somebody typed. */
+  name?: string;
 }

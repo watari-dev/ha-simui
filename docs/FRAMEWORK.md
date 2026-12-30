@@ -66,10 +66,11 @@ type HassAction =
 - `features` turns a display tile into a controller, drawn by `components/TileFeatures.tsx`. `modes` is a
   **curated subset** (default to the entity's actually-used options, not every HA capability).
 - Default actions: body tap opens the detail Sheet, icon tap toggles, hold or right-click opens the
-  context menu. Always run them through `runAction`.
+  context menu. Always run them through `useActions`: it opens the sheet instead when a tap would move a lock, a door,
+  a valve, an alarm or a siren, also through a group, a script or a switch (`dashboard/rows/guard.ts`).
 - A **launcher tile** has no entity: a name, an icon, a colour and a tap action.
 - Placement (`span`) is **not** on the tile. It belongs to the block (§2).
-- Which tile draws a domain is set in `src/widgets/index.ts`. Unknown domains use `GenericTile`.
+- Which tile draws a domain is set in `src/widgets/index.ts`. Unknown domains use `RowTile`. Most devices are drawn as one line by `EntityRow`, the same line Home uses.
 
 ---
 
@@ -84,7 +85,7 @@ interface Block {
   span: 1 | 2 | 'full';       // columns in the auto-fill grid
   visibleWhen?: Condition;    // §3; omit = always shown
   axis?: GroupAxis;           // group: 'room' | 'floor' | 'function' | 'device-class' | 'none' | 'metrics'
-  tile?: 'slider' | 'statusboard';  // group: draw members as drag-to-set tiles or a status board
+  tile?: 'slider' | 'statusboard';  // group: speakers as their volume, or what is open first
   source?: ListSource;        // list: §4
   chart?: ChartSpec;          // chart: §5
 }
@@ -110,14 +111,13 @@ type also allows any number, for a 12-column grid that was planned and never swi
 
 A block (or status pill) mounts only when a condition holds, then unmounts — "hide noise until
 it's signal." Garage section only when open; appliance badge only while running. Per
-[`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §11 (minimal motion) it **appears, not animates**.
+[`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §8 it **appears, not animates**.
 
 ```ts
 type Condition = { entity: string; state?: string | string[]; above?: number; below?: number };
 ```
 
-This is also how the ambient canvas escalates: when something needs attention, **add a block**,
-don't just recolor.
+When something needs attention, **add a block**; don't just recolour one.
 
 ---
 
@@ -162,7 +162,7 @@ interface ChartSpec {
   window: { value: number; unit: 'h' | 'd' };  // smart-click switches range
   bucket?: 'hour' | 'day';
   reducer?: 'mean' | 'min' | 'max';
-  backend?: 'history' | 'statistics';   // 'statistics' is not wired, see §9
+  backend?: 'history' | 'statistics';   // ignored, see §9
   header: { showCurrent: boolean; colorize: boolean };   // current value, tinted by series
   axes: { id: string; min?: number; max?: number; opposite?: boolean; ticks?: number }[];
   series: { entity: string; name?: string; color?: string;   // omit ⇒ restrained auto-palette
@@ -172,7 +172,7 @@ interface ChartSpec {
 ```
 
 - **Two tiers:** a compact **sparkline** is the *glance* tier; the full chart is the *expand* tier
-  (click it), with a 24h / 7d / 30d switch. A wall of sparklines (`components/MetricSpark.tsx`)
+  (click it), with a day / week / month switch. A wall of sparklines (`components/spark.tsx`)
   fetches all its history in one request.
 - Map to lightweight-charts: `fill:'area'` → AreaSeries (top/bottom from color+opacity);
   `strokeWidth` → `lineWidth` (≈2); `opposite` → a second right-hand price scale; `thresholds`
@@ -183,34 +183,18 @@ interface ChartSpec {
 
 ---
 
-## 6. StatusStrip — the top chrome (no in-app sidebar)
+## 6. The strip of pills
 
-A horizontal flex of pills above the body. Navigation and ambient status live here, never in
-the tile grid ([`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §14).
-
-| Pill | Shape | Source pattern |
-|---|---|---|
-| **CountPill** | number + icon, icon/tint swap at count>0, tap → that category | `useAggregate` count (lights-on) |
-| **NavPill** | label + icon + **categorical** accent, tap → navigate(category) | cross-surface nav |
-| **ActionPill** | icon + accent, tap → service call | scene/macro (Movie, All-off, Open-all) |
-| **ConditionalBadge** | label + icon, renders only while active | `visibleWhen` |
-| **SelectControl** | dropdown/segmented in the strip | `input_select`/`select` |
-| **StatusTile** | primary + multiline secondary, tint only when on | rich appliance status |
+A page made of blocks can have a row of pills above it: how many are on, and one thing to do about it ("All off").
+Drawn by `src/dashboard/SurfaceStrip.tsx`; the kinds are `StripPill` in `presets/index.ts`. Navigation is not here:
+every page has Home's tabs (`src/dashboard/pageTabs.tsx`).
 
 ---
 
-## 7. Color tokens — two reserved roles
+## 7. Colour tokens
 
-Per [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §7 (monochrome base + a single accent,
-color = state/meaning):
-
-- **`stateAccent`** — the single accent, applied **only when the entity is on/active**
-  (Apple-Home tile tint). Idle = monochrome.
-- **`categoryAccent`** — a fixed, per-category color for NavPills and category launcher tiles
-  (set per preset in `presets/index.ts`). Not state-driven.
-
-Both encode as theme tokens that inherit `hass.themes` when embedded. Users pick from the named roles
-(`ColorToken`), never a hex.
+Colour means state: see [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) §3. The tokens are in `src/tokens.css`, on
+`.simui-root`, with a dark and a light value each. People pick from named roles (`ColorToken`), never a hex.
 
 ---
 
@@ -230,17 +214,12 @@ Both encode as theme tokens that inherit `hass.themes` when embedded. Users pick
 
 ---
 
-## 9. Designed or part-built, not in use
+## 9. Designed, not built
 
-Do not assume these work. The full designs are in Git history (see [the docs index](README.md)).
+The full designs are in Git history (see [the docs index](README.md)).
 
-- **12-column grid, sections and per-screen widths.** `src/editor/grid.css` and
-  `src/editor/resize/grid12.css` hold the styles; no surface uses `simui-section-grid`. Drag-to-resize
-  snaps to 1, 2 or full.
-- **`backend: 'statistics'`** on a chart. It is stored but `src/hass/history.ts` never reads it, so long
-  windows still use normal history.
-- **Plug-in card types.** `src/editor/registry.ts` lets code register a card kind for the gallery.
-  Drawing is still a fixed `switch` in `src/dashboard/BlockChrome.tsx`, so a new kind must save as one of
-  the six block types.
-- **Deeper detail Sheet.** `src/dashboard/detail/` has `HistoryPane`, `LogbookPane` and `DeviceInfo`.
-  Nothing mounts them yet. A Sheet shows a header, controls and the attribute list; sensors also get a chart.
+- **12-column grid, sections and per-screen widths.** Cards are small, medium or full width.
+- **Card kinds from other people's code.** The gallery's list is `src/editor/cardKinds.ts`, and drawing is a fixed
+  `switch` in `src/dashboard/BlockChrome.tsx`.
+- **`backend` on a chart** is stored and ignored. Long windows use Home Assistant's statistics by themselves
+  (`src/hass/history.ts`), and normal history where there are none.

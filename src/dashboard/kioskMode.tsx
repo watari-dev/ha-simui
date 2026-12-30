@@ -2,7 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 
 /**
  * Kiosk mode — the chrome-off, screen-awake, dot-matrix-ambient wall-tablet display
- * (the "Wall tablet" role variant flagged in CLAUDE.md "Open questions"). When on, the
+ * (the "Wall tablet" role variant flagged early on). When on, the
  * surface header (`.simui-head`) is hidden and editing is suppressed; the only way out
  * is the floating "Exit kiosk" button DashboardView mounts. The flag is sticky: it is
  * seeded from `localStorage('simui:kiosk')` OR a `?kiosk=1` query param (either turns

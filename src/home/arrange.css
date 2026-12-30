@@ -1,0 +1,55 @@
+/* Arrange Home, and arranging one room: the same lines, each with a grip, a name and an eye. */
+/* minmax(0, …) everywhere: a long name is cut short, it never makes the page wider than the phone. */
+.sh-edit, .sh-edit section, .sh-arrlist, .sh-arrbody { grid-template-columns: minmax(0, 1fr); }
+.sh-edit { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+.sh-edit section { display: grid; gap: 10px; margin-top: 12px; }
+.sh-arrtop { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 8px; margin: 0 -6px; padding: calc(10px + var(--safe-top)) 6px 10px; background: var(--bg); color: var(--text); }
+.sh-arrtop .sh-say { flex: 1; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-arrtop .sh-rb:disabled { opacity: 0.35; cursor: default; }
+.sh .sh-arrhint { margin: 0 6px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+
+.sh-arrcams { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 10px 10px 16px; border-radius: 22px; background: var(--cell); }
+.sh-arrcams b { flex: 1 0 auto; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.sh-arrcams .simui-seg { flex: 0 1 340px; }
+
+.sh-arrlist { position: relative; display: grid; gap: 8px; }
+.sh-arrhead, .sh-arrline { display: flex; align-items: center; gap: 4px; min-height: 58px; padding: 0 10px 0 4px; }
+.sh-arrroom { border-radius: 22px; background: var(--cell); }
+.sh-arrline { border-radius: 18px; background: var(--cell); }
+.sh-arrroom .sh-arrline { min-height: 50px; background: var(--btn); }
+.sh-arrroom .is-sorting > .is-lifted { background: var(--surface-2); }
+.is-lifted:is(.sh-arrroom, .sh-arrline) { box-shadow: 0 10px 30px #0006; }
+.sh-arrline b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-arrline.is-hidden b { color: var(--muted); font-weight: 500; }
+.sh-arrline.is-hidden[data-move] b { text-decoration: line-through; }
+.sh-arrline.is-hidden .sh-arrglyph { opacity: 0.5; }
+.sh-arrglyph { flex: none; margin-right: 8px; color: var(--muted); }
+.sh-arrline > .sh-arrglyph:first-child { margin: 0 12px 0 13px; }
+
+.sh .sh-arrgrip { flex: none; display: grid; place-items: center; width: 36px; height: 44px; border-radius: 12px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sh span.sh-arrgrip { cursor: default; }
+.sh .sh-arrbtn { flex: none; display: grid; place-items: center; width: 38px; height: 44px; border-radius: 14px; color: var(--muted); }
+@media (hover: hover) { .sh .sh-arrbtn:hover, .sh .sh-arrgrip:hover { color: var(--text); } }
+.sh .sh-arrbtn.is-eye { width: 44px; color: var(--text); }
+.sh .is-hidden .sh-arrbtn.is-eye { color: var(--muted); }
+
+.sh .sh-arropen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; align-self: stretch; padding: 9px 4px; border-radius: 14px; }
+.sh-arropen > span { flex: 1; min-width: 0; }
+.sh-arropen b, .sh-arropen small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-arropen b { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.sh-arropen small { font-size: 13px; color: var(--muted); }
+.sh-arropen svg { flex: none; color: var(--muted); transition: transform 0.16s; }
+.sh-arropen[aria-expanded='true'] svg { transform: rotate(180deg); }
+.sh-arrbody { display: grid; gap: 8px; padding: 2px 10px 10px; }
+
+.sh-arrname { display: flex; align-items: center; gap: 12px; padding: 0 6px; color: var(--muted); font-size: 13px; }
+.sh-field { flex: 1; min-width: 0; width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--btn); color: var(--text); font-size: 16px; font-weight: 600; }
+.sh-field:focus-visible { outline: 2px solid var(--text); outline-offset: 0; }
+.sh-arrline .sh-field { height: 40px; }
+.sh .sh-arrmore { display: flex; align-items: center; gap: 13px; width: 100%; padding: 14px 16px; border-radius: 22px; background: var(--cell); }
+.sh-arrmore > span { flex: 1; min-width: 0; }
+.sh-arrmore b { display: block; font-size: 14px; font-weight: 600; }
+.sh-arrmore small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.sh-arrmore svg { flex: none; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .sh-arropen svg { transition: none; } }

@@ -1,66 +1,46 @@
 import { useMemo } from 'react';
 import { useAggregate, useEntityKeys, useHassSource } from '../../hass/context';
-import { useAreas } from '../areas';
-import { resolveSource, sourceDomains, keysOfDomains } from '../presets/index';
-import { EntityRow } from '../EntityRow';
+import { useAreas, useRegistry } from '../areas';
+import { candidatesOf, resolveSource } from '../presets/index';
+import { RowList, Section, type Tiles } from '../RowList';
 import type { Block } from '../types';
-import type { TileConfig } from '../../editor/types';
+import type { GroupOptions } from './GroupBlock';
 
-/** Per-entity override map, present on a `BlockConfig` (the real object behind `Block`). */
-type Tiles = Record<string, TileConfig>;
-function tilesOf(block: Block): Tiles | undefined {
-  return (block as { tiles?: Tiles }).tiles;
-}
-
-// A hairline-divided list of entities — quiet status + simple controls. When
-// `block.source` is set the membership is DYNAMIC (FRAMEWORK.md §4): resolved live
-// against the Matcher (include OR, exclude after). `hideWhenEmpty` (default true)
-// makes the whole card vanish when nothing matches — "hide noise until it's signal."
+/**
+ * A list of devices. With `block.source` the members are looked up live, and the card
+ * leaves when nothing matches (`hideWhenEmpty`, on unless it says otherwise).
+ */
 export function ListBlock({ block }: { block: Block }) {
-  if (block.source) return <DynamicList block={block} />;
-  return <StaticList title={block.title} ids={block.entityIds} tiles={tilesOf(block)} />;
+  return block.source ? <FoundList block={block} /> : <Listed block={block} ids={block.entityIds} />;
 }
 
-function DynamicList({ block }: { block: Block }) {
+function FoundList({ block }: { block: Block }) {
   const areas = useAreas();
-  const hassSource = useHassSource();
-  const keysVersion = useEntityKeys();
+  const registry = useRegistry();
+  const hass = useHassSource();
+  const keys = useEntityKeys();
   const source = block.source!;
-  // Resolve to a stable, sorted, joined id string so the component repaints only
-  // when the membership set actually changes (the primitive-snapshot trick). The
-  // resolve scans EVERY entity, so scope the aggregate to the source's candidate
-  // domains (recomputed only on set-change) — it re-scans only when a relevant-domain
-  // entity changed, not every tick. Cross-domain sources fall back to every-tick.
-  const candidates = useMemo(() => {
-    const doms = sourceDomains(source);
-    return doms ? keysOfDomains(hassSource.getStates(), doms) : undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keysVersion, source]);
-  const joined = useAggregate(
-    (states) => resolveSource(source, states, (id) => areas?.[id]?.areaName).join(','),
-    candidates,
+  // Everything it could ever list, worked out when devices are added. Live, only these are read.
+  const candidates = useMemo(
+    () => candidatesOf(source, hass.getStates(), (id) => areas?.[id]?.areaName, registry),
+    [keys, source, areas, registry], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const ids = joined ? joined.split(',') : [];
-
+  const joined = useAggregate((states) => {
+    const found = resolveSource(source, states, (id) => areas?.[id]?.areaName, undefined, candidates);
+    // "Downlights" says it for the four bulbs in it.
+    const inside = new Set(found.flatMap((id) => (states[id]?.attributes.entity_id as string[] | undefined) ?? []));
+    return found.filter((id) => !inside.has(id)).join();
+  }, candidates);
+  const ids = useMemo(() => (joined ? joined.split(',') : []), [joined]);
   if (!ids.length && (source.hideWhenEmpty ?? true)) return null;
-  return <StaticList title={block.title} ids={ids} tiles={tilesOf(block)} empty="Nothing right now." />;
+  return <Listed block={block} ids={ids} />;
 }
 
-function StaticList({ title, ids, tiles, empty }: { title?: string; ids: string[]; tiles?: Tiles; empty?: string }) {
+function Listed({ block, ids }: { block: Block; ids: string[] }) {
+  const { tiles, options = {} } = block as { tiles?: Tiles; options?: GroupOptions };
   return (
-    <div className="simui-surface list">
-      {title && (
-        <div className="simui-surface-head">
-          <span>{title}</span>
-        </div>
-      )}
-      {ids.length ? (
-        <div className="simui-rows divided">
-          {ids.map((id) => <EntityRow key={id} entityId={id} actions={tiles?.[id]?.actions} />)}
-        </div>
-      ) : (
-        empty && <div className="simui-list-empty">{empty}</div>
-      )}
-    </div>
+    <Section title={block.title}>
+      <RowList ids={ids} tiles={tiles} heading={block.title} limit={options.limit} careful={options.careful} wide={block.span !== 1} empty="Nothing right now." />
+    </Section>
   );
 }

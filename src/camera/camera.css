@@ -1,0 +1,94 @@
+/* Cameras: the row on Home, the wall under Security, the picture in a room card, the live view.
+   Text sits on a picture, so its colours are the same in both themes. */
+
+.sh-cams { margin-bottom: 26px; }
+.sh .sh-cams > h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 6px 9px; font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
+.sh-cams > h3 :is(span, button) { position: relative; display: flex; align-items: center; gap: 2px; font-weight: 500; color: var(--muted); }
+.sh-cams > h3 button { font-size: 13.5px; letter-spacing: -0.005em; border-radius: 8px; }
+.sh-cams > h3 button::after { content: ''; position: absolute; inset: -13px -10px; }
+@media (hover: hover) { .sh-cams > h3 button:hover { color: var(--text); } }
+.sh-camgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+.sh-cams > .sh-quiet { padding: 9px 6px 0 !important; }
+.sh-camoff { margin-top: 12px; }
+
+/* ── one camera ─────────────────────────────────────────────────────────── */
+.sh-cam { position: relative; isolation: isolate; display: block; width: 100%; aspect-ratio: 16 / 9; margin: 0; padding: 0; border: 0; border-radius: 26px; overflow: hidden; background: #4a5058; color: #fff; font: 500 13px/1.3 var(--font); letter-spacing: -0.005em; text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; }
+button.sh-cam { cursor: pointer; }
+button.sh-cam:active { transform: scale(0.985); }
+button.sh-cam:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.sh-cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: simui-fade 0.2s; }
+.sh-cam::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, #0000008c); pointer-events: none; }
+.sh-cam::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, transparent 45%, #00000059); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+@media (hover: hover) { button.sh-cam:hover::before { opacity: 1; } }
+.sh-cam.is-gone img { opacity: 0.45; }
+.sh-camwait { position: absolute; inset: 0; margin: auto; opacity: 0.55; }
+.sh-camcap { position: absolute; z-index: 2; left: 18px; right: 18px; bottom: 14px; text-shadow: 0 1px 2px #0009, 0 0 10px #0006; }
+.sh-camcap b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-camcap span { display: flex; align-items: center; gap: 6px; color: #ffffffd1; white-space: nowrap; }
+.sh-camcap .is-motion::before, .sh-livename .is-live::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; background: #f3c969; }
+
+/* in a room card, and as somebody's own card */
+.sh-card > .sh-cam { width: auto; align-self: stretch; margin: 3px 10px 10px; border-radius: 16px; }
+.sh-card > .sh-cam .sh-camcap { left: 14px; right: 14px; bottom: 11px; }
+.sh-card > .sh-cam:last-child { margin-bottom: 3px; }
+.simui-block .sh-cam { border-radius: var(--radius); height: 100%; }
+
+/* ── the live view ──────────────────────────────────────────────────────── */
+.simui-sheet.is-camera .simui-sheet-head { position: absolute; z-index: 2; top: 14px; right: 14px; padding: 0; }
+.simui-sheet.is-camera .simui-sheet-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.simui-sheet.is-camera .simui-sheet-head button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #0b0c0e99; color: #fff; }
+.simui-sheet.is-camera .simui-sheet-head button::after { content: ''; position: absolute; inset: -4px; }
+.simui-sheet.is-camera .simui-sheet-body { padding: 0; }
+.simui-sheet.is-camera { position: relative; max-width: 920px; }
+
+.sh-stage { position: relative; aspect-ratio: var(--ratio, 16 / 9); max-height: calc(92dvh - 96px); overflow: hidden; background: #0b0c0e; color: #fff; }
+.sh-stage :is(img, video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sh-feed > * { opacity: 0; transition: opacity 0.2s; }
+.sh-feed > :is(.is-on, canvas) { opacity: 1; }
+.sh-stage.is-gone > img { opacity: 0.45; }
+.sh-wait { position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; border-radius: 1px; background: #fffc; animation: sh-wait 1.1s ease-in-out infinite alternate; }
+@keyframes sh-wait { to { transform: translateX(233%); } }
+.sh-play { position: absolute; inset: 0; width: 72px; height: 72px; margin: auto; padding: 0 0 0 4px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #0b0c0e99; color: #fff; cursor: pointer; }
+.sh-play:focus-visible, .sh-over button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.sh-livebar, .sh-over { display: flex; align-items: center; gap: 6px; }
+.sh-livebar { padding: 16px 16px 12px 22px; }
+.sh-livename { flex: 1; min-width: 0; }
+.sh-livename b { display: block; font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-livename span { display: flex; align-items: center; gap: 6px; min-height: 17px; font-size: 13px; color: var(--muted); }
+.sh-livename .is-live::before { background: currentColor; }
+.sh.sh-live .sh-rb { width: 44px; height: 44px; }
+.sh-live > .sh-pill { margin: 0 22px 12px; }
+.sh-live .sh-row { padding-inline: 22px; }
+.sh-film { position: relative; display: flex; gap: 8px; padding: 6px 22px calc(20px + var(--safe-bottom)); overflow-x: auto; scrollbar-width: none; }
+.sh-film::-webkit-scrollbar { display: none; }
+.sh-film .sh-cam { flex: none; width: 120px; height: 68px; border-radius: 12px; }
+.sh-film .sh-cam::after { display: none; }
+.sh-film .sh-cam[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.sh-live > :last-child:not(.sh-film) { margin-bottom: calc(10px + var(--safe-bottom)); }
+
+/* full screen, or filling the panel where there is no full screen */
+.sh-stage.is-full { max-height: none; aspect-ratio: auto; }
+.sh-stage.is-fill { position: fixed; z-index: 3; inset: 0; }
+.sh-over { position: absolute; left: 0; right: 0; bottom: 0; padding: 44px 18px calc(16px + var(--safe-bottom)) 22px; background: linear-gradient(transparent, #000000a6); font: 500 13.5px/1.3 var(--font); transition: opacity 0.2s; }
+.sh-over .sh-livename span { color: #ffffffd1; }
+.sh-over .sh-rb { width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #ffffff2e; color: #fff; cursor: pointer; }
+.sh-stage.is-idle { cursor: none; }
+.sh-stage.is-idle .sh-over { opacity: 0; }
+
+@media (min-width: 720px) { .sh-stage { aspect-ratio: 16 / 9; } }
+@media (prefers-reduced-motion: reduce) { :is(.sh-cam, .sh-cam img, .sh-feed > *, .sh-over) { transition: none; animation: none; } .sh-wait { animation: none; width: 100%; opacity: 0.5; } }
+
+/* a phone, or anything too narrow for two: one row, sideways */
+@container home (max-width: 783px) {
+  .sh-camgrid.is-row { display: flex; gap: 12px; margin: 0 -24px; padding: 0 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 24px; scrollbar-width: none; }
+  .sh-camgrid.is-row::-webkit-scrollbar { display: none; }
+  .is-row .sh-cam { flex: 0 0 min(calc(100% - 60px), 420px); border-radius: 22px; scroll-snap-align: start; }
+  .is-row.is-one .sh-cam { flex-basis: min(100%, 420px); }
+}
+@container home (max-width: 640px) {
+  .sh-cams { margin-bottom: 22px; }
+  .sh-camgrid { gap: 12px; }
+  .sh-camgrid:not(.is-row) .sh-cam { border-radius: 22px; }
+  .sh-camgrid.is-row { margin: 0 -12px; padding: 0 12px; scroll-padding: 0 12px; }
+}

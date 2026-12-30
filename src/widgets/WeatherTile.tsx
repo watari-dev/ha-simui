@@ -1,97 +1,54 @@
-import type { ComponentType } from 'react';
 import {
-  Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, Cloudy,
-  Moon, Sun, Wind, type LucideProps,
+  Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Moon, Sun, Wind, type LucideIcon,
 } from 'lucide-react';
 import { Tile } from '../components/Tile';
-import { useTapHandler } from '../runtime';
+import { isDead } from '../home/status';
+import { useActions, useTapHandler } from '../dashboard/useActions';
 import type { WidgetProps } from '../types';
-import { formatNumber, friendly, prettyState } from '../util';
+import { friendly, prettyState } from '../util';
 
-/** HA weather `condition` → glyph. Falls back to Cloud for anything unmapped. */
-const ICONS: Record<string, ComponentType<LucideProps>> = {
-  'clear-night': Moon,
-  cloudy: Cloudy,
-  exceptional: Wind,
-  fog: CloudFog,
-  hail: CloudSnow,
-  lightning: CloudLightning,
-  'lightning-rainy': CloudLightning,
-  partlycloudy: Cloud,
-  pouring: CloudRain,
-  rainy: CloudDrizzle,
-  snowy: CloudSnow,
-  'snowy-rainy': CloudSnow,
-  sunny: Sun,
-  windy: Wind,
-  'windy-variant': Wind,
+const SKY: Record<string, LucideIcon> = {
+  'clear-night': Moon, cloudy: Cloud, exceptional: Wind, fog: CloudFog, hail: CloudSnow, lightning: CloudLightning,
+  'lightning-rainy': CloudLightning, partlycloudy: CloudSun, pouring: CloudRain, rainy: CloudDrizzle, snowy: CloudSnow,
+  'snowy-rainy': CloudSnow, sunny: Sun, windy: Wind, 'windy-variant': Wind,
 };
+const WORD: Record<string, string> = {
+  partlycloudy: 'Partly cloudy', 'clear-night': 'Clear', 'lightning-rainy': 'Storm', lightning: 'Storm', 'windy-variant': 'Windy', 'snowy-rainy': 'Sleet',
+};
+const word = (s: string) => WORD[s] ?? prettyState(s);
 
-interface ForecastEntry {
-  datetime?: string;
-  temperature?: number;
-  condition?: string;
+interface Day { datetime?: string; temperature?: number; condition?: string }
+
+function dayName(iso: string | undefined): string {
+  const t = Date.parse(iso ?? '');
+  return Number.isNaN(t) ? '' : new Date(t).toLocaleDateString(undefined, { weekday: 'short' });
 }
 
-function conditionIcon(condition: string): ComponentType<LucideProps> {
-  return ICONS[condition] ?? Cloud;
-}
-
-function dayLabel(iso: string | undefined): string {
-  if (!iso) return '';
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return '';
-  return new Date(t).toLocaleDateString(undefined, { weekday: 'short' });
-}
-
-export function WeatherTile({ entity, actions }: WidgetProps) {
-  const onTap = useTapHandler(entity.entity_id, actions, undefined);
-  const dead = entity.state === 'unavailable' || entity.state === 'unknown';
+/** The sky now, and the next few days when Home Assistant sends them. */
+export function WeatherTile({ entity, actions, name }: WidgetProps) {
+  const run = useActions();
+  const onTap = useTapHandler(entity.entity_id, actions, () => run({ action: 'more-info' }, entity.entity_id));
   const a = entity.attributes;
-  const temp = a.temperature as number | undefined;
-  const unit = (a.temperature_unit as string | undefined) ?? '°';
-  const condition = entity.state;
-  const Icon = conditionIcon(condition);
-  const name = friendly(entity);
-
-  const forecast = (Array.isArray(a.forecast) ? (a.forecast as ForecastEntry[]) : []).slice(0, 4);
-
-  if (dead) {
-    return (
-      <Tile className="simui-weather is-unavailable">
-        <div className="simui-row">
-          <span className="simui-name" title={name}>{name}</span>
-          <span className="simui-spacer" />
-          <span className="simui-state">{prettyState(entity.state)}</span>
-        </div>
-      </Tile>
-    );
-  }
-
+  const dead = isDead(entity);
+  const Icon = SKY[entity.state] ?? Cloud;
+  const days = dead || !Array.isArray(a.forecast) ? [] : (a.forecast as Day[]).slice(0, 5);
   return (
-    <Tile className="simui-weather" onClick={onTap}>
-      <div className="simui-wx-head">
-        <span className="simui-wx-ic"><Icon size={26} strokeWidth={1.75} /></span>
-        <div className="simui-wx-now">
-          <span className="simui-wx-temp">
-            {temp != null ? formatNumber(temp) : '—'}
-            <span className="simui-unit">{unit}</span>
-          </span>
-          <span className="simui-wx-cond" title={name}>{prettyState(condition)}</span>
-        </div>
+    <Tile className={`simui-weather${dead ? ' is-off' : ''}`} onClick={onTap}>
+      <div className="simui-wx-now">
+        <Icon size={34} strokeWidth={1.8} aria-hidden />
+        <strong className="simui-big">{dead || a.temperature == null ? '–' : `${Math.round(Number(a.temperature))}°`}</strong>
+        <span className="simui-tt"><b>{dead ? 'Offline' : word(entity.state)}</b><span>{name ?? friendly(entity)}</span></span>
       </div>
-      {forecast.length > 0 && (
-        <div className="simui-wx-fc">
-          {forecast.map((f, i) => {
-            const FIcon = conditionIcon(f.condition ?? '');
+      {days.length > 0 && (
+        <div className="simui-wx-days">
+          {days.map((d, i) => {
+            const Sky = SKY[d.condition ?? ''] ?? Cloud;
             return (
-              <div className="simui-wx-fcd" key={f.datetime ?? i}>
-                <span className="simui-wx-fcl">{dayLabel(f.datetime)}</span>
-                <span className="simui-wx-fci"><FIcon size={14} strokeWidth={1.75} /></span>
-                <span className="simui-wx-fct">
-                  {f.temperature != null ? formatNumber(f.temperature) : '—'}°
-                </span>
-              </div>
+              <span key={d.datetime ?? i}>
+                {dayName(d.datetime)}
+                <Sky size={18} aria-label={word(d.condition ?? '')} />
+                <b>{d.temperature != null ? `${Math.round(d.temperature)}°` : '–'}</b>
+              </span>
             );
           })}
         </div>

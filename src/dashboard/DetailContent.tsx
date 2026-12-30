@@ -1,81 +1,70 @@
-import { useEntity } from '../hass/context';
-import { widgetFor } from '../widgets';
-import { QuickControls, isControllable } from '../components/QuickControls';
-import { BloomStudio, hasStudio } from '../components/BloomStudio';
-import { domainOf } from '../util';
-import { AttrList } from './detail/AttrList';
-import { LightDetail } from './detail/LightDetail';
-import { ClimateDetail } from './detail/ClimateDetail';
-import { MediaDetail } from './detail/MediaDetail';
-import { CoverDetail } from './detail/CoverDetail';
-import { LockDetail } from './detail/LockDetail';
-import { SensorDetail } from './detail/SensorDetail';
-import { FanDetail } from './detail/FanDetail';
-import { VacuumDetail } from './detail/VacuumDetail';
-import { AlarmDetail } from './detail/AlarmDetail';
+import { useMemo } from 'react';
 import type { HassEntity } from '../types';
+import { useAggregate, useEntity } from '../hass/context';
+import { Members, parseSet } from '../home/SetSheet';
+import { useLineEntity } from '../home/useLine';
+import { domainOf } from '../util';
+import { AlarmDetail } from './detail/AlarmDetail';
+import { BasicDetail, SirenDetail } from './detail/BasicDetail';
+import { ClimateDetail } from './detail/ClimateDetail';
+import { CoverDetail } from './detail/CoverDetail';
+import { FanDetail } from './detail/FanDetail';
+import { NumberDetail, RunDetail, SelectDetail, TextDetail } from './detail/HelperDetail';
+import { PersonDetail, UpdateDetail, WeatherDetail } from './detail/InfoDetail';
+import { LightDetail } from './detail/LightDetail';
+import { LockDetail } from './detail/LockDetail';
+import { MediaDetail } from './detail/MediaDetail';
+import { Below } from './detail/parts';
+import { RobotDetail } from './detail/RobotDetail';
+import { BinaryDetail, SensorDetail } from './detail/SensorDetail';
+import { HumidifierDetail, WaterHeaterDetail } from './detail/WaterDetail';
+import { isBlank } from '../home/status';
+import { can } from './detail/words';
+import { useGuarded } from './rows/useGuarded';
 
-/**
- * The body of the native detail Sheet (DESIGN_PRINCIPLES §14, "tap = Sheet"). The
- * progressive-disclosure tier above a glance. Dispatches to a per-domain "more-info"
- * surface — light / climate / media_player / cover / lock / sensor / binary_sensor —
- * each composed from the SHARED primitives (BloomStudio, ColorWheel, TempDial,
- * MetricSpark, ExpandableChart, QuickControls) rather than bespoke control code.
- * Domains without a specialised sheet fall back GRACEFULLY to the universal control
- * surface + the quiet, tabular attribute readout. Subscribes to the one entity it
- * shows (surgical) — the Sheet host owns nothing live.
- */
+type Sheet = (p: { e: HassEntity }) => React.ReactNode;
+
+const SHEETS: Record<string, Sheet> = {
+  light: LightDetail, climate: ClimateDetail, cover: CoverDetail, valve: CoverDetail, lock: LockDetail, media_player: MediaDetail, alarm_control_panel: AlarmDetail,
+  fan: FanDetail, vacuum: RobotDetail, lawn_mower: RobotDetail, humidifier: HumidifierDetail, water_heater: WaterHeaterDetail, siren: SirenDetail,
+  sensor: SensorDetail, binary_sensor: BinaryDetail, select: SelectDetail, input_select: SelectDetail, number: NumberDetail, input_number: NumberDetail,
+  text: TextDetail, input_text: TextDetail, scene: RunDetail, script: RunDetail, button: RunDetail, input_button: RunDetail,
+  person: PersonDetail, device_tracker: PersonDetail, weather: WeatherDetail, update: UpdateDetail,
+};
+
+/** What a sheet holds: one device, or the several devices behind one line. */
 export function DetailContent({ entityId }: { entityId: string }) {
-  const entity = useEntity(entityId);
-  if (!entity) {
-    return <div className="simui-detail-empty">{entityId} is unavailable.</div>;
-  }
-
-  switch (domainOf(entityId)) {
-    case 'light':
-      return <LightDetail entity={entity} />;
-    case 'climate':
-      return <ClimateDetail entity={entity} />;
-    case 'media_player':
-      return <MediaDetail entity={entity} />;
-    case 'cover':
-      return <CoverDetail entity={entity} />;
-    case 'lock':
-      return <LockDetail entity={entity} />;
-    case 'sensor':
-    case 'binary_sensor':
-      return <SensorDetail entity={entity} />;
-    case 'fan':
-      return <FanDetail entity={entity} />;
-    case 'vacuum':
-      return <VacuumDetail entity={entity} />;
-    case 'alarm_control_panel':
-      return <AlarmDetail entity={entity} />;
-    default:
-      return <FallbackDetail entity={entity} />;
-  }
+  const set = useMemo(() => parseSet(entityId), [entityId]);
+  return set ? <SetDetail ids={set.ids} /> : <OneDetail entityId={entityId} />;
 }
 
-/**
- * The graceful fallback for unspecialised domains — the original detail body: the
- * best available control surface (a full BloomStudio, else the QuickControls rack,
- * else the read-only domain widget), then the attribute table.
- */
-function FallbackDetail({ entity }: { entity: HassEntity }) {
-  const entityId = entity.entity_id;
-  const Widget = widgetFor(domainOf(entityId));
+function OneDetail({ entityId }: { entityId: string }) {
+  const e = useEntity(entityId);
+  if (!e) return <div className="sh sd"><p className="sd-say">Not here any more</p><p className="sd-sub">It was renamed or removed in Home Assistant.</p></div>;
+  const Sheet = SHEETS[domainOf(entityId)] ?? BasicDetail;
+  const members = e.attributes.entity_id as string[] | undefined;
   return (
-    <div className="simui-detail">
-      <div className="simui-detail-widget">
-        {hasStudio(entityId) ? (
-          <BloomStudio entityId={entityId} />
-        ) : isControllable(entityId) ? (
-          <QuickControls entityId={entityId} />
-        ) : (
-          <Widget entity={entity} />
-        )}
-      </div>
-      <AttrList entity={entity} />
-    </div>
+    <Below.Provider value={Array.isArray(members) && members.length > 1 ? <Members ids={members} /> : null}>
+      <Sheet key={entityId} e={e} />
+    </Below.Provider>
   );
+}
+
+/** Lamps, blinds, fans or switches that share a line: one control for all, then each one. */
+function SetDetail({ ids }: { ids: string[] }) {
+  const e = useLineEntity(ids);
+  const on = useAggregate((s) => ids.filter((id) => s[id]?.state === 'on').length, ids);
+  const domain = domainOf(ids[0]);
+  const guarded = useGuarded(ids);
+  const same = ids.every((id) => domainOf(id) === domain);
+  const silent = useAggregate((s) => ids.every((id) => isBlank(s[id])), ids);
+  const lit = silent ? 'Offline' : on === 0 ? 'All off' : on === ids.length ? `All ${on} on` : `${on} of ${ids.length} on`;
+  const each = <Members ids={ids} />;
+  const all = e && same && (
+    domain === 'light' ? <LightDetail e={e} ids={ids} lit={lit} />
+      : domain === 'fan' && can(e, 1) ? <FanDetail e={e} ids={ids} />
+        : domain === 'cover' && !guarded ? <CoverDetail e={e} ids={ids} />
+          : domain === 'switch' && !guarded ? <BasicDetail e={e} ids={ids} /> : null
+  );
+  return all ? <Below.Provider value={each}>{all}</Below.Provider> : each;
 }

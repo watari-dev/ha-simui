@@ -1,142 +1,66 @@
-import type { ChangeEvent, CSSProperties } from 'react';
-import { useCallService, useEntity } from '../hass/context';
-import { TileFeatures } from './TileFeatures';
+import { useEntity } from '../hass/context';
 import type { HassEntity } from '../types';
 import type { TileFeature } from '../widgets/tileContract';
 import { domainOf } from '../util';
-
-/**
- * The unified per-type quick-control rack (DESIGN_DIRECTIONS Phase 1) — one
- * component, two densities (compact in the context menu, full in the Sheet):
- *  - light  → brightness + warm↔cool color-temp ribbon + colour swatches
- *  - climate/cover/fan/lock/alarm → the existing TileFeatures control strip
- * Renders null for domains it can't control (sensor, etc.). "Compose, don't fork":
- * the same controls render in the menu, the Sheet, and (later) tile headers.
- */
+import { hueOf, lampColor } from '../home/lampColor';
+import { Rail } from '../home/Rail';
+import { TileFeatures } from './TileFeatures';
+import { colorsOf, kelvinOf, warmthOf } from './lightKinds';
+import { useAct } from './useAct';
 
 const CONTROLLABLE = new Set(['light', 'climate', 'cover', 'fan', 'lock', 'alarm_control_panel']);
 
-/** Whether QuickControls renders anything for this entity's domain. */
-export function isControllable(entityId: string): boolean {
-  return CONTROLLABLE.has(domainOf(entityId));
-}
+/** Whether the right-click menu has anything to put on top for this device. */
+export const isControllable = (entityId: string): boolean => CONTROLLABLE.has(domainOf(entityId));
 
+/** The few controls worth having without opening the sheet. Shown at the top of the menu. */
 export function QuickControls({ entityId, compact }: { entityId: string; compact?: boolean }) {
   const e = useEntity(entityId);
-  if (!e) return null;
-  if (domainOf(entityId) === 'light') return <LightControls entity={e} compact={compact} />;
-  const features = featuresFor(domainOf(entityId), e);
+  if (!e || e.state === 'unavailable') return null;
+  if (domainOf(entityId) === 'light') return <LightControls e={e} compact={compact} />;
+  const features = featuresFor(e);
   if (!features.length) return null;
-  return (
-    <div className={`simui-qc${compact ? ' compact' : ''}`}>
-      <TileFeatures entity={e} features={features} />
-    </div>
-  );
+  return <div className={`simui-qc${compact ? ' compact' : ''}`}><TileFeatures entity={e} features={features} /></div>;
 }
 
-function featuresFor(domain: string, e: HassEntity): TileFeature[] {
-  switch (domain) {
+function featuresFor(e: HassEntity): TileFeature[] {
+  switch (domainOf(e.entity_id)) {
     case 'climate': {
       const modes = (e.attributes.hvac_modes as string[] | undefined) ?? [];
-      const feats: TileFeature[] = [];
-      if (modes.length) feats.push({ type: 'climate-hvac-modes', modes, style: 'icons' });
-      feats.push({ type: 'target-temperature' });
-      return feats;
+      return [...(modes.length ? [{ type: 'climate-hvac-modes', modes, style: 'icons' } as const] : []), { type: 'target-temperature' }];
     }
     case 'cover': return [{ type: 'cover-open-close' }];
     case 'fan': return [{ type: 'fan-speed' }, { type: 'fan-oscillate' }];
     case 'lock': return [{ type: 'lock-commands' }];
-    case 'alarm_control_panel':
-      return [{ type: 'alarm-modes', modes: ['armed_home', 'armed_away', 'armed_night', 'disarmed'] }];
+    case 'alarm_control_panel': return [{ type: 'alarm-modes', modes: ['armed_home', 'armed_away', 'armed_night', 'disarmed'] }];
     default: return [];
   }
 }
 
-// ── light: brightness + colour-temp ribbon + colour swatches ──────────────────
-
-const COLOR_MODES = new Set(['hs', 'rgb', 'rgbw', 'rgbww', 'xy']);
-// A small, friendly colour palette (hue, saturation%) — covers the 90% of "set my
-// light to X" without a full wheel (the wheel is a Phase-3 bloom).
-const SWATCHES: Array<{ name: string; hs: [number, number] }> = [
-  { name: 'Red', hs: [4, 86] }, { name: 'Orange', hs: [28, 88] }, { name: 'Amber', hs: [44, 90] },
-  { name: 'Green', hs: [128, 70] }, { name: 'Teal', hs: [172, 68] }, { name: 'Blue', hs: [218, 82] },
-  { name: 'Violet', hs: [268, 68] }, { name: 'Pink', hs: [322, 72] },
-];
-
-function LightControls({ entity, compact }: { entity: HassEntity; compact?: boolean }) {
-  const callService = useCallService();
-  const id = entity.entity_id;
-  const a = entity.attributes;
-  const on = entity.state === 'on';
-  const brightness = (a.brightness as number | undefined) ?? 0;
-  const pct = on ? Math.max(1, Math.round((brightness / 255) * 100)) : 0;
-
-  // Prefer supported_color_modes (real HA); fall back to the active color_mode +
-  // present colour attributes so it also lights up on mock/partial data.
-  const modes = (a.supported_color_modes as string[] | undefined) ?? [];
-  const curMode = a.color_mode as string | undefined;
-  const has = (k: string) => a[k] != null;
-  const supportsColor =
-    modes.some((m) => COLOR_MODES.has(m)) ||
-    (curMode != null && COLOR_MODES.has(curMode)) ||
-    has('rgb_color') || has('hs_color') || has('rgbw_color') || has('rgbww_color') || has('xy_color');
-  const supportsTemp =
-    modes.includes('color_temp') || curMode === 'color_temp' || has('color_temp') || has('color_temp_kelvin');
-  const minK = (a.min_color_temp_kelvin as number | undefined) ?? 2200;
-  const maxK = (a.max_color_temp_kelvin as number | undefined) ?? 6500;
-  const curK = (a.color_temp_kelvin as number | undefined) ?? Math.round((minK + maxK) / 2);
-
-  const setPct = (v: number) => void callService('light', 'turn_on', { brightness_pct: v }, { entity_id: id });
-  const setK = (k: number) => void callService('light', 'turn_on', { color_temp_kelvin: k }, { entity_id: id });
-  const setHs = (hs: [number, number]) => void callService('light', 'turn_on', { hs_color: hs }, { entity_id: id });
-
-  const brightStyle: CSSProperties = {
-    background: `linear-gradient(to right, var(--warm) ${pct}%, var(--faint) ${pct}%)`,
-  };
-
+function LightControls({ e, compact }: { e: HassEntity; compact?: boolean }) {
+  const { act, problem } = useAct(e.entity_id);
+  const on = e.state === 'on';
+  const { dims, white, color } = colorsOf(e);
+  const level = on ? Math.max(1, Math.round((Number(e.attributes.brightness ?? 255) / 255) * 100)) : 0;
+  const [min, max] = kelvinOf(e);
+  const toK = (v: number) => Math.round((min + ((max - min) * v) / 100) / 50) * 50;
+  const showing = e.attributes.color_mode === 'color_temp';
+  const k = showing ? Number(e.attributes.color_temp_kelvin) || min : min;
+  const hue = hueOf(e);
+  if (!dims) return null;
   return (
-    <div className={`simui-qc light${compact ? ' compact' : ''}`}>
-      <div className="simui-qc-row">
-        <span className="simui-qc-label">Brightness</span>
-        <span className="simui-qc-val num">{on ? `${pct}%` : 'Off'}</span>
-      </div>
-      <input
-        className="simui-slider warm"
-        type="range"
-        min={0}
-        max={100}
-        value={pct}
-        aria-label="Brightness"
-        style={brightStyle}
-        onChange={(ev: ChangeEvent<HTMLInputElement>) => setPct(Number(ev.target.value))}
-      />
-      {supportsTemp && (
-        <input
-          className="simui-temp-ribbon"
-          type="range"
-          min={minK}
-          max={maxK}
-          step={50}
-          value={curK}
-          aria-label="Colour temperature"
-          onChange={(ev: ChangeEvent<HTMLInputElement>) => setK(Number(ev.target.value))}
-        />
-      )}
-      {supportsColor && (
-        <div className="simui-qc-swatches">
-          {SWATCHES.map((s) => (
-            <button
-              key={s.name}
-              type="button"
-              className="simui-qc-swatch"
-              aria-label={s.name}
-              title={s.name}
-              style={{ background: `hsl(${s.hs[0]} ${s.hs[1]}% 56%)` }}
-              onClick={() => setHs(s.hs)}
-            />
-          ))}
+    <div className={`simui-qc light${compact ? ' compact' : ''}`} style={{ '--lamp': on ? lampColor(e) : 'var(--plain)' } as React.CSSProperties}>
+      <Rail value={level} label="Brightness" text={(v) => (v > 0 ? `${v}%` : 'Off')} onSet={(v) => (v > 0 ? act('light.turn_on', { brightness_pct: v }) : act('light.turn_off'))} />
+      {on && white && (
+        <div className="is-warmth">
+          <Rail value={((k - min) / (max - min || 1)) * 100} label="Warmth" text={(v) => warmthOf(toK(v))} onSet={(v) => act('light.turn_on', { color_temp_kelvin: toK(v) })} />
         </div>
       )}
+      {on && color && (
+        <Rail hue value={((hue?.[0] ?? 0) / 360) * 100} label="Colour" text={(v) => `Hue ${Math.round(v * 3.6)}`}
+          onSet={(v) => act('light.turn_on', { hs_color: [Math.min(359, Math.round(v * 3.6)), Math.max(60, Math.round(hue?.[1] ?? 0))] })} />
+      )}
+      {problem && <p className="simui-feat-problem" role="alert">{problem}</p>}
     </div>
   );
 }

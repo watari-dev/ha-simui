@@ -1,51 +1,65 @@
 import { Lock, LockOpen } from 'lucide-react';
-import { useCallService } from '../../hass/context';
 import type { HassEntity } from '../../types';
-import { prettyState } from '../../util';
-import { AttrList } from './AttrList';
-import { DetailHeader } from './DetailHeader';
+import { friendly } from '../../util';
+import { ConfirmButton } from '../../components/Controls';
+import { Slide } from '../../components/Slide';
+import { useAct } from '../../components/useAct';
+import { CodePad, codeKind, useCode } from './Code';
+import { Body, Headline } from './parts';
+import { DoorScene } from './scenes';
+import { can, isGone } from './words';
 
-/**
- * Lock "more-info": a status masthead with the relative last-changed time, then a
- * pair of explicit Lock / Unlock buttons (clearer than a single toggle at sheet
- * density), gated only on the transient locking / unlocking states.
- */
-export function LockDetail({ entity }: { entity: HassEntity }) {
-  const callService = useCallService();
-  const id = entity.entity_id;
-  const locked = entity.state === 'locked';
-  const busy = entity.state === 'locking' || entity.state === 'unlocking';
+const OPEN = 1;
 
-  const call = (service: string) => void callService('lock', service, {}, { entity_id: id });
+export function LockDetail({ e }: { e: HassEntity }) {
+  const { act, problem } = useAct(e.entity_id);
+  const box = useCode();
+  const kind = codeKind(e.attributes.code_format);
+  const name = friendly(e);
+  const locked = e.state === 'locked' || e.state === 'locking';
+  const busy = ['locking', 'unlocking', 'opening'].includes(e.state);
+  // Jammed, not known, or a lock that cannot report: offer both ways.
+  const unsure = ['jammed', 'unknown'].includes(e.state) || e.attributes.assumed_state === true;
+  const send = (what: 'lock' | 'unlock' | 'open') => void act(`lock.${what}`, box.take());
 
   return (
-    <div className="simui-detail">
-      <DetailHeader
-        value={prettyState(entity.state)}
-        tone={locked ? undefined : 'warn'}
-        since={entity.last_changed}
-      />
-
-      <div className="simui-detail-buttons wide">
-        <button
-          className={`simui-segbtn lg${locked ? ' is-active' : ''}`}
-          aria-pressed={locked}
-          disabled={busy}
-          onClick={() => call('lock')}
-        >
-          <Lock size={15} strokeWidth={2} /> Lock
-        </button>
-        <button
-          className={`simui-segbtn lg${!locked && !busy ? ' is-active' : ''}`}
-          aria-pressed={!locked && !busy}
-          disabled={busy}
-          onClick={() => call('unlock')}
-        >
-          <LockOpen size={15} strokeWidth={2} /> Unlock
-        </button>
-      </div>
-
-      <AttrList entity={entity} />
-    </div>
+    <Body e={e} problem={problem} more={{ omit: ['changed_by'] }}>
+      <Headline e={e} />
+      {!isGone(e) && (
+        <>
+          {/* Beside the number keys a phone has no room for the picture. */}
+          {kind !== 'digits' && <DoorScene open={e.state === 'open' || e.state === 'opening'} />}
+          {kind && <CodePad box={box} kind={kind} onEnter={() => send(locked || unsure ? 'unlock' : 'lock')} />}
+          {(locked || unsure) && (
+            <Slide
+              name={`Unlock ${name}`}
+              words={e.state === 'locking' ? 'Locking' : 'Slide to unlock'}
+              again="Tap again to unlock"
+              side="right"
+              icon={<Lock size={19} strokeWidth={2.2} />}
+              busy={busy}
+              onAct={() => send('unlock')}
+            />
+          )}
+          {(!locked || unsure) && (
+            <Slide
+              name={`Lock ${name}`}
+              words={busy && !unsure ? 'One moment' : 'Lock'}
+              again="Lock"
+              icon={<LockOpen size={19} strokeWidth={2.2} />}
+              hot={!unsure || e.state === 'jammed'}
+              busy={busy}
+              tap
+              onAct={() => send('lock')}
+            />
+          )}
+          {can(e, OPEN) && !busy && e.state !== 'open' && (
+            <div className="sd-buttons">
+              <ConfirmButton className="sh-pill" name={`Open the latch of ${name}`} again="Tap again to open" onConfirm={() => send('open')}>Open the latch</ConfirmButton>
+            </div>
+          )}
+        </>
+      )}
+    </Body>
   );
 }

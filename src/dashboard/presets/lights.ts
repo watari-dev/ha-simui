@@ -1,4 +1,4 @@
-// Lights category surface (PRESETS.md §2) — "all your lights, grouped by room",
+// Lights category surface — "all your lights, grouped by room",
 // the room's light-group tile leading each section.
 //
 // Degradation: few lights → one flat GroupBlock (no per-room split). Many lights
@@ -61,13 +61,11 @@ export function buildLights(ctx: PresetContext): Surface {
   // One GroupBlock per area (axis:'room'); group-entity leads each.
   for (const [room, ents] of groupByRoom(lights, areas)) {
     const ordered = orderRoomLights(ents.map((e) => ({ id: e.entity_id, name: friendly(e) })));
-    if (ordered.length) surface.blocks.push(group(room, ordered, 2));
+    if (ordered.length) surface.blocks.push(group(room, ordered, 1));
   }
   return surface;
 }
 
 function group(title: string, entityIds: string[], span: Block['span']): Block {
-  // `tile:'slider'` → the drag-to-set SliderTile wall (Phase 2, signature #2):
-  // the tinted fill IS the brightness; drag to set, tap to toggle.
-  return { id: blockId('lights'), type: 'group', title, axis: 'room', tile: 'slider', entityIds, span };
+  return { id: blockId('lights', title), type: 'group', title, axis: 'none', tile: 'slider', entityIds, span };
 }

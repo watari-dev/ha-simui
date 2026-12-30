@@ -7,6 +7,36 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+A complete redesign.
+
+### Added
+- **A new Home**: one sentence on top, then floors, rooms and one line per device, with drawn windows, doors and
+  garage doors, sliders in the lamp's own colour, and a door bolt that must be slid to open.
+- **Device tabs** across all rooms, and a page per room in the same lines.
+- **Arrange Home**: move rooms, hide rooms and devices.
+- **Live cameras**: fresh pictures on Home, in rooms and under Security, and live video with sound and full screen.
+  Only what is on screen is loaded.
+- **A light palette**, and a light/dark switch.
+- Changes made on one device show on the others by themselves. A change that could not be saved is tried again, and you
+  are told. Two devices that change different things both keep their change.
+- Rooms and devices added in Home Assistant show up without a reload.
+- **Small charts** and **Open ones first** for groups, a line after a heading, and settings for the energy picture.
+
+### Changed
+- The first download is about a quarter of its old size. The editor, charts and sheets load when needed.
+- Locks, garage doors, gates and valves no longer open with a tap. Neither do the groups, switches, buttons and
+  scripts that work them.
+- simUI uses its own light and dark colours instead of the theme's.
+
+### Fixed
+- Device tabs could show another tab's rooms.
+- A saved layout could be replaced with a new one after a failed load.
+- Actions that needed `crypto.randomUUID` failed over plain `http://`.
+- "Lights on" counted a group and the bulbs in it.
+- The Energy page lost its solar half at night, and could list the grid under "Using the most".
+- A second scale on a chart did nothing.
+- Password helpers showed their password.
+
 ## [0.5.0-beta.2] - 2026-06-15
 
 ### Changed

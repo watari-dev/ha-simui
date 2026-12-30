@@ -1,124 +1,117 @@
 # simUI
 
-A custom, beautiful, **information-dense** UI layer for Home Assistant — built in React,
-adaptive across phone, desktop, and an installable/native form factor. The goal is
-aesthetics and density that stock Lovelace doesn't deliver.
+A beautiful React UI layer for Home Assistant. It runs inside Home Assistant as a custom panel, on phone,
+tablet, desktop and wall tablet, and does what stock Lovelace dashboards don't.
 
-**This is not a personal project — it is a framework and template gallery for other
-people.** The real deliverable is the underlying framework (a small, legible block/widget
-model + binding system) plus a gallery of editable presets, so anyone can build a dashboard
-like this. The owner's taste is the **quality bar** the framework is built to — the design
-north star, not the scope. Every preset must be **user-editable** (no YAML) and
-**approachable** to non-power users: sensible auto-defaults, progressive disclosure
-(glance → tweak → deep edit), graceful degradation (a Lights surface looks right with 3
-lights or 280), and never an exposed wall of the full entity registry. Build for
-generalizability, not fidelity to any one home.
+**It is made for other people.** The product is a small framework (blocks, tiles, bindings to entities)
+plus a gallery of presets that anyone can edit. The owner's taste sets the quality bar; their home is only
+one test case. So every surface has to:
 
-## Status
+- be editable in the app, with no YAML;
+- start from good automatic defaults, and show more only when asked (glance, tweak, deep edit);
+- look right with 3 lights or 280, and never list every entity in the home.
 
-Quiet since June 2026. Installs through HACS (`custom_components/simui/`). The last stable release is
-0.4.1; `feat/room-first-home` holds 0.5.0-beta.2.
+## Where things stand (31 December 2026)
 
-Home is room-first: a status strip, then each room with its own device tiles, then scenes, a category
-launcher and security. Rooms and categories open as composed surfaces (`hero / group / list / chart /
-card / attention` blocks) on a state-reactive ambient canvas. Every surface can be edited in the app.
-Edits are saved per user in Home Assistant, with local storage as a fallback.
+- The redesign the owner approved is built on `feat/room-first-home`, on top of 0.5.0-beta.2. It is not merged or
+  released. The approved picture is [`docs/design/home-mock.html`](docs/design/home-mock.html).
+- [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
+  before any UI work.
+- The last stable release is 0.4.1.
 
-How it works: [`docs/`](docs/README.md). What is left: [`TODO.md`](TODO.md).
+## Fixed decisions
 
-## Vision & principles
+These hold unless the owner changes them.
 
-- **Information density first** — show a lot, legibly. No wasted whitespace, no oversized cards.
-- **Genuinely beautiful + modern** — design-led, not utilitarian.
-- **Adaptive** — one codebase serving phone, tablet, desktop, and a downloadable/native shell.
-- **Fully customizable dashboards** — composable widgets bound to Home Assistant entities.
-- **Real-time** — live state via Home Assistant's WebSocket API.
+- **A full custom panel, not Lovelace cards.** `<simui-panel>` is a custom element that mounts React. It is
+  registered through `panel_custom` and shipped as a HACS integration
+  ([watari-dev/ha-simui](https://github.com/watari-dev/ha-simui)). The cards-only version is a separate
+  repo, `../simui-lovelace`.
+- **It lives inside Home Assistant.** No separate address, login or packaged app. The Companion apps show it
+  because they show Home Assistant.
+- **Login comes from Home Assistant**, through the `hass` object it hands the panel. A long-lived token is
+  only for local development, in `.env.local`.
+- **Its own two palettes, light and dark** (`src/tokens.css`). They follow Home Assistant's light or dark, or the
+  switch at the top. Theme colours are not used, because the approved look needs its exact greys.
+- **No sidebar of our own.** Home Assistant already has one. Navigation sits at the top of the panel.
+- **Floors, then rooms, then device tabs.** People land on Home. A tap opens a sheet, and a right-click or
+  long press opens a menu.
+- **The block owns layout; the tile owns the entity** ([`docs/FRAMEWORK.md`](docs/FRAMEWORK.md)).
+- **Energy and Power are one surface.**
+- **The Server preset uses our own controls only.** No embedded Proxmox, Portainer or Cockpit pages; links
+  open the real console in a new tab.
 
-## How this connects to Home Assistant
+## Taste
 
-- Data + control via [`home-assistant-js-websocket`](https://github.com/home-assistant/home-assistant-js-websocket)
-  (state subscriptions, service calls, area/device/entity registries) and/or the REST API.
-- **Auth is inherited, not managed.** When embedded in HA, the frontend injects an
-  authenticated `hass` object (connection + live states) — no token, no separate login,
-  works identically in every Companion app. A long-lived access token is used *only* for
-  standalone local dev (Vite HMR).
-- **A demo Home Assistant server may be connected** for looking at sample entities.
+Minimalist, clean and modern: show the right information, not the most. The owner likes Linear (restraint),
+Apple Home's cards (but not how sparse the app is) and TradingView (precise charts). Colour means state.
+Numbers use tabular figures. Motion is short and rare.
 
-## Architecture (decided)
+## Code map
 
-- **Embedded in Home Assistant, never a separate URL.** simUI ships as a **custom panel**
-  (`panel_custom`) — a thin custom-element shell that mounts the React app and receives
-  HA's injected `hass` object. It lives in the HA sidebar and is served by HA itself.
-- **Works everywhere HA does, for free.** Because the iOS / macOS / Android Companion apps
-  are native shells around the HA frontend, an embedded panel appears in all of them
-  automatically — no PWA / Tauri / Capacitor packaging needed.
-- **React inside a web component.** A custom element (`<simui-panel>`) mounts a React root
-  and passes `hass` down via context; HA stays none the wiser.
-- **Theme-aware.** Consume HA's CSS variables / `hass.themes` so simUI inherits the user's
-  theme and feels native.
+| Path | What is there |
+|---|---|
+| `src/panel.tsx` | The element Home Assistant mounts |
+| `src/main-dev.tsx` | The local dev page. With no token it uses the sample home in `src/hass/mockData.ts` |
+| `src/hass/` | The live connection, `useEntity` / `useAggregate` / `useEntityKeys`, and history |
+| `src/home/` | Home, device tabs and room pages: one line per device ([`docs/HOME.md`](docs/HOME.md)) |
+| `src/camera/` | Live pictures and stills ([`docs/CAMERAS.md`](docs/CAMERAS.md)) |
+| `src/dashboard/` | Pages made of blocks, detail sheets, saved config |
+| `src/dashboard/presets/` | The builders that lay out block pages |
+| `src/widgets/` | One tile per kind of device, for blocks |
+| `src/components/` | Shared parts: charts, sheet, menu, sliders |
+| `src/editor/` | In-app editing ([`docs/EDITOR.md`](docs/EDITOR.md)) |
+| `src/tokens.css`, `src/styles.css`, `src/styles/` | Colours and sizes; base styles; styles by subject |
+| `custom_components/simui/` | The Python integration, and the built panel in `frontend/` |
 
-## Design language (north star)
+React 19, TypeScript and Vite, with lucide-react and `lightweight-charts`. Styles are plain CSS.
 
-Minimalist, clean, modern — show *the right* information, not the most. References:
+## Commands
 
-- **Linear** — restrained dark-first palette, layered near-black surfaces, hairline borders,
-  one accent, calm purposeful motion.
-- **Apple / Apple Home** — SF-style type, continuous-radius (squircle) cards, content-first
-  hierarchy; Apple Home's active-color tile tint (a device that's *on* softly tints its card).
-  Borrow the card feel; improve on the low density.
-- **TradingView** — precise data viz: thin lines, subtle area fills, gridlines, crosshair
-  value readouts, tabular numerals. Uses TradingView's open-source `lightweight-charts`
-  (Apache-2.0) for sensor/energy history.
+- `npm run dev`: the local page, on sample data. Add `?more` for one of every other kind of device, with some
+  that fail. `VITE_SAMPLE_URL` points it at a states file of your own.
+- `npm run check`: types, a scratch build, Python and whitespace. It takes a few seconds. Run it once your
+  change is finished.
+- `npm run build:integration`: builds the panel into `custom_components/simui/frontend/`, the folder HACS
+  ships. On `main`, GitHub does this by itself. Run it yourself to try a branch in a real Home Assistant.
 
-Principles: dark-first; monochrome base + a single accent (color reserved for state/active);
-generous-but-purposeful spacing; tabular figures for all values; glanceable tiles with detail
-on interaction (progressive disclosure).
+**A UI change is done** when `npm run check` passes and you have looked at it at phone and desktop width, in a
+dark and a light theme, with a device that is unavailable. Say which of these you did not check.
 
-**The binding spec is [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md)** — read it before any
-UI work. Core rule: *compose, don't tile* (the card is a primitive, not the layout); the
-room is the surface; the background is a living ambient canvas; minimize chrome.
+## Traps
 
-## Navigation & interaction (decided)
+- **Home Assistant is often opened over plain `http://`.** There `crypto.randomUUID`, the clipboard and service workers
+  are missing. Use `uid()` from `src/util.ts`.
+- **The panel is one first file plus parts** (`chunks/`) that load when needed. Load a part with `lazyPart`: after an
+  update an open page asks for files that are gone. Do not import the editor or charts from `src/home/`.
+- **CSS reaches the panel as text inside its own element.** `:root`, `<head>` and `document.querySelector` do not
+  work there. Tokens sit on `.simui-root`.
+- **Some bugs show only inside Home Assistant.** Its themes, its narrow layout and its transformed parent
+  elements are missing from the dev page. Test menus, sheets and anything see-through in a real one, or say
+  that you could not.
+- **Pop-ups must render inside `OverlayRoot`.** Attached to `document.body` they lose every style once
+  embedded.
+- **Home Assistant replaces the states object on every change**, and a large home has thousands of entities.
+  Subscribe to one entity with `useEntity`, and memoise lists on `useEntityKeys`.
+- **Saved dashboards must keep loading.** Keep the storage key `simui:dashboard:v2`, make new fields
+  optional, and read [`docs/EDITOR.md`](docs/EDITOR.md) before changing the config version.
+- **A release has three version numbers**: `package.json`, `custom_components/simui/manifest.json` and the
+  Git tag. They must match.
 
-- **No in-app sidebar** — HA already owns the left sidebar; nav lives in the panel's
-  top / summary chrome.
-- **Land on Home, room first**: status strip → each room's own device tiles → scenes, category launcher
-  and security.
-- **Two axes:** rooms + device categories — Lights / Climate / Media / Security / Sensors /
-  Energy / Power & outlets / System / Scenes — each a *composed* cross-room view.
-- **Tap = native Sheet** (bottom sheet on phone, popover on desktop); **right-click /
-  long-press = context menu**; **smart-click expands** (chart → detailed `lightweight-charts`
-  graph). Layered disclosure: glance → tap → context / expand.
-- **Presets** — ship a gallery of pre-composed pages/dashboards the user picks (instant nice
-  page), then edits. Auto-generate becomes one preset among several.
-- **Minimal motion** — state changes appear, not animate.
+## Looking at a real home
 
-Full spec: [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) §14.
+An MCP server for the owner's own home may be connected. Read from it to see which entities, areas and
+dashboards really exist. People live there, so do not switch anything unless the owner asks. `Home_Assistant` is an
+old demo server. With neither, use the sample home and say so.
 
-## Decisions made
+**This repo is public.** Nothing about a real home or person goes into code, docs, commit messages, pull requests
+or release notes: no names, addresses, room or device counts, server names, or pictures. Git keeps old versions,
+so deleting a line later does not take it back.
 
-- **Full custom panel** (not Lovelace cards), embedded via `panel_custom`.
-- **Distribution: HACS custom integration** — published at
-  [github.com/watari-dev/ha-simui](https://github.com/watari-dev/ha-simui).
-- **Config-driven**, composed blocks, drag-to-edit, persisted per user.
-- **Stack:** Vite + React 19 + TypeScript, `home-assistant-js-websocket`, dnd-kit,
-  lucide-react; plain CSS with HA-theme-aware variables.
-- **Inspiration ≠ replication** — patterns are generalized for other people, built for
-  editability + approachability, not cloned from the owner's home.
-- **Block owns layout; tile owns the entity** — one Tile leaf flexed by props; blocks own
-  placement + grouping ([`docs/FRAMEWORK.md`](docs/FRAMEWORK.md)).
-- **Energy + Power = one merged surface** — the real config already merges generation +
-  consumption in a single chart.
-- **Server / Homelab preset = native controls only** — no embedded Proxmox / Portainer /
-  Cockpit iframes; deep-links open the real console in a new tab.
+## Notes
 
-## Conventions
-
-- **Before you say it works, run `npm run check`** (a few seconds). It checks types, builds the panel
-  into a scratch folder, compiles the Python and looks for whitespace errors. It does not touch the
-  shipped bundle, and it does not prove how the panel looks: open it in a browser for that.
-- `AGENTS.md` is the only instructions file. Do not add a `CLAUDE.md`: Claude Code would then
-  skip this file.
-- **[`TODO.md`](TODO.md) holds open work only**: delete a line when it is done. What changed and
-  what was checked goes in the commit message; a release or a check by hand gets a file in
-  [`log/`](log/README.md). [`PROGRESS.md`](PROGRESS.md) is frozen history.
+- [`docs/`](docs/README.md) says how things work now. Update the page in the same change as the code.
+- [`TODO.md`](TODO.md) holds open work only. Delete a line when it is done.
+- A release or a check by hand gets a file in [`log/`](log/README.md). [`PROGRESS.md`](PROGRESS.md) is frozen
+  history.
+- `AGENTS.md` is the only instructions file. A `CLAUDE.md` would make Claude Code skip it.

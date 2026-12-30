@@ -1,33 +1,26 @@
-// Security category surface (PRESETS.md §I5, Phase 2) — a presence-first status
-// board, not micro-rows. Composes:
-//   - a conditional "Attention" StatusStrip pill (mounts only when unsecured)
-//   - an Attention escalation block at the top (collapses to "All N clear")
-//   - a StatusBoardTile board (squircle tiles, sorted unsecured-first)
-//   - the alarm panel as a full-width hero with the arm-mode segmented control
-//
-// Degradation: no alarm → no hero; all-secure → the board still renders calm
-// tiles and the Attention strip collapses to one quiet line.
+// The Security page, for people who edit it: what needs a look, the alarm, then every
+// lock, door and window, with the open ones first.
 import type { Block } from '../types';
 import type { HassEntity } from '../../types';
 import type { PresetContext, StripPill, Surface } from './index';
-import { blockId, isLive, ofDomain, isPrimary } from './index';
-import { attentionIds } from '../../components/StatusBoardTile';
+import { blockId, isHere, ofDomain, isPrimary } from './index';
+import { attentionIds } from '../rows/words';
 import { domainOf } from '../../util';
 
-// device_classes that belong on the security surface (mirrors StatusBoardTile).
+// The kinds of sensor that belong here.
 const DOOR_CLASSES = new Set(['door', 'garage_door', 'window', 'opening']);
 const HAZARD_CLASSES = new Set(['smoke', 'gas', 'carbon_monoxide']);
 const LEAK_CLASSES = new Set(['moisture']);
 
 function isSecurityBinary(e: HassEntity): boolean {
-  if (domainOf(e.entity_id) !== 'binary_sensor' || !isLive(e)) return false;
+  if (domainOf(e.entity_id) !== 'binary_sensor' || !isHere(e)) return false;
   const dc = e.attributes.device_class as string | undefined;
   return !!dc && (DOOR_CLASSES.has(dc) || HAZARD_CLASSES.has(dc) || LEAK_CLASSES.has(dc));
 }
 
 /** Is this cover an exterior/entry cover worth treating as a security boundary? */
 function isSecurityCover(e: HassEntity): boolean {
-  if (!isLive(e)) return false;
+  if (!isHere(e)) return false;
   const dc = e.attributes.device_class as string | undefined;
   const hay = `${e.entity_id} ${(e.attributes.friendly_name as string) ?? ''}`.toLowerCase();
   return dc === 'garage' || dc === 'door' || /garage|gate|front|back|exterior|entry/.test(hay);
@@ -38,8 +31,8 @@ export function buildSecurity(ctx: PresetContext): Surface {
 
   // Curation gate (TODO Tier A): ofDomain already curates; gate the direct binary
   // scan + covers too so hidden/diagnostic sensors never reach the status board.
-  const locks = ofDomain(states, 'lock', registry).filter(isLive);
-  const alarms = ofDomain(states, 'alarm_control_panel', registry).filter(isLive);
+  const locks = ofDomain(states, 'lock', registry).filter(isHere);
+  const alarms = ofDomain(states, 'alarm_control_panel', registry).filter(isHere);
   const covers = ofDomain(states, 'cover', registry).filter(isSecurityCover);
   const binaries = Object.values(states).filter(
     (e) => isSecurityBinary(e) && isPrimary(e.entity_id, e, registry),
@@ -77,7 +70,6 @@ export function buildSecurity(ctx: PresetContext): Surface {
   }
   if (strip.length) surface.statusStrip = strip;
 
-  // 1. Attention escalation — self-collapses to "All N clear".
   surface.blocks.push({
     id: blockId('security-attention'),
     type: 'attention',
@@ -85,10 +77,9 @@ export function buildSecurity(ctx: PresetContext): Surface {
     span: 'full',
   });
 
-  // 2. Alarm panel hero(es) — arm-mode segmented control belongs on the hero.
   for (const a of alarms) {
     surface.blocks.push({
-      id: blockId('security-alarm'),
+      id: blockId('security-alarm', a.entity_id),
       type: 'hero',
       title: (a.attributes.friendly_name as string) ?? a.entity_id,
       entityIds: [a.entity_id],
@@ -96,7 +87,6 @@ export function buildSecurity(ctx: PresetContext): Surface {
     });
   }
 
-  // 3. Status board — squircle tiles, unsecured sorted first.
   const boardEnts = [...locks, ...covers, ...binaries];
   const boardIds = boardEnts
     .map((e) => e.entity_id)
@@ -110,10 +100,10 @@ export function buildSecurity(ctx: PresetContext): Surface {
 
 function board(title: string, entityIds: string[]): Block {
   return {
-    id: blockId('security-board'),
+    id: blockId('security-board', title),
     type: 'group',
     title,
-    tile: 'statusboard', // → StatusBoardTile grid (Phase 2, I5)
+    tile: 'statusboard',
     entityIds,
     span: 'full',
   };

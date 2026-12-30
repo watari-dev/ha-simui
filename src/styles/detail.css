@@ -1,0 +1,211 @@
+/* Inside a sheet: what it is doing, the main control, the rest, then one closed line. */
+
+.sd { --lamp: var(--plain); --heat: #f2b08a; --chill: #a9c4ee; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+[data-theme='light'] .sd { --heat: #c8693a; --chill: #4f80c9; }
+.sd p { margin: 0; }
+.sd > :empty, .sd-lines:empty { display: none; }
+.sd :is(button, a, select, input, [role='slider']):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.sd button:disabled { opacity: 0.4; cursor: default; }
+
+.sd-head { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+.sd-head > div { flex: 1; min-width: 0; }
+.sd-say { font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -0.035em; overflow-wrap: anywhere; text-wrap: balance; }
+.sd-say.is-hot { color: var(--hot); }
+.sd-sub { margin-top: 3px !important; font-size: 13px; color: var(--muted); }
+.sd-problem { padding: 11px 16px; border-radius: 18px; background: var(--btn); color: var(--hot); font-weight: 600; }
+.sd-face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.sd .sh-tog { width: 56px; height: 32px; border-radius: 16px; }
+.sd .sh-tog::after { width: 26px; height: 26px; }
+.sd .sh-tog[aria-checked='true']::after { transform: translateX(24px); }
+
+/* ---- sliders: Home's, one size up ---- */
+.sd-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.sd-label { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
+.sd-label b { font-weight: 600; color: var(--text); }
+.sd-railbox { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.sd .sh-rail { flex: 1; height: 28px; margin: 0 14px; }
+.sd .sh-rail::before { inset: 8px -14px; border-radius: 6px; background: linear-gradient(var(--lamp), var(--lamp)) 0 0 / calc((100% - 28px) * var(--p) + 14px) 100% no-repeat, var(--btn); }
+.sd .sh-rail::after { inset: -8px -14px; }
+.sd .sh-rail i { width: 28px; height: 28px; margin-left: -14px; border-width: 5px; }
+.sd .is-warmth .sh-rail::before, .simui-qc .is-warmth .sh-rail::before { background: linear-gradient(90deg, oklch(0.86 0.1 78), oklch(0.95 0.03 88) 55%, oklch(0.9 0.045 245)); }
+.sd .sh-rail.is-hue::before, .simui-qc .sh-rail.is-hue::before { background: linear-gradient(90deg in hsl longer hue, hsl(0 58% 70%), hsl(360 58% 70%)); }
+.sd .sh-rail.is-hue i, .simui-qc .sh-rail.is-hue i { background: hsl(calc(var(--p) * 360) 58% 70%); }
+.sd .is-strength .sh-rail::before { background: linear-gradient(90deg, #f1f2f3, var(--lamp)); }
+[data-theme='light'] .sd :is(.is-warmth, .is-hue, .is-strength) .sh-rail::before { box-shadow: inset 0 0 0 1px #15171a1f; }
+
+/* ---- lines: a name, and its control ---- */
+.sd-lines { display: grid; gap: 6px; }
+.sd-lines > .sd-field { padding: 6px 0; }
+.sd-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; font-size: 14px; font-weight: 600; }
+.sd-line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.sd-line > span:first-child svg { vertical-align: -2px; margin-right: 4px; color: var(--muted); }
+.sd-line small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+.sd-line > :last-child { flex: none; max-width: 65%; }
+.sd-line:has(> .sd-value) { min-height: 34px; }
+.sd-value { font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.sd .sh-step { gap: 6px; }
+.sd .sh-step button, .sd .sh-rb { width: 44px; height: 44px; }
+.sd .sh-step b { min-width: 54px; font-size: 17px; }
+.sd .sh-rb[aria-pressed='true'] { background: var(--text) !important; color: var(--bg); }
+
+.sd-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd .sd-buttons .sh-pill { flex: 1 1 0; min-width: 96px; height: 48px; border-radius: 24px; font-size: 14px; text-align: center; white-space: nowrap; }
+.sd .sh-pill { height: 44px; border-radius: 22px; }
+.sd .sh-pill.is-armed { background: var(--text); color: var(--bg); }
+
+/* ---- the bolt: slide it all the way, or press twice ---- */
+.sd .sd-slide { position: relative; display: block; width: 100%; height: 52px; border-radius: 26px; background: var(--btn); touch-action: pan-y; user-select: none; -webkit-user-select: none; text-align: center; font-size: 14px; font-weight: 600; transition: background 0.15s; }
+.sd-slide span { display: block; padding: 0 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-slide i { position: absolute; top: 4px; left: 4px; width: 64px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: var(--knob); color: #17191c; box-shadow: 0 2px 7px #0005; transition: transform 0.24s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.sd-slide.is-right i { left: calc(100% - 68px); }
+.sd-slide.is-hot i { background: #d2432a; color: #fff; }
+.sd-slide.is-drag i { transition: none; transform: translateX(var(--by)); }
+.sd-slide.is-drag span { opacity: 0.35; }
+.sd .sd-slide.is-armed { background: var(--text); color: var(--bg); }
+.sd-slide.is-armed i { background: var(--bg); color: var(--text); }
+.sd-slide.is-nudge i { animation: sd-nudge 0.4s; --to: 12px; }
+.sd-slide.is-right.is-nudge i { --to: -12px; }
+.sd-slide[aria-disabled] i { opacity: 0.55; }
+@keyframes sd-nudge { 40% { transform: translateX(var(--to)); } }
+
+/* ---- codes ---- */
+.sd-code { display: grid; justify-items: center; gap: 14px; }
+.sd-codebox, .sd-text { width: 100%; height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--btn); color: var(--text); font-size: 16px; font-weight: 600; }
+.sd-codebox { max-width: 232px; text-align: center; letter-spacing: 0.18em !important; -webkit-text-security: disc; }
+.sd-text.is-secret { -webkit-text-security: disc; }
+.sd :is(.sd-codebox, .sd-text)::placeholder { color: var(--muted); font-weight: 500; letter-spacing: 0; opacity: 1; }
+.sd-keys { display: grid; grid-template-columns: repeat(3, 56px); gap: 10px 28px; }
+.sd .sd-keys button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); font-size: 19px; font-weight: 600; touch-action: manipulation; transition: background 0.1s; }
+.sd .sd-keys button:hover { background: var(--btnh); }
+.sd .sd-keys button:active { background: var(--text); color: var(--bg); }
+.sd .sd-keys .is-quiet { background: none; font-size: 13px; color: var(--muted); }
+.sd-textline { display: flex; gap: 8px; }
+.sd .sd-textline .sh-pill { height: 48px; border-radius: 24px; }
+
+/* ---- thermostat ring ---- */
+.sd-dial { position: relative; width: 236px; margin: -4px auto 0; --ring: var(--plain); }
+.sd-dial.is-heat { --ring: var(--heat); }
+.sd-dial.is-cool { --ring: var(--chill); }
+.sd-dial svg { display: block; width: 100%; overflow: visible; border-radius: 50%; }
+.sd-dial > svg path { fill: none; stroke-linecap: round; stroke-width: 11; }
+.sd-dial-track { stroke: var(--btn); }
+.sd-dial-fill { stroke: var(--ring); transition: stroke 0.2s; }
+.sd-dial.is-off .sd-dial-fill { opacity: 0.35; }
+.sd-dial-knob { fill: var(--ring); stroke: #fff; stroke-width: 4; filter: drop-shadow(0 1px 3px #0006); pointer-events: none; }
+.sd-dial-now { fill: var(--text); pointer-events: none; }
+.sd-dial .sd-dial-grab { stroke: transparent; stroke-width: 38; pointer-events: stroke; touch-action: none; cursor: grab; }
+.sd-dial > b { position: absolute; inset: 0 0 14px 8px; display: grid; place-items: center; font-size: 50px; font-weight: 600; letter-spacing: -0.045em; pointer-events: none; }
+.sd-dial.is-off > b { color: var(--muted); }
+.sd-dial-buttons { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 12px; }
+
+/* ---- pictures of the thing, large ---- */
+.sd-scene { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 8px solid var(--frame); border-radius: 20px; background: radial-gradient(60% 14% at 74% 42%, #f3d0bfb0, transparent 72%), radial-gradient(70% 11% at 22% 56%, #ffdcc09c, transparent 72%), radial-gradient(50% 8% at 60% 68%, #ffe3c37a, transparent 72%), linear-gradient(180deg, #27436f 0, #54658f 34%, #a18aa0 58%, #e6a585 80%, #f6c492 100%); }
+.sd-scene i { position: absolute; display: block; transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1), height 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+.is-blind i { inset: 0 0 auto; border-bottom: 6px solid var(--slat); background: repeating-linear-gradient(180deg, var(--slat) 0 9px, var(--slat2) 13px, #0004 13.5px 15px); box-shadow: 0 6px 16px #0005; }
+.is-blind i::after { content: ''; position: absolute; left: 50%; bottom: -11px; width: 26px; height: 5px; margin-left: -13px; border-radius: 0 0 5px 5px; background: #fffd; }
+.is-curtain i { top: 0; bottom: 0; left: 0; background: repeating-linear-gradient(90deg, var(--slat) 0 7px, var(--slat2) 15px 17px); box-shadow: 0 0 16px #0004; }
+.is-curtain i + i { left: auto; right: 0; }
+.is-curtain.is-sheer i { background: repeating-linear-gradient(90deg, #ffffffb8 0 6px, #ffffff80 11px 14px); }
+.is-garage { background: var(--skyb); }
+.is-garage i { inset: -1px; background: repeating-linear-gradient(180deg, var(--slat) 0, var(--slat2) calc(25% - 3px), #0006 calc(25% - 3px) 25%); }
+.is-garage i::after { content: ''; position: absolute; left: 50%; bottom: 14px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: #0007; }
+.is-gate i { inset: 26% 0 0; background: linear-gradient(var(--slat), var(--slat)) 0 0 / 100% 9px no-repeat, linear-gradient(var(--slat), var(--slat)) 0 calc(100% - 14px) / 100% 9px no-repeat, repeating-linear-gradient(90deg, var(--slat) 0 7px, transparent 7px 22px); }
+.is-glass i { inset: 0; background: linear-gradient(90deg, transparent calc(50% - 4px), var(--frame) 0 calc(50% + 4px), transparent 0), linear-gradient(112deg, transparent 22%, #ffffff2b 22.5% 30%, transparent 30.5% 33%, #ffffff1f 33.5% 36%, transparent 36.5%); }
+.sd-door { position: relative; display: block; width: 100%; height: 178px; overflow: hidden; border-radius: 20px; background: var(--btn); }
+.sd-door::before { content: ''; box-sizing: border-box; position: absolute; left: 50%; bottom: 0; width: 100px; height: 158px; margin-left: -50px; border: 8px solid var(--frame); border-bottom: 0; border-radius: 10px 10px 0 0; background: linear-gradient(180deg, #54658f, #e6a585); }
+.sd-door i { position: absolute; left: 50%; bottom: 0; width: 84px; height: 150px; margin-left: -42px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--slat), var(--slat2)); transform-origin: 0 50%; transition: transform 0.35s; }
+.sd-door i::before { content: ''; position: absolute; inset: 14px 15px 84px; border-radius: 4px; background: linear-gradient(180deg, #54658f, #e6a585); }
+.sd-door i::after { content: ''; position: absolute; right: 9px; top: 82px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; }
+.sd-door.is-open i { transform: perspective(500px) rotateY(-62deg); }
+
+/* ---- music ---- */
+.sd-now { display: flex; align-items: center; gap: 16px; }
+.sd-now > :first-child { flex: none; width: 96px; height: 96px; border-radius: 16px; object-fit: cover; background: var(--btn); }
+.sd-now > div { min-width: 0; }
+.sd-noart { display: grid; place-items: center; color: var(--muted); }
+.sd-song { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 22px; line-height: 1.18; font-weight: 600; letter-spacing: -0.03em; }
+.sd-progress .sh-rail { display: block; height: 20px; margin: 0; }
+/* One tick per slice of the song; the part already played is dark. */
+.sd .sd-progress .sh-rail::before { inset: 4px 0; border-radius: 0; background: linear-gradient(var(--text), var(--text)) 0 0 / calc(100% * var(--p)) 100% no-repeat, var(--faint); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px); }
+.sd .sd-progress .sh-rail i { top: 0; width: 4px; height: 20px; margin-left: -2px; border: 0; border-radius: 2px; background: var(--text); box-shadow: none; }
+.sd-axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+.sd-transport { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.sd .sh-rb.is-main { width: 60px; height: 60px; background: var(--text); color: var(--bg); }
+.sd .sh-rb.is-main:hover { background: var(--text) !important; opacity: 0.9; }
+
+/* ---- weather, updates, chart ---- */
+.sd-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 14px 4px; list-style: none; border-radius: 18px; background: var(--btn); }
+.sd-days li { display: grid; justify-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.sd-days :is(b, svg) { color: var(--text); }
+.sd-days b { font-size: 15px; font-weight: 600; }
+.sd-text-block { font-size: 14px; line-height: 1.45; max-height: 200px; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; }
+.sd .sd-link { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none; }
+.sd-link svg { color: var(--muted); }
+.sd-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sd-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sd-canvas { min-height: 220px; }
+
+/* ---- more details ---- */
+.sd-more { margin-bottom: -8px; }
+.sd .sd-moreline { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; font-size: 14px; color: var(--muted); }
+.sd-moreline:hover { color: var(--text) !important; }
+.sd-moreline svg { transition: transform 0.18s; }
+.sd-moreline.is-open svg { transform: rotate(180deg); }
+.sd-inside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 8px 0 10px; }
+.sd-part h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.sd-facts { display: grid; gap: 9px; margin: 0; }
+.sd-facts > div { display: flex; justify-content: space-between; gap: 20px; }
+.sd-facts dt { flex: 0 1 auto; min-width: 34%; color: var(--muted); overflow-wrap: anywhere; }
+.sd-facts dt small { display: block; font-size: 12.5px; }
+.sd-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.sd-id { user-select: all; -webkit-user-select: all; }
+.sd-strip { position: relative; height: 22px; overflow: hidden; border-radius: 8px; background: var(--btn); }
+.sd-strip i { position: absolute; top: 0; bottom: 0; background: var(--plain); }
+.sd-strip i.is-hot { background: var(--hot); }
+.sd-strip i.is-gone { background: repeating-linear-gradient(115deg, var(--faint) 0 2px, transparent 2px 6px); }
+.sd-day { display: block; width: 100%; height: 64px; overflow: visible; }
+.sd-day path { fill: none; stroke: var(--text); stroke-width: 1.75; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+
+/* ---- the devices behind a group ---- */
+.sd-members { margin: 0 -14px; }
+
+/* ---- controls shared with cards and the menu ---- */
+.simui-seg { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; padding: 3px; border-radius: 22px; background: var(--btn); }
+.simui-segbtn { flex: 1 1 0; display: grid; place-items: center; min-width: max-content; min-height: 38px; padding: 0 11px; border: 0; border-radius: 19px; background: none; color: var(--text); font-size: 13.5px; font-weight: 500; text-align: center; cursor: pointer; transition: background 0.15s; }
+.simui-segbtn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simui-segbtn:hover:not(:disabled, .is-active) { background: var(--btn); }
+.simui-segbtn.is-active { background: var(--knob); color: #17191c; font-weight: 600; box-shadow: 0 2px 7px #0004; }
+.simui-segbtn:disabled { opacity: 0.45; cursor: default; }
+.simui-fsel-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.simui-fsel { appearance: none; -webkit-appearance: none; min-width: 0; max-width: 100%; height: 38px; padding: 0 34px 0 16px; border: 0; border-radius: 19px; background: var(--btn); color: var(--text); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+.sd .simui-fsel { height: 44px; border-radius: 22px; }
+.simui-fsel:hover { background: var(--btnh); }
+.simui-fsel option { background: var(--surface-2); color: var(--text); }
+.simui-fsel-caret { position: absolute; right: 13px; pointer-events: none; color: var(--muted); }
+
+.simui-feats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: default; }
+.simui-feats:empty { display: none; }
+.simui-feats .simui-seg { flex: 1 1 max-content; width: auto; max-width: 100%; }
+.simui-feats .simui-segbtn { padding: 0 8px; }
+.simui-feats .simui-segbtn:has(> svg) { min-width: 30px; padding: 0; }
+.simui-feats .simui-controls { flex-wrap: wrap; }
+.simui-feats .sh-step { gap: 2px; }
+.simui-feats .sh-step button { color: var(--text); border: 0; padding: 0; cursor: pointer; }
+.simui-feats .sh-step button:disabled { opacity: 0.35; }
+.simui-feats .simui-sbtn, .simui-ftoggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 19px; background: var(--btn); color: var(--text); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.simui-feats .simui-sbtn.is-wide, .simui-ftoggle { width: auto; padding: 0 16px; }
+:is(.simui-sbtn, .simui-ftoggle):hover:not(:disabled) { background: var(--btnh); color: var(--text); }
+.simui-feats :is(.simui-sbtn, .simui-ftoggle):disabled { opacity: 0.35; cursor: default; }
+.simui-ftoggle.is-active, .simui-feats .is-armed { background: var(--text) !important; color: var(--bg) !important; }
+.simui-ftoggle.is-hot { background: #d2432a; color: #fff; }
+.simui-ftoggle.is-hot:hover:not(:disabled) { background: #b93820; color: #fff; }
+.simui-feat-rail { flex: 1 1 120px; padding: 6px 0; }
+:is(.simui-feats, .simui-qc) .sh-rail { --lamp: var(--plain); margin: 0 10px; }
+.simui-qc.light .sh-rail { --lamp: inherit; }
+.simui-feat-problem { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--hot); }
+.simui-qc { display: grid; gap: 18px; min-width: 200px; padding: 8px 0 6px; }
+
+@media (pointer: coarse) {
+  .sd .simui-segbtn { min-height: 44px; border-radius: 22px; }
+  .sd .simui-seg { border-radius: 25px; }
+}
