@@ -4,8 +4,7 @@
 // Degradation: nothing playing → just the speaker list. One/zero players → a flat
 // list (or nothing). Mirror entities — a speaker re-exposed by Roon, a HomePod
 // re-added as `_2`/`_5` — are collapsed to one so a real home's media list isn't
-// doubled or tripled (a large home can have very many media_player entities, most of them
-// browser_mod ghosts the curation gate already drops, plus Sonos/HomePod mirrors).
+// doubled or tripled.
 import type { Block } from '../types';
 import type { HassEntity } from '../../types';
 import type { PresetContext, Surface } from './index';
@@ -68,15 +67,13 @@ export function buildMedia(ctx: PresetContext): Surface {
   const playing = players.filter((e) => PLAYING.has(e.state));
   const rest = players.filter((e) => !PLAYING.has(e.state));
 
-  // Now playing — rich transport cards (the hero). A `card` block renders the full
-  // MediaPlayerTile (album + title + transport); a group would only give plain rows.
-  // Two-wide so several sessions tile nicely; they lead the surface.
+  // What is playing gets a card each, first.
   for (const e of playing) {
     surface.blocks.push({
-      id: blockId('media-now'),
+      id: blockId('media-now', e.entity_id),
       type: 'card',
       entityIds: [e.entity_id],
-      span: 2,
+      span: 1,
     } as Block);
   }
 
@@ -85,7 +82,7 @@ export function buildMedia(ctx: PresetContext): Surface {
     surface.blocks.push({
       id: blockId('media-rest'),
       type: 'list',
-      title: playing.length ? 'Speakers & displays' : 'Media',
+      title: playing.length ? 'Speakers and screens' : 'Media',
       axis: 'none',
       entityIds: rest.map((e) => e.entity_id),
       span: 'full',

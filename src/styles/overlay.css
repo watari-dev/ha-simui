@@ -1,0 +1,32 @@
+/* What opens on top: sheets and menus. */
+
+/* ---- sheet: from the bottom on a phone, in the middle on anything wider ---- */
+.simui-sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: #0009; animation: simui-fade 0.16s; }
+[data-theme='light'] .simui-sheet-backdrop { background: #15171a59; }
+.simui-sheet { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: min(92vh, 92dvh); overflow: hidden; border-radius: 26px 26px 0 0; background: var(--surface); box-shadow: 0 -12px 40px #0006; animation: simui-up 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.simui-sheet-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px 22px; }
+.simui-sheet-title { flex: 1; margin: 0; min-width: 0; font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.simui-sheet-sub { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.simui-sheet-body { overflow: auto; overscroll-behavior: contain; padding: 8px 22px calc(22px + var(--safe-bottom)); }
+@media (min-width: 720px) {
+  .simui-sheet-backdrop { align-items: center; padding: 24px; }
+  .simui-sheet { max-width: 460px; border-radius: 26px; box-shadow: 0 24px 70px #0007; animation-name: simui-rise; animation-duration: 0.18s; }
+}
+@keyframes simui-fade { from { opacity: 0; } }
+@keyframes simui-up { from { transform: translateY(40%); opacity: 0; } }
+@keyframes simui-rise { from { transform: translateY(12px); opacity: 0; } }
+
+/* ---- menu. `max-content` with a cap: its rows are width 100%, so it would fill the window. ---- */
+.simui-ctxmenu { position: fixed; z-index: 200; display: flex; flex-direction: column; width: max-content; min-width: 220px; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 7px; border-radius: 20px; background: var(--surface-2); box-shadow: 0 16px 44px #0008; outline: none; animation: simui-fade 0.1s; }
+[data-theme='light'] .simui-ctxmenu { background: var(--surface); box-shadow: 0 16px 44px #15171a33; }
+.simui-ctxgroup { display: contents; }
+.simui-ctxhead { padding: 6px 12px 8px; font-size: 13px; color: var(--muted); }
+.simui-ctxsep { flex: none; height: 1px; margin: 6px 12px; background: var(--hairline); }
+.simui-ctxitem { display: flex; align-items: center; gap: 11px; flex: none; width: 100%; min-width: 0; min-height: 40px; padding: 0 12px; border: 0; border-radius: 13px; background: none; color: var(--text); font-size: 14px; text-align: left; cursor: pointer; }
+.simui-ctxitem:hover:not(:disabled), .simui-ctxitem.is-active { background: var(--btn); }
+.simui-ctxitem:disabled { opacity: 0.4; cursor: default; }
+.simui-ctxitem.danger, .simui-ctxitem.danger .simui-ctxic { color: var(--down); }
+.simui-ctxic { display: inline-flex; flex: none; color: var(--muted); }
+.simui-ctxlabel { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (pointer: coarse) { .simui-ctxitem { min-height: 44px; } }
+.simui-ctxtitle { padding: 8px 12px 6px; max-width: 260px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,17 +1,8 @@
-// Climate category surface (PRESETS.md §3) — controllers, not read-outs.
-// Hero master + per-zone feature tiles (mode + setpoint inline) + a comfort trend.
-//
-// Degradation: one thermostat → just the hero. No extra zones → drop the zone
-// group. No numeric temperature history → drop the chart.
-//
-// Note on features: mode + setpoint controls are a *Tile* concern (FRAMEWORK.md
-// §1), not a Block field — the climate tile renderer inlines `climate-hvac-modes`
-// + `target-temperature` for any climate entity it draws. This builder only
-// chooses the entities and their placement; the controls follow automatically.
+// The Climate page, for people who edit it: the main thermostat, the other rooms, and how warm it has been.
 import type { ChartSeries, ChartSpec } from '../types';
 import type { HassEntity } from '../../types';
 import type { PresetContext, Surface, RegistryMeta } from './index';
-import { blockId, ofDomain, isLive, isNumericSensor, leafName, isPrimary } from './index';
+import { blockId, ofDomain, isHere, isNumericSensor, leafName, isPrimary } from './index';
 import { friendly } from '../../util';
 
 /** Pick the "whole-home" thermostat: a named master/main/home zone, else the first. */
@@ -50,8 +41,8 @@ function trendSeries(
 
 export function buildClimate(ctx: PresetContext): Surface {
   const { states, registry } = ctx;
-  const climates = ofDomain(states, 'climate', registry).filter(isLive);
-  const humidifiers = ofDomain(states, 'humidifier', registry).filter(isLive);
+  const climates = ofDomain(states, 'climate', registry).filter(isHere);
+  const humidifiers = ofDomain(states, 'humidifier', registry).filter(isHere);
 
   const surface: Surface = { blocks: [] };
   if (!climates.length && !humidifiers.length) return surface;
@@ -82,7 +73,7 @@ export function buildClimate(ctx: PresetContext): Surface {
       type: 'hero',
       title: leafName(master),
       entityIds: [master.entity_id],
-      span: 'full',
+      span: 1,
     });
 
     // 2. Per-zone GroupBlock — a feature-control tile per remaining zone.
@@ -94,7 +85,7 @@ export function buildClimate(ctx: PresetContext): Surface {
         title: 'Zones',
         axis: 'function',
         entityIds: zones.map((z) => z.entity_id),
-        span: 2,
+        span: 1,
       });
     }
   }
@@ -111,11 +102,9 @@ export function buildClimate(ctx: PresetContext): Surface {
     });
   }
 
-  // 4. ChartBlock closer — comfort trend (72h). Drop when nothing chartable.
   const series = trendSeries(states, climates, registry);
   if (series.length) {
     const chart: ChartSpec = {
-      title: 'Temperature trend',
       window: { value: 72, unit: 'h' },
       bucket: 'hour',
       reducer: 'mean',
@@ -123,16 +112,11 @@ export function buildClimate(ctx: PresetContext): Surface {
       header: { showCurrent: true, colorize: true },
       axes: [{ id: 'temp' }],
       series: series.map((s) => ({ ...s, axisId: 'temp' })),
-      // Comfort band (~19–24°C) — value-banded coloring per FRAMEWORK.md §5.
-      thresholds: [
-        { value: 19, color: 'var(--up)' },
-        { value: 24, color: 'var(--warn)' },
-      ],
     };
     surface.blocks.push({
       id: blockId('climate-chart'),
       type: 'chart',
-      title: 'Temperature trend',
+      title: 'Temperature',
       entityIds: series.map((s) => s.entity),
       span: 'full',
       chart,

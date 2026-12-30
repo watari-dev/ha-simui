@@ -57,7 +57,3 @@ export function iconNode(name: string | undefined, size = 15): React.ReactNode {
   const Icon = (name && ICONS[name]) || CircleDot;
   return <Icon size={size} strokeWidth={2} />;
 }
-
-export function iconFor(name: string | undefined): LucideIcon {
-  return (name && ICONS[name]) || CircleDot;
-}

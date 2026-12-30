@@ -5,54 +5,64 @@ const Ctx = createContext<HassSource | null>(null);
 
 /**
  * Wrap a source with a memoized **entity-keys version**: a counter that bumps only
- * when the key SET changes (entity added/removed), computed ONCE per tick here (not
- * O(M·logM) per component per render). Transparent for `useEntity`/`useAggregate`
+ * when an entity is added or removed, changes kind or name, or a group gets other members. Transparent for `useEntity`/`useAggregate`
  * (their per-snapshot comparison is unchanged); it just adds `getKeysVersion` for
  * `useEntityKeys`. One underlying subscription drives it for the provider's lifetime.
  */
 function withKeysVersion(inner: HassSource): HassSource {
   const listeners = new Set<() => void>();
   let version = 0;
-  let prevKeys: Set<string> | null = null;
-  let attached = false;
+  let prev: HassEntities | null = null;
+
+  /** What decides where a device shows. Only entities that changed at all are looked at. */
+  const sameKind = (a: HassEntity | undefined, b: HassEntity) => a === b || (!!a
+    && a.attributes.device_class === b.attributes.device_class
+    && a.attributes.friendly_name === b.attributes.friendly_name
+    && (a.attributes.entity_id === b.attributes.entity_id || String(a.attributes.entity_id) === String(b.attributes.entity_id)));
 
   const recompute = () => {
-    const keys = Object.keys(inner.getStates());
-    if (!prevKeys) {
-      prevKeys = new Set(keys);
-      return;
-    }
-    let changed = prevKeys.size !== keys.length;
-    if (!changed) {
-      for (let i = 0; i < keys.length; i++) {
-        if (!prevKeys.has(keys[i])) { changed = true; break; }
-      }
-    }
-    if (changed) {
-      prevKeys = new Set(keys);
-      version++;
-    }
+    const now = inner.getStates();
+    const before = prev;
+    prev = now;
+    if (!before || before === now) return;
+    const ids = Object.keys(now);
+    if (Object.keys(before).length !== ids.length || !ids.every((id) => sameKind(before[id], now[id]))) version++;
   };
 
-  const onInner = () => {
+  // This changes when a device is added, not when a value moves: look once a second.
+  let due: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    due = undefined;
+    const before = version;
     recompute();
+    if (version !== before) listeners.forEach((l) => l());
+  };
+  let off: (() => void) | undefined;
+  const onInner = () => {
+    due ??= setTimeout(check, 1000);
     listeners.forEach((l) => l());
   };
 
   return {
     subscribe(listener) {
-      if (!attached) {
-        attached = true;
-        recompute(); // seed prevKeys before any version comparison
-        inner.subscribe(onInner); // single, provider-lifetime subscription
+      if (!off) {
+        recompute();
+        off = inner.subscribe(onInner);
       }
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size) return;
+        off?.(); off = undefined;
+        clearTimeout(due); due = undefined;
+      };
     },
     getStates: inner.getStates,
     callService: inner.callService,
     get connection() { return inner.connection; },
     getKeysVersion: () => version,
+    get registry() { return inner.registry; },
+    isDark: inner.isDark,
   };
 }
 
@@ -73,12 +83,6 @@ export function useEntity(entityId: string): HassEntity | undefined {
   return useSyncExternalStore(source.subscribe, () => source.getStates()[entityId]);
 }
 
-/** The whole states map — re-renders on every change. Use sparingly (e.g. pickers). */
-export function useAllStates(): HassEntities {
-  const source = useHassSource();
-  return useSyncExternalStore(source.subscribe, source.getStates);
-}
-
 const ZERO_VERSION = () => 0;
 
 /**
@@ -86,7 +90,7 @@ const ZERO_VERSION = () => 0;
  * is added/removed, and stays referentially stable across value ticks. Surface
  * builders memoize on this instead of re-rendering every tick — read the live map
  * lazily via `useHassSource().getStates()` inside the keyed memo. Replaces the
- * per-render `Object.keys(states).sort().join()` signature (DESIGN_PRINCIPLES §13).
+ * per-render `Object.keys(states).sort().join()` signature.
  */
 export function useEntityKeys(): number {
   const source = useHassSource();
@@ -111,13 +115,14 @@ export function useAggregate<T extends string | number | boolean>(
   deps?: readonly (string | undefined)[],
 ): T {
   const source = useHassSource();
-  const cache = useRef<{ refs: (HassEntity | undefined)[]; value: T } | null>(null);
+  const cache = useRef<{ refs: (HassEntity | undefined)[]; value: T; compute: unknown } | null>(null);
 
   const getSnapshot = (): T => {
     const states = source.getStates();
     if (!deps) return compute(states);
     const prev = cache.current;
-    let changed = !prev || prev.refs.length !== deps.length;
+    // A render brings a new `compute` (another tab, another room): work it out again.
+    let changed = !prev || prev.compute !== compute || prev.refs.length !== deps.length;
     if (!changed && prev) {
       for (let i = 0; i < deps.length; i++) {
         const id = deps[i];
@@ -127,7 +132,7 @@ export function useAggregate<T extends string | number | boolean>(
     if (!changed && prev) return prev.value;
     const refs = deps.map((id) => (id ? states[id] : undefined));
     const value = compute(states);
-    cache.current = { refs, value };
+    cache.current = { refs, value, compute };
     return value;
   };
 

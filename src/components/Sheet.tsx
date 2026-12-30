@@ -6,6 +6,10 @@ import { useOverlayRoot } from './OverlayRoot';
 interface SheetProps {
   open: boolean;
   title?: string;
+  /** The room, under the title. */
+  subtitle?: string;
+  /** An extra class, for a sheet with its own shape (a live camera). */
+  className?: string;
   onClose: () => void;
   children: ReactNode;
 }
@@ -13,15 +17,19 @@ interface SheetProps {
 const FOCUSABLE =
   'a[href],area[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
+/** The focused element in the same tree: `document` sees only Home Assistant's outer shell. */
+const focusedIn = (el: HTMLElement | null): HTMLElement | null =>
+  (el?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement as HTMLElement | null;
+
 /**
- * The native detail Sheet (DESIGN_PRINCIPLES §14: tap = bottom sheet on phone /
+ * The native detail Sheet (tap = bottom sheet on phone /
  * popover on desktop). A portal to <body>: a dim backdrop (click / Esc to close)
  * plus a panel that slides up from the bottom on narrow viewports and centres as
  * a popover on wide ones. Minimal fast motion (~140ms) — it appears, it doesn't
  * perform. Traps focus while open and restores it on close; role=dialog +
  * aria-modal. Dependency-free beyond React + lucide.
  */
-export function Sheet({ open, title, onClose, children }: SheetProps) {
+export function Sheet({ open, title, subtitle, className, onClose, children }: SheetProps) {
   const overlayRoot = useOverlayRoot();
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
@@ -46,7 +54,7 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const active = document.activeElement;
+      const active = focusedIn(panel);
       if (e.shiftKey && (active === first || !panel.contains(active))) {
         e.preventDefault();
         last.focus();
@@ -60,7 +68,7 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
 
   useEffect(() => {
     if (!open) return;
-    restoreRef.current = document.activeElement as HTMLElement | null;
+    restoreRef.current = focusedIn(panelRef.current);
     document.addEventListener('keydown', onKeyDown, true);
     // Move focus into the sheet (first focusable, else the panel itself).
     const panel = panelRef.current;
@@ -78,7 +86,7 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
     <div className="simui-overlay simui-sheet-backdrop" onClick={onClose}>
       <div
         ref={panelRef}
-        className="simui-sheet"
+        className={`simui-sheet${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title ? undefined : 'Details'}
@@ -88,9 +96,9 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
       >
         {title && (
           <header className="simui-sheet-head">
-            <span id={labelId} className="simui-sheet-title">{title}</span>
+            <h2 id={labelId} className="simui-sheet-title">{title}{subtitle && <span className="simui-sheet-sub">{subtitle}</span>}</h2>
             <button className="simui-iconbtn-h" onClick={onClose} aria-label="Close">
-              <X size={16} />
+              <X size={18} />
             </button>
           </header>
         )}

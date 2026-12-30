@@ -1,0 +1,69 @@
+/* Design tokens. They sit on `.simui-root`, the element the panel mounts, because Home
+   Assistant puts the panel inside a shadow tree, where `:root` matches nothing. Every
+   sheet and menu renders inside this element (OverlayRoot), so they inherit too.
+   The palette is simUI's own; light or dark follows Home Assistant, or the switch at the
+   top (`data-theme`, src/home/theme.ts). */
+.simui-root {
+  --font: 'simUI Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+  --bg: #17191c;
+  --surface: #24272b;
+  --surface-2: #2e3237;
+  --text: #f1f2f3;
+  --muted: #a0a6ae;
+  --faint: #ffffff1f;
+  --hairline: #ffffff14;
+  --btn: #ffffff14;
+  --btnh: #ffffff24;
+  --accent: var(--text); /* the chosen one: no colour, colour means state */
+  --warm: #f7d795;   /* lamp light */
+  --cool: #a9c4ee;
+  --up: #8fcfa3;     /* good, secure */
+  --down: #ff8068;   /* alert */
+  --warn: #f3c969;   /* attention */
+  --violet: #c0b0e6; --cyan: #a9c4ee; --pink: #e9b0c8; --teal: #8fcfc0; --slate: #aebbd2;
+  --hot: #ff8068;
+  --heat: #f2b08a; --chill: #a9c4ee; /* what a thermostat is doing */
+  --plain: #aeb5bd;  /* sliders that are not a lamp */
+  --knob: #f1f2f3;
+  --frame: #3a3e44; --slat: #59616a; --slat2: #444b53; --skyb: #0b0c0e;
+}
+.simui-root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #e4e6e9;
+  --surface: #fbfbfc;
+  --surface-2: #eceef1;
+  --text: #15171a;
+  --muted: #5d636b;
+  --faint: #15171a24;
+  --hairline: #15171a14;
+  --btn: #15171a12;
+  --btnh: #15171a1f;
+  --accent: var(--text);
+  --warm: #a56b00; --cool: #2f5fa8; --up: #24794a; --down: #b5301a; --warn: #9a6200;
+  --violet: #6b52b0; --cyan: #2f5fa8; --pink: #a8447a; --teal: #1f766a; --slate: #55647d;
+  --hot: #b5301a;
+  --heat: #eda579; --chill: #92b5ec;
+  --plain: #7c858f;
+  --knob: #fff;
+  --frame: #d3d8de; --slat: #cfd4db; --slat2: #b9c0c9; --skyb: #d9dde2;
+}
+/* What the two palettes share. Same element, so the values above are the ones used. */
+.simui-root {
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --cell: var(--surface);
+  --pill: var(--surface-2);
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+  --r-surface: 22px;
+  --r-control: 12px;
+  --r-pill: 999px;
+  --r-sheet: 26px;
+  --radius: var(--r-surface);
+  --surface-raised: var(--surface);
+  --surface-hover: color-mix(in srgb, var(--text) 6%, var(--surface));
+  --bezel: none;
+  --shadow-hover: none;
+  --tint-bg: 12%;
+  --fz-label: 11px; --fz-meta: 12px; --fz-body: 13px; --fz-value: 22px; --fz-hero: 44px;
+}
+.simui-root[data-theme='light'] { --pill: #fbfbfc; }

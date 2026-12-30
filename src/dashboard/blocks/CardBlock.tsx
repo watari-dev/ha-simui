@@ -3,27 +3,18 @@ import { widgetFor } from '../../widgets';
 import { domainOf } from '../../util';
 import type { Block } from '../types';
 import type { ActionMap, TileConfig } from '../../editor/types';
+import { EntityRow } from '../EntityRow';
 
-// A single entity rendered as a discrete object — the one place a "card" is the
-// right answer (media player, chart, camera). Reuses the existing widgets.
+/** One device on a card of its own. */
 export function CardBlock({ block }: { block: Block }) {
-  const id = block.entityIds[0];
+  const id = block.entityIds[0] ?? '';
   const entity = useEntity(id);
   const Widget = widgetFor(domainOf(id));
-
-  // Authored interactions for this leaf: the per-tile override wins, else the
-  // block-level map (single-entity card). The renderer param is typed `Block` but
-  // the runtime object is a `BlockConfig`, so read `tiles`/`actions` structurally.
-  const cfg = block as { tiles?: Record<string, TileConfig>; actions?: ActionMap };
-  const actions = cfg.tiles?.[id]?.actions ?? cfg.actions;
-
-  if (!entity) {
-    return (
-      <div className="simui-tile">
-        <div className="simui-row"><span className="simui-name" title={id}>{id}</span></div>
-        <span className="simui-state">Unavailable</span>
-      </div>
-    );
-  }
-  return <Widget entity={entity} actions={actions} />;
+  // The per-tile override wins over the block's own.
+  const { tiles, actions } = block as { tiles?: Record<string, TileConfig>; actions?: ActionMap };
+  const own = tiles?.[id]?.actions ?? actions;
+  const name = tiles?.[id]?.name ?? block.title;
+  if (!id) return <div className="sh-card"><p className="sh-quiet">Pick a device for this card.</p></div>;
+  if (!entity || !Widget) return <div className="sh-card"><EntityRow entityId={id} actions={own} name={name} /></div>;
+  return <Widget entity={entity} actions={own} name={name} />;
 }

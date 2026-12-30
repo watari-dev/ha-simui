@@ -1,48 +1,40 @@
-import { ExpandableChart } from '../../components/ExpandableChart';
 import type { HassEntity } from '../../types';
-import { domainOf, prettyState } from '../../util';
-import { AttrList } from './AttrList';
-import { DetailHeader } from './DetailHeader';
+import { RangeChart } from '../../components/RangeChart';
+import { useHassSource } from '../../hass/context';
+import { Body, Headline } from './parts';
+import { HistoryPane } from './HistoryPane';
+import { DoorScene } from './scenes';
+import { dateWords, isGone, reading, withUnit } from './words';
 
-/**
- * Sensor / binary_sensor "more-info": a clean primary reading masthead, then —
- * for NUMERIC sensors only — a history sparkline that smart-clicks to the full
- * `lightweight-charts` graph. Both the spark and the expand graph come from the
- * shared `ExpandableChart` (which wraps `MetricSpark`); no new history infra is
- * built here. Non-numeric sensors and binary_sensors skip the chart and show the
- * state + attribute table.
- */
-export function SensorDetail({ entity }: { entity: HassEntity }) {
-  const a = entity.attributes;
-  const unit = a.unit_of_measurement as string | undefined;
-  const num = Number.parseFloat(entity.state);
-  const numeric = domainOf(entity.entity_id) === 'sensor' && entity.state !== '' && Number.isFinite(num);
-  const isOn = entity.state === 'on';
-
+/** The number once, one chart, one choice of range. */
+export function SensorDetail({ e }: { e: HassEntity }) {
+  const unit = String(e.attributes.unit_of_measurement ?? '');
+  const kind = String(e.attributes.device_class ?? '');
+  const n = e.state.trim() === '' ? NaN : Number(e.state);
+  const numeric = Number.isFinite(n);
+  const day = /^(timestamp|date)$/.test(kind) ? dateWords(e.state) : null;
+  const words = numeric ? withUnit(reading(n), unit)
+    : day ?? undefined;
   return (
-    <div className="simui-detail">
-      {numeric ? (
-        <DetailHeader value={formatReading(num)} unit={unit} since={entity.last_changed} />
-      ) : (
-        <DetailHeader
-          value={prettyState(entity.state)}
-          tone={isOn ? 'accent' : undefined}
-          since={entity.last_changed}
-        />
-      )}
-
-      {numeric && (
-        <div className="simui-detail-chart">
-          <ExpandableChart entityId={entity.entity_id} accent="var(--cyan)" />
-        </div>
-      )}
-
-      <AttrList entity={entity} />
-    </div>
+    <Body e={e} more={{ omit: ['unit_of_measurement', 'options', 'last_reset'], noHistory: true, noChanges: numeric || !!day }}>
+      <Headline e={e} words={words} sub={words ? null : undefined} />
+      {numeric && <RangeChart entityId={e.entity_id} />}
+    </Body>
   );
 }
 
-function formatReading(n: number): string {
-  if (Math.abs(n) >= 100) return Math.round(n).toLocaleString();
-  return n.toFixed(1).replace(/\.0$/, '');
+/** Doors, windows, motion, smoke: the word, and when it happened today. */
+export function BinaryDetail({ e }: { e: HassEntity }) {
+  const live = !!useHassSource().connection;
+  const kind = String(e.attributes.device_class ?? '');
+  const open = e.state === 'on';
+  return (
+    <Body e={e} more={{ noHistory: true }}>
+      <Headline e={e} />
+      {!isGone(e) && kind === 'door' && <DoorScene open={open} />}
+      {!isGone(e) && kind === 'garage_door' && <span className="sd-scene is-garage" aria-hidden><i style={{ transform: `translateY(-${open ? 86 : 0}%)` }} /></span>}
+      {!isGone(e) && kind === 'window' && <span className="sd-scene is-glass" aria-hidden><i style={{ transform: `translateX(${open ? 46 : 0}%)` }} /></span>}
+      {live && <HistoryPane e={e} />}
+    </Body>
+  );
 }

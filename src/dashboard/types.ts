@@ -10,15 +10,15 @@ export type BlockSpan = 1 | 2 | 'full' | number;
 /**
  * How a GroupBlock's members are grouped (FRAMEWORK.md §2). Not hard-coded to
  * room — a category surface groups by `function` or `device-class`, etc.
- * `metrics` renders the members as a MetricSpark data-viz wall (Phase 2, I6/I7).
+ * `metrics` draws a small chart for each member.
  */
 export type GroupAxis = 'room' | 'floor' | 'function' | 'device-class' | 'none' | 'metrics';
 
 /**
  * Optional leaf-render hint for a GroupBlock (Phase 2). Overrides the default
  * EntityRow rendering of a group's members:
- *  - `slider`      → drag-to-set SliderTile wall (light/cover/fan glance tier)
- *  - `statusboard` → security StatusBoardTile board (presence-first squircles)
+ *  - `slider`      → lines with a slider
+ *  - `statusboard` → what needs a look first
  * Omit ⇒ the group renders rows / a metrics wall per `axis`.
  */
 export type LeafTile = 'slider' | 'statusboard';
@@ -125,6 +125,18 @@ export interface Room {
   name: string;
   areaId: string | null;
   blocks: Block[];
+  /** Left off Home. The room still opens from its category pages. */
+  hidden?: boolean;
+  /** Keys of the lines left off Home (see `src/home/model.ts`). */
+  hiddenLines?: string[];
+  /** The room's name here. Leave out to use Home Assistant's. */
+  label?: string;
+  /** Keys of the lines, in the owner's order. Lines not listed follow in the usual order. */
+  lineOrder?: string[];
+  /** Line key → the name to show. */
+  lineNames?: Record<string, string>;
+  /** The room page has been edited, so it shows `blocks` instead of the standard page. */
+  custom?: boolean;
 }
 
 /**
@@ -142,4 +154,8 @@ export interface DashboardConfig {
   rooms: Room[];
   /** Per-surface edits to generated category surfaces. Key: `category:<id>`. */
   overrides?: Record<string, SurfaceOverride>;
+  /** Where Home shows cameras. Leave out for one row at the top. */
+  homeCameras?: HomeCameras;
 }
+
+export type HomeCameras = 'row' | 'rooms' | 'off';

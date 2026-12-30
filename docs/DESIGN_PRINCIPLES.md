@@ -1,0 +1,103 @@
+# Design principles
+
+How simUI looks and feels, and why. The owner approved this look on 31 December 2026 after turning several
+down. The approved picture is [`design/home-mock.html`](design/home-mock.html). When a rule here and that
+picture disagree, the picture wins.
+
+The aim: calm, exact and warm, like a well-made object. Show the right information, not the most.
+
+## 1. One line per device
+
+Every device reads the same way, on Home, on a room's page and in lists:
+
+**picture (44px) → name, with its state under it → one control.** The line is 58px high.
+
+- The picture shows the state without words. A blind that is half down is drawn half down. A window, a
+  garage door and a door are drawn in a frame. A light's round disc takes the light's own colour.
+- The state is in words: "71%", "Cooling, 23° now", "Open for 5 hours". Never `heat_cool`.
+- One control: a slider, a switch, two small buttons, or the bolt. The rest is in the sheet.
+- Do not mix layouts in one card.
+
+## 2. Rooms are cards. Floors are headings.
+
+- A floor name, then its rooms. The room's name and temperature sit above its card, outside it.
+- One open card per room, with no lines or gaps inside it.
+- Home shows at most seven or so lines per room, then "3 more". Things that are on stay; quiet things go first.
+- Two rooms with one or two devices share a row. Floors with few rooms share a row too.
+- Offline devices are one quiet line at the end of the card, by name. They never leave a hole.
+
+## 3. Colour means state
+
+The page is grey. Colour appears only when something is happening:
+
+| Colour | Means |
+|---|---|
+| The lamp's own colour | A light is on |
+| `--heat`, `--chill` | A thermostat is heating or cooling right now, not waiting |
+| `--hot` | Look at this: unlocked, open garage, alarm, water, smoke |
+| `--plain` grey | On, but not a lamp: a fan, a blind, a socket |
+
+The chosen tab or option is lighter, never coloured. No colour per category, no tinted cards, no gradients,
+no glow, no tinted page background.
+
+## 4. Safe hands
+
+- Nothing that lets someone into the house opens on a tap. Locks, garage doors, gates and valves have a bolt:
+  a tap makes it safe, a full slide opens it. From a keyboard or a screen reader it takes two presses.
+- A control shows what Home Assistant says. It may show your finger for a moment. If the command fails, it goes back.
+- Never cut power to a fridge or a server in one tap. Such sockets stay off Home.
+
+## 5. The top of the page
+
+One sentence says the thing to know ("Kitchen door is unlocked."), and a second, quieter one says the rest.
+It turns `--hot` only for smoke, water or an alarm that has gone off. "Everything is locked." appears only when every
+lock says so. Tabs go to device pages. Everything rarer is behind "More". There is no sidebar.
+
+## 6. Type and space
+
+- Host Grotesk, shipped with the panel, with the system font as fallback.
+- Figures are tabular. Sentence case everywhere; no capital labels.
+- Headline 30/600, floor 21/600, room 16/600, name 14/600, state 13/500. Nothing smaller than 12.5.
+- Card radius 26, gap 16, 24 between rooms, 34 between floors. Round buttons are 38 to look at, 44 to touch.
+
+## 7. Light and dark
+
+- Two palettes of our own, in `src/tokens.css`: dark ground `#17191c` with cards `#24272b`, light ground
+  `#e4e6e9` with cards `#fbfbfc`. They follow Home Assistant's light or dark. The switch at the top changes it on this
+  device.
+- Text needs 4.5:1 contrast. A coloured track also has a thumb with an edge, so its level never rests on colour alone.
+
+## 8. Motion
+
+Short and rare: 120 to 240 ms. A press shrinks a button a little. A garage door slides. A fan that is on turns.
+Nothing else moves by itself. `prefers-reduced-motion` turns all of it off.
+
+## 9. Words
+
+- Plain and short. "Turn on", "Done", "Offline in Study".
+- Say what is true. Never call a still picture "Live". Never say a thing is locked when it has not reported.
+- No message for a wait under 0.4 seconds.
+
+## 10. Speed is part of the look
+
+- A line redraws only when its own entity changes. Lists and headlines read all their entities as one string.
+- Home loads first. The editor, sheets and charts load later, in their own files.
+- Camera pictures refresh only while they are on screen. Live video runs only while its view is open.
+
+## 11. Works for every home
+
+It has to look right with 3 lights or 280, long names, no rooms set up, Fahrenheit, and half the devices offline.
+Never list every entity. A page that needs a big home to look good is a bug.
+
+## Turned down. Do not bring these back.
+
+- A floor plan as Home. A 24-hour chart as Home.
+- Light tiles with an amber glow and ruler ticks. Lights as big flat blocks of cream.
+- Cells packed into one rounded block with hairline gaps.
+- Different layouts for different devices in one card.
+
+## Pop-ups
+
+Tap a name: a sheet with everything that device can do. Right-click or hold: a short menu with the likely action
+first. On a phone a sheet comes from the bottom; on a wide screen it is in the middle. All of them render inside
+`OverlayRoot`, because Home Assistant's shadow tree has no page-wide styles.

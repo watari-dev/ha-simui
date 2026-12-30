@@ -1,13 +1,43 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { App } from './App';
 import { HassProvider } from './hass/context';
+import type { AreaRegistryEntry, DeviceRegistryEntry, FloorRegistryEntry, RawRegistry } from './dashboard/areas';
 import type { HassSource } from './types';
 import styleText from './styles.css?inline';
+import { loadFont } from './home/font';
 
 interface InjectedHass {
   states: HassSource['getStates'] extends () => infer S ? S : never;
   callService: HassSource['callService'];
   connection?: HassSource['connection'];
+  themes?: { darkMode?: boolean };
+  // Home Assistant already holds its registries, so there is no need to ask for them again.
+  entities?: Record<string, { entity_id: string; device_id?: string; area_id?: string; entity_category?: string; hidden?: boolean; platform?: string }>;
+  devices?: Record<string, DeviceRegistryEntry>;
+  areas?: Record<string, AreaRegistryEntry>;
+  floors?: Record<string, FloorRegistryEntry>;
+}
+
+/** The registries in the shape the rest of simUI reads. The same object until one of them changes. */
+function registryOf() {
+  let from: unknown[] = [];
+  let made: RawRegistry | undefined;
+  return (h: InjectedHass | undefined): RawRegistry | undefined => {
+    if (!h?.entities || !h.devices || !h.areas || !h.floors) return undefined; // before 2024.8: ask
+    const now = [h.entities, h.devices, h.areas, h.floors];
+    if (made && now.every((x, i) => x === from[i])) return made;
+    from = now;
+    made = {
+      areas: Object.values(h.areas),
+      floors: Object.values(h.floors),
+      devices: Object.values(h.devices),
+      entities: Object.values(h.entities).map((e) => ({
+        entity_id: e.entity_id, device_id: e.device_id ?? null, area_id: e.area_id ?? null,
+        entity_category: e.entity_category ?? null, hidden_by: e.hidden ? 'user' : null, disabled_by: null, platform: e.platform,
+      })),
+    };
+    return made;
+  };
 }
 
 /**
@@ -23,10 +53,12 @@ class SimUiPanel extends HTMLElement {
   private _listeners = new Set<() => void>();
   private _source?: HassSource;
   private _narrow = false;
+  private _frame = 0;
 
   set hass(value: InjectedHass) {
     this._hass = value;
-    this._listeners.forEach((l) => l());
+    if (this._frame || !this._listeners.size) return;
+    this._frame = requestAnimationFrame(() => { this._frame = 0; this._listeners.forEach((l) => l()); });
   }
   get hass(): InjectedHass | undefined {
     return this._hass;
@@ -47,6 +79,7 @@ class SimUiPanel extends HTMLElement {
   connectedCallback(): void {
     if (!this._source) {
       const self = this;
+      const registry = registryOf();
       this._source = {
         subscribe(listener) {
           self._listeners.add(listener);
@@ -57,11 +90,16 @@ class SimUiPanel extends HTMLElement {
         get connection() {
           return self._hass ? self._hass.connection : undefined;
         },
+        get registry() { return registry(self._hass); },
+        isDark: () => self._hass?.themes?.darkMode ?? true,
       } as HassSource;
     }
     if (!this._mount) {
       const style = document.createElement('style');
-      style.textContent = styleText;
+      // The build collects every component's CSS here (see vite.config.ts). It has to sit
+      // beside the panel: Home Assistant's shadow tree hides anything put in <head>.
+      style.textContent = styleText + ((globalThis as { __simuiCss?: string }).__simuiCss ?? '');
+      loadFont();
       this.appendChild(style);
       this._mount = document.createElement('div');
       this._mount.className = 'simui-root';
@@ -81,6 +119,9 @@ class SimUiPanel extends HTMLElement {
     this._root?.unmount();
     this._root = undefined;
     this._mount = undefined;
+    cancelAnimationFrame(this._frame);
+    this._frame = 0;
+    this.replaceChildren();
   }
 }
 

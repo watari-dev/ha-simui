@@ -1,21 +1,52 @@
-import { useEffect } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Minimize2 } from 'lucide-react';
-import { useDashboard } from './store';
+import { OTHER_ROOM, useDashboard } from './store';
 import { useKiosk } from './kioskMode';
-import { HomeView } from './HomeView';
-import { RoomView } from './RoomView';
-import { CategoryView } from './CategoryView';
+import { HomePage } from '../home/HomePage';
+import { RoomPage } from '../home/RoomPage';
+import { TABS, type Line } from '../home/model';
+import { parseSet } from '../home/SetSheet';
+import { useTheme } from '../home/theme';
 import { Sheet } from '../components/Sheet';
-import { DetailContent } from './DetailContent';
+import { CameraSheet, warmCameras } from '../camera';
+import { loneCamera } from '../camera/list';
+import { useHomeModel } from '../home/useHomeModel';
+import { useOverlayRoot } from '../components/OverlayRoot';
+import { useEditor } from '../editor/store';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { EditorOverlay } from '../editor/EditorOverlay';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useEntity } from '../hass/context';
+import { lazyPart } from '../lazyPart';
 import { friendly } from '../util';
+import { useAreas } from './areas';
+import { withoutRoom } from '../home/names';
+
+const later = {
+  room: () => import('./RoomView'), category: () => import('./CategoryView'),
+  detail: () => import('./DetailContent'), editor: () => import('../editor/EditorOverlay'),
+};
+const RoomView = lazyPart(later.room, 'RoomView');
+const CategoryView = lazyPart(later.category, 'CategoryView');
+const DetailContent = lazyPart(later.detail, 'DetailContent');
+const EditorOverlay = lazyPart(later.editor, 'EditorOverlay');
+/** Home is up: fetch the rest while nobody waits, so the first sheet opens at once. */
+const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 400));
+export const warm = () => idle(() => {
+  later.detail().catch(() => {});
+  idle(() => { later.category().catch(() => {}); later.room().catch(() => {}); });
+});
 
 export function DashboardView() {
   const { config, route, sheetEntityId, closeSheet } = useDashboard();
   const { enabled: kiosk, exit: exitKiosk } = useKiosk();
+  const editor = useEditor();
+  const { dark } = useTheme();
+  // The category being turned into the user's own page (More → Customise this page).
+  const [customising, setCustomising] = useState<string | null>(null);
+  // Not `document.querySelector`: Home Assistant's shadow tree hides the mount from it.
+  const root = useOverlayRoot()?.closest<HTMLElement>('.simui-root') ?? null;
+
+  useEffect(() => { if (config) warm(); }, [!!config]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep a docked wall tablet awake while in kiosk (no-op where unsupported).
   useScreenWakeLock(kiosk);
@@ -25,19 +56,27 @@ export function DashboardView() {
   // from React rather than at mount time. Default it to "false" on cleanup so a
   // hot reload or unmount never leaves the surface stuck chrome-off.
   useEffect(() => {
-    const root = document.querySelector('.simui-root');
     root?.setAttribute('data-kiosk', kiosk ? 'true' : 'false');
     return () => { root?.setAttribute('data-kiosk', 'false'); };
-  }, [kiosk]);
+  }, [kiosk, root]);
+
+  useLayoutEffect(() => {
+    if (!root) return;
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    // Home Assistant keeps the panel clear of the notch and paints that strip its own colour.
+    const frame = root.closest('simui-panel')?.parentElement;
+    if (frame) frame.style.backgroundColor = getComputedStyle(root).backgroundColor;
+  }, [dark, root]);
 
   // A stable key per route so a surface that threw clears its error once you
   // navigate away (and so each surface gets its own boundary instance).
   const routeKey = route.kind === 'home' ? 'home' : `${route.kind}/${route.id}`;
+  useEffect(() => { setCustomising(null); }, [routeKey]);
 
   return (
     <>
       <ErrorBoundary compact label="This view" resetKey={routeKey}>
-        <Body />
+        <Suspense fallback={null}>{body()}</Suspense>
       </ErrorBoundary>
       <ErrorBoundary compact label="Detail" resetKey={sheetEntityId ?? ''}>
         <SheetHost entityId={sheetEntityId} onClose={closeSheet} />
@@ -45,34 +84,57 @@ export function DashboardView() {
       {/* No editing in kiosk — the floating editor chrome stays unmounted. Outside
           kiosk it mounts once at the router level and self-gates on `editor.active`,
           driving every surface (home / room / category) from a single instance. */}
-      {!kiosk && <EditorOverlay />}
+      {!kiosk && editor.active && <Suspense fallback={null}><EditorOverlay /></Suspense>}
       {/* Kiosk hides all header chrome, so a small low-opacity floating button is
           the only way out — tap it to leave wall-tablet mode. */}
       {kiosk && (
-        <button className="simui-kiosk-exit" onClick={exitKiosk} aria-label="Exit kiosk">
-          <Minimize2 size={16} />
+        <button className="simui-kiosk-exit" onClick={exitKiosk} aria-label="Leave wall tablet mode">
+          <Minimize2 size={18} />
         </button>
       )}
     </>
   );
 
-  function Body() {
-    if (!config) return <div className="simui-msg">Loading dashboard…</div>;
-    if (route.kind === 'category') return <CategoryView categoryId={route.id} />;
-    if (!config.rooms.length) return <div className="simui-msg">No rooms to show yet.</div>;
-    if (route.kind === 'home') return <HomeView />;
-    const room = config.rooms.find((r) => r.id === route.id) ?? config.rooms[0];
-    return <RoomView key={room.id} room={room} />;
+  function body() {
+    if (!config) return <div className="simui-msg is-wait">Loading dashboard…</div>;
+    if (route.kind === 'category') {
+      const own = config.overrides?.[`category:${route.id}`] || customising === route.id;
+      return TABS[route.id] && !own
+        ? <HomePage tab={route.id} onCustomise={setCustomising} />
+        : <CategoryView key={route.id} categoryId={route.id} startEditing={customising === route.id} />;
+    }
+    const room = route.kind === 'room' ? config.rooms.find((r) => r.id === route.id) ?? (route.id === OTHER_ROOM.id ? OTHER_ROOM : undefined) : undefined;
+    if (!room) return <HomePage tab={null} onCustomise={setCustomising} />; // Home, or a link to a room that is gone
+    return room.custom || editor.active ? <RoomView key={room.id} room={room} /> : <RoomPage key={room.id} room={room} />;
   }
 }
 
-/** The single native-Sheet host (DESIGN_PRINCIPLES §14). Tap → more-info opens it. */
+/** The single native-Sheet host. Tap → more-info opens it. */
 function SheetHost({ entityId, onClose }: { entityId: string | null; onClose: () => void }) {
+  const { openSheet } = useDashboard();
+  const cameras = useHomeModel()?.cameras;
   const entity = useEntity(entityId ?? '');
-  const title = entityId ? (entity ? friendly(entity) : entityId) : undefined;
+  const areas = useAreas();
+  const set = entityId ? parseSet(entityId) : null;
+  const room = entityId ? areas?.[set?.ids[0] ?? entityId]?.areaName : undefined;
+  const full = entityId ? set?.name ?? (entity ? friendly(entity) : entityId) : undefined;
+  const title = full && room ? withoutRoom(full, room) || full : full;
+  // By presence, not by state: the picture changes its token every few minutes.
+  const there = entityId?.startsWith('camera.') && !!entity;
+  const camera = useMemo(() => (there && entity ? cameras?.find((c) => c.id === entityId) ?? loneCamera(entity) : null), [cameras, entityId, there]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toLine = useCallback((l: Line) => openSheet(l.ids[0]), [openSheet]);
+  useEffect(() => { if (cameras?.length) idle(warmCameras); }, [cameras]);
+
+  if (camera) {
+    return (
+      <Sheet open className="is-camera" title={camera.name} onClose={onClose}>
+        <CameraSheet cam={camera} cameras={cameras ?? []} onPick={openSheet} onLine={toLine} onClose={onClose} />
+      </Sheet>
+    );
+  }
   return (
-    <Sheet open={!!entityId} title={title} onClose={onClose}>
-      {entityId && <DetailContent entityId={entityId} />}
+    <Sheet open={!!entityId} title={title} subtitle={room === title ? undefined : room} onClose={onClose}>
+      {entityId && <Suspense fallback={null}><DetailContent entityId={entityId} /></Suspense>}
     </Sheet>
   );
 }

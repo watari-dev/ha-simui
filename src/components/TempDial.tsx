@@ -1,230 +1,105 @@
-import {
-  useCallback,
-  useRef,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import { clamp, formatNumber } from '../util';
+import { useTarget } from './useAct';
+
+const ARC = 270;
+const START = 135; // degrees from the right, so the gap is at the bottom
+const VB = 200;
+const MID = VB / 2;
+const R = 86;
 
 /**
- * A draggable climate ring dial (DESIGN_DIRECTIONS §3 I4, Phase-3 bloom): a 270°
- * arc from min→max temperature, with a knob snapped to `target_temp_step`. Drag
- * the knob (or tap the arc) → onChange(target). The progress arc is tinted by
- * `hvac_action` — warm when heating, cool when cooling, muted otherwise — and the
- * centre carries the live target numeral over a small current-temp readout.
- *
- * SVG-based so the arc is crisp at any size and the geometry is exact. Pointer
- * angle maps onto the 270° sweep (gap centred at the bottom). Single-thumb only;
- * the integrator wires `target_temp_step`/min/max/value from the entity.
- *
- * Accessibility: role=slider with aria-valuemin/max/now and a °-suffixed
- * valuetext; ←/↓ lower and →/↑ raise by one step, Home/End jump to min/max.
+ * A thermostat's ring. Only the ring takes a drag, so scrolling past the middle changes
+ * nothing. The temperature is sent when the finger lifts, or once the buttons rest.
  */
-
-const ARC = 270; // sweep in degrees
-const START = 135; // degrees from +x axis (gap centred at bottom)
-const VB = 200; // viewBox units
-const CENTER = VB / 2;
-const RADIUS = 78;
-const STROKE = 12;
-
-export type DialTint = 'warm' | 'cool' | 'muted';
-
-export function TempDial({
-  value,
-  min,
-  max,
-  step = 0.5,
-  current,
-  unit = '°',
-  tint = 'muted',
-  label = 'Target temperature',
-  onChange,
-  size = 200,
-}: {
+export function TempDial({ value, min, max, step, now, tint, onSet }: {
   value: number;
   min: number;
   max: number;
-  step?: number;
-  /** Current room temperature shown under the target (optional). */
-  current?: number;
-  unit?: string;
-  /** Drives the arc colour; derive from hvac_action (heating→warm, cooling→cool). */
-  tint?: DialTint;
-  label?: string;
-  onChange: (value: number) => void;
-  size?: number;
+  step: number;
+  /** The room's own temperature: a small mark on the ring. */
+  now: number | null;
+  tint: 'heat' | 'cool' | 'plain' | 'off';
+  onSet: (v: number) => Promise<boolean>;
 }) {
   const ref = useRef<SVGSVGElement>(null);
-  const dragging = useRef(false);
-
+  const finger = useRef<number | null>(null);
+  const { shown, live, set } = useTarget(value, onSet);
   const span = Math.max(0.0001, max - min);
-  const frac = clamp01((value - min) / span);
+  const part = (v: number) => clamp((v - min) / span, 0, 1);
+  const snap = (v: number) => clamp(Number((Math.round(v / step) * step).toFixed(4)), min, max);
 
-  const tintVar = tint === 'warm' ? 'var(--warm)' : tint === 'cool' ? 'var(--cool)' : 'var(--accent)';
-
-  const snap = useCallback(
-    (raw: number) => {
-      const snapped = Math.round((raw - min) / step) * step + min;
-      // Avoid float fuzz like 21.30000004.
-      const fixed = Math.round(snapped / step) * step;
-      return clamp(Number(fixed.toFixed(4)), min, max);
-    },
-    [min, max, step],
-  );
-
-  const fromPoint = useCallback(
-    (clientX: number, clientY: number): number => {
-      const el = ref.current;
-      if (!el) return value;
-      const rect = el.getBoundingClientRect();
-      // Normalize pointer into viewBox space, then into a 0..1 along the arc.
-      const px = ((clientX - rect.left) / rect.width) * VB - CENTER;
-      const py = ((clientY - rect.top) / rect.height) * VB - CENTER;
-      let deg = (Math.atan2(py, px) * 180) / Math.PI; // -180..180, 0 at +x
-      // Shift so the arc start (bottom-left) is 0.
-      let along = deg - START;
-      while (along < 0) along += 360;
-      // Past the end of the arc, snap to whichever end is nearer (dead zone in gap).
-      if (along > ARC) {
-        along = along - ARC > (360 - ARC) / 2 ? 0 : ARC;
-      }
-      return snap(min + (along / ARC) * span);
-    },
-    [value, snap, min, span],
-  );
-
-  const onPointerDown = useCallback(
-    (e: ReactPointerEvent) => {
-      e.preventDefault();
-      dragging.current = true;
-      (e.currentTarget as unknown as Element).setPointerCapture?.(e.pointerId);
-      onChange(fromPoint(e.clientX, e.clientY));
-    },
-    [fromPoint, onChange],
-  );
-
-  const onPointerMove = useCallback(
-    (e: ReactPointerEvent) => {
-      if (!dragging.current) return;
-      onChange(fromPoint(e.clientX, e.clientY));
-    },
-    [fromPoint, onChange],
-  );
-
-  const endDrag = useCallback((e: ReactPointerEvent) => {
-    dragging.current = false;
-    (e.currentTarget as unknown as Element).releasePointerCapture?.(e.pointerId);
-  }, []);
-
-  const onKeyDown = useCallback(
-    (e: ReactKeyboardEvent) => {
-      switch (e.key) {
-        case 'ArrowRight':
-        case 'ArrowUp':
-          e.preventDefault();
-          onChange(snap(value + step));
-          break;
-        case 'ArrowLeft':
-        case 'ArrowDown':
-          e.preventDefault();
-          onChange(snap(value - step));
-          break;
-        case 'Home':
-          e.preventDefault();
-          onChange(min);
-          break;
-        case 'End':
-          e.preventDefault();
-          onChange(max);
-          break;
-      }
-    },
-    [value, step, snap, onChange, min, max],
-  );
-
-  const circumference = (ARC / 360) * 2 * Math.PI * RADIUS;
-  const knob = polar(START + frac * ARC, RADIUS);
+  const at = (e: PointerEvent): number => {
+    const box = ref.current!.getBoundingClientRect();
+    const deg = (Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2) * 180) / Math.PI;
+    let along = (deg - START + 720) % 360;
+    if (along > ARC) along = along - ARC > (360 - ARC) / 2 ? 0 : ARC; // in the gap: the nearer end
+    return snap(min + (along / ARC) * span);
+  };
+  const key = (e: KeyboardEvent) => {
+    const to = { ArrowRight: shown + step, ArrowUp: shown + step, ArrowLeft: shown - step, ArrowDown: shown - step, Home: min, End: max }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    set(snap(to));
+  };
+  const done = (e: PointerEvent, cancelled?: boolean) => {
+    if (finger.current !== e.pointerId) return;
+    finger.current = null;
+    if (cancelled) live(value); else set(at(e), 0);
+  };
+  const knob = polar(START + part(shown) * ARC, R);
 
   return (
-    <svg
-      ref={ref}
-      className="simui-dial"
-      role="slider"
-      tabIndex={0}
-      aria-label={label}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      aria-valuetext={`${fmt(value)}${unit}`}
-      viewBox={`0 0 ${VB} ${VB}`}
-      width={size}
-      height={size}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      onKeyDown={onKeyDown}
-    >
-      {/* Track (full sweep, muted) */}
-      <path
-        className="simui-dial-track"
-        d={arcPath(START, START + ARC, RADIUS)}
-        fill="none"
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-      />
-      {/* Progress (min→value, tinted) */}
-      <path
-        className="simui-dial-prog"
-        d={arcPath(START, START + frac * ARC, RADIUS)}
-        fill="none"
-        stroke={tintVar}
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-        style={{ strokeDasharray: circumference, transition: 'stroke 0.2s ease' }}
-      />
-      {/* Knob */}
-      <circle
-        className="simui-dial-knob"
-        cx={knob.x}
-        cy={knob.y}
-        r={STROKE / 2 + 3}
-        fill={tintVar}
-        style={{ transition: 'fill 0.2s ease' }}
-      />
-      {/* Centre readout */}
-      <text className="simui-dial-value" x={CENTER} y={CENTER - 2} textAnchor="middle" fill="var(--text)">
-        {fmt(value)}
-        <tspan className="simui-dial-unit" fill="var(--muted)">{unit}</tspan>
-      </text>
-      {current != null && (
-        <text className="simui-dial-current" x={CENTER} y={CENTER + 24} textAnchor="middle" fill="var(--muted)">
-          {fmt(current)}{unit} now
-        </text>
-      )}
-    </svg>
+    <div className={`sd-dial is-${tint}`}>
+      <svg
+        ref={ref}
+        role="slider"
+        tabIndex={0}
+        aria-label="Temperature to reach"
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={shown}
+        aria-valuetext={`${formatNumber(shown)}°`}
+        viewBox={`0 0 ${VB} ${VB}`}
+        onKeyDown={key}
+      >
+        <path className="sd-dial-track" d={arc(START, START + ARC)} />
+        <path className="sd-dial-fill" d={arc(START, START + Math.max(0.01, part(shown) * ARC))} />
+        {now !== null && now > min && now < max && <circle className="sd-dial-now" {...point(polar(START + part(now) * ARC, R))} r={2.6} />}
+        <circle className="sd-dial-knob" {...point(knob)} r={9} />
+        <path
+          className="sd-dial-grab"
+          d={arc(START, START + ARC)}
+          onPointerDown={(e) => {
+            if (e.button || finger.current !== null) return;
+            finger.current = e.pointerId;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+            live(at(e));
+          }}
+          onPointerMove={(e) => { if (finger.current === e.pointerId) live(at(e)); }}
+          onPointerUp={(e) => done(e)}
+          onPointerCancel={(e) => done(e, true)}
+        />
+      </svg>
+      <b aria-hidden>{formatNumber(shown)}°</b>
+      <div className="sd-dial-buttons">
+        <button type="button" className="sh-rb" aria-label="Cooler" disabled={shown <= min} onClick={() => set(snap(shown - step))}><Minus size={18} /></button>
+        <button type="button" className="sh-rb" aria-label="Warmer" disabled={shown >= max} onClick={() => set(snap(shown + step))}><Plus size={18} /></button>
+      </div>
+    </div>
   );
 }
 
-function arcPath(startDeg: number, endDeg: number, radius: number): string {
-  const a = polar(startDeg, radius);
-  const b = polar(endDeg, radius);
-  const large = Math.abs(endDeg - startDeg) > 180 ? 1 : 0;
-  // sweep=1 → clockwise in SVG's y-down coordinate space.
-  return `M ${a.x} ${a.y} A ${radius} ${radius} 0 ${large} 1 ${b.x} ${b.y}`;
-}
+const point = (p: { x: number; y: number }) => ({ cx: p.x, cy: p.y });
 
 function polar(deg: number, radius: number): { x: number; y: number } {
   const rad = (deg * Math.PI) / 180;
-  return { x: CENTER + Math.cos(rad) * radius, y: CENTER + Math.sin(rad) * radius };
+  return { x: MID + Math.cos(rad) * radius, y: MID + Math.sin(rad) * radius };
 }
 
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, n));
-}
-function clamp01(n: number): number {
-  return Math.min(1, Math.max(0, n));
-}
-function fmt(n: number): string {
-  return Number.isInteger(n) ? `${n}` : n.toFixed(1);
+function arc(from: number, to: number): string {
+  const a = polar(from, R);
+  const b = polar(to, R);
+  return `M${a.x} ${a.y}A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${b.x} ${b.y}`;
 }

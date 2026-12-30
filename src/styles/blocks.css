@@ -1,0 +1,146 @@
+/* Blocks on rooms and pages, and the marks they get while somebody edits. The lines inside
+   them are Home's own (src/home/home.css). */
+
+/* ---- where blocks go ---- */
+.simui-parts { display: grid; gap: 28px; }
+.simui-beside { display: grid; align-items: start; gap: 16px; }
+.simui-room { position: relative; }
+.simui-room > .simui-grid, .simui-grid.simui-surface-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 28px 16px; align-items: start; position: relative; }
+.simui-content, .sh-cards { container: page / inline-size; }
+.simui-block { position: relative; min-width: 0; }
+.simui-block:empty { display: none; }
+.simui-block.span-full { grid-column: 1 / -1; }
+@container page (min-width: 696px) { .simui-block.span-2 { grid-column: span 2; } }
+.simui-parts .simui-block { grid-column: auto; }
+
+/* ---- a card of lines ---- */
+.simui-group { height: auto; }
+.simui-line { min-width: 0; }
+.simui-wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.simui-part > h4 { margin: 10px 18px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.simui-part + .simui-part { margin-top: 8px; }
+.simui-pad { padding: 9px 16px 11px; }
+
+.simui-meter { flex: none; width: 56px; height: 8px; border-radius: 4px; background: linear-gradient(var(--plain), var(--plain)) 0 0 / calc(var(--p) * 100%) 100% no-repeat, var(--btn); }
+.simui-meter.is-hot { background-image: linear-gradient(var(--hot), var(--hot)); }
+.simui-spark { flex: none; display: block; color: var(--muted); }
+.sh-row .simui-spark { width: 64px; height: 24px; }
+.sh-card .sh-reading { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px 4px 18px; width: 100%; }
+.sh-reading > .simui-spark { width: 56px; height: 22px; color: var(--muted); }
+.sh-reading > :is(b, .simui-meter, svg) { flex: none; }
+.sh-reading b.is-word { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.sh-reading.is-off { color: var(--muted); }
+.sh-card .sh-reading.is-hot b { color: var(--hot); }
+@media (hover: hover) { .sh-reading:hover svg:last-child { color: var(--text); } }
+
+.sh-art.is-round { border-radius: 50%; }
+.sh-row.has-below { flex-wrap: wrap; row-gap: 6px; }
+.simui-below { flex: 1 0 100%; display: flex; justify-content: flex-end; }
+.sh-card .simui-pick { position: relative; display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 55%; }
+.simui-pick select { appearance: none; -webkit-appearance: none; width: 100%; height: 38px; padding: 0 34px 0 16px; border: 0; border-radius: 19px; background: var(--btn); color: var(--text); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+.simui-pick select:hover { background: var(--btnh); }
+.simui-pick select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.simui-pick option { background: var(--surface); color: var(--text); }
+.simui-pick svg { position: absolute; right: 13px; color: var(--muted); pointer-events: none; }
+.sh-card .simui-sure, .sh-card .simui-run { position: relative; min-width: 72px; text-align: center; }
+.sh-card .simui-sure { min-width: 96px; }
+.sh-card .simui-sure.is-strong { background: var(--text); color: var(--bg); }
+.simui-run span { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.sh-card .simui-run.is-done { color: var(--up); }
+:is(.simui-sure, .simui-run)::before { content: ''; position: absolute; inset: -3px 0; }
+.simui-all { border-radius: 18px; margin: 0 7px 4px; padding-inline: 7px; background: var(--btn); }
+
+/* The quiet line under a list, also where a card stands outside Home's own page. */
+.sh-card .sh-quiet { display: block; width: 100%; margin: 0; padding: 5px 16px 9px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.sh-card .sh-quiet:only-child { padding-top: 9px; }
+.sh-card button.sh-quiet { position: relative; }
+.sh-card button.sh-quiet::before { content: ''; position: absolute; inset: -4px 0; }
+.sh-card button.sh-quiet:hover { color: var(--text); }
+
+/* ---- pills ---- */
+.simui-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh .simui-pills { margin-bottom: 20px; }
+.simui-group .simui-pills { margin: 0; }
+.simui-pill, .sh .simui-pill { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--btn); color: var(--text); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.simui-pill b { font-weight: 600; }
+.simui-pill i { display: inline-flex; color: var(--pill-accent, var(--muted)); }
+button.simui-pill { cursor: pointer; transition: background 0.15s; }
+button.simui-pill:hover { background: var(--btnh); }
+button.simui-pill:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ---- one big number ---- */
+.simui-hero { display: grid; gap: 14px; }
+.simui-hero-now { display: grid; justify-items: start; padding: 2px 6px; border: 0; border-radius: 18px; background: none; color: inherit; cursor: pointer; text-align: left; }
+.simui-hero-now b { font-size: 44px; line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; }
+.simui-hero-now span { font-size: 14px; color: var(--muted); }
+:is(.simui-hero-now, .simui-stat, .simui-metric):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.simui-stat { display: grid; gap: 4px; width: 100%; padding: 16px 18px; border: 0; border-radius: 26px; background: var(--cell); color: var(--text); text-align: left; cursor: pointer; }
+.simui-stat > span:first-child { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simui-stat > span { display: flex; align-items: baseline; gap: 10px; }
+.simui-stat b { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.035em; }
+.simui-stat small { font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.simui-stat i { font-style: normal; font-size: 13px; color: var(--muted); }
+.simui-stat.is-off b { font-size: 19px; color: var(--muted); }
+.simui-stat .simui-spark { width: 100%; height: 30px; margin-top: 4px; }
+@media (hover: hover) { .simui-stat:hover { background: var(--surface-hover); } }
+.simui-stat-section { display: flex; align-items: center; gap: 8px; margin: 6px 6px 0; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.simui-stat-section :is(svg, span) { color: var(--muted); font-weight: 500; }
+.simui-stat-section > i { flex: 1; height: 1px; margin-left: 4px; background: var(--faint); }
+.simui-stat-divider { height: 1px; margin: 8px 6px; background: var(--faint); }
+.simui-stat-divider.is-spacer { height: 24px; margin: 0; background: none; }
+
+/* ---- a number with its day ---- */
+.simui-metric { display: flex; flex-direction: column; gap: 5px; min-width: 0; width: 100%; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--btn); color: var(--text); text-align: left; cursor: pointer; transition: background 0.15s; }
+.simui-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; padding: 6px 9px; }
+@media (hover: hover) { .simui-metric:hover { background: var(--btnh); } }
+.simui-metric.is-off b { font-size: 19px; color: var(--muted); }
+.simui-metric-name { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.simui-metric-value { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.simui-metric-value b { font-size: 22px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+.simui-metric-value small { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.simui-metric-value > span { font-size: 13px; color: var(--muted); }
+.simui-metric-spark { min-height: 40px; color: var(--muted); }
+.simui-metric-spark .simui-spark { width: 100%; height: 40px; color: inherit; }
+
+/* ---- charts ---- */
+.simui-chart { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+.simui-chart-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
+.simui-chart-title { font-size: 14px; font-weight: 600; }
+.simui-chart-readout { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.simui-chart-cur { display: inline-flex; align-items: baseline; gap: 7px; font-size: 13px; }
+.simui-chart-dot { flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%; }
+.simui-chart-cur-name { color: var(--muted); }
+.simui-chart-cur-val { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+.simui-chart-box { position: relative; }
+.simui-chart-canvas { width: 100%; height: 240px; }
+.simui-chart-msg { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
+.simui-range-toggle { display: inline-flex; flex: none; padding: 3px; border-radius: 19px; background: var(--btn); }
+.simui-chart-head > .simui-range-toggle { margin-left: auto; }
+.simui-range-btn { position: relative; height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.simui-range-btn::before { content: ''; position: absolute; inset: -6px 0; }
+.simui-range-btn:hover { color: var(--text); }
+.simui-range-btn.active { background: var(--knob); color: #17191c; font-weight: 600; }
+
+/* ---- marks on a card while it is being edited ---- */
+.simui-cardgrid { position: relative; padding: 14px 0 40px; row-gap: 30px; }
+.simui-block.editing { min-height: 44px; border-radius: 26px; }
+.simui-block.editing.selected { outline: 2px solid var(--text); outline-offset: 4px; scroll-margin: 100px 0 60vh; }
+.simui-block.is-lifted { opacity: 0.35; }
+.simui-card-body { min-height: 44px; }
+.simui-card-grab { position: absolute; inset: 0; z-index: 5; width: 100%; padding: 0; border: 0; border-radius: 26px; background: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (hover: hover) { .simui-card-grab:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
+.simui-card-btn { position: absolute; z-index: 6; top: -20px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; box-shadow: 0 0 0 3px var(--bg); }
+.simui-card-btn::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+.simui-card-btn:hover { color: var(--text); }
+/* All three at the right: a card's heading starts at the left. */
+.simui-card-btn.grip { right: 100px; cursor: grab; touch-action: none; }
+.simui-card-btn.x { right: 12px; }
+.simui-card-btn.size { right: 56px; }
+.simui-card-edge { position: absolute; z-index: 6; top: 24px; bottom: 24px; right: -11px; width: 14px; cursor: ew-resize; touch-action: none; }
+.simui-card-edge::after { content: ''; position: absolute; left: 5px; top: calc(50% - 18px); width: 4px; height: 36px; border-radius: 2px; background: var(--muted); opacity: 0; transition: opacity 0.12s; }
+@media (hover: hover) { .simui-block.editing:hover > .simui-card-edge::after { opacity: 0.6; } .simui-card-edge:hover::after { opacity: 1 !important; } }
+@media (hover: none) { .simui-card-edge { display: none; } }
+/* On a phone the settings cover the lower half: leave room to scroll the card above them. */
+@media (max-width: 719px) { .simui-cardgrid:has(> .selected) { padding-bottom: 60vh; } }
+/* Room for the settings at the side, held for as long as editing lasts so nothing jumps. */
+@media (min-width: 1100px) { .simui-cardgrid { margin-right: 356px; } .simui-block.editing.selected { scroll-margin: 100px 0 40px; } }

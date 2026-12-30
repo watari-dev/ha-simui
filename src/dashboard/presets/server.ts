@@ -1,291 +1,106 @@
-// Server / Homelab surface (PRESETS.md §6) — a template any Proxmox + Docker +
-// NAS owner can adopt. AUTO-DETECTS which integrations are present and includes
-// only the blocks that have content. Native simUI controls only — deep-links open
-// the real console in a new tab; no embedded iframes (decision, INSPIRATION.md).
-//
-// Grounding (INSPIRATION.md homelab inventory): Proxmox VE nodes expose per-node
-// cpu/mem/disk + a status binary_sensor; Monitor Docker exposes per-container
-// switch/button/binary_sensor (e.g. `docker_roonserver_*`); TrueNAS/ZFS exposes
-// dataset/pool sensors; PBS exposes last-run backup sensors.
-//
-// Degradation: no Proxmox → drop nodes/VMs, keep containers. No Docker → drop the
-// container grid. No NAS → drop ZFS/backups. A minimal homelab = health hero +
-// one node + launchpad. Empty home → an empty surface (valid).
-import type { ListSource, ChartSpec } from '../types';
+// The System page, for anybody with a server at home. It looks at names, because Proxmox,
+// Docker, TrueNAS and the rest share no device class. Every device lands in one group only.
 import type { HassEntity } from '../../types';
-import type { PresetContext, Surface, StripPill } from './index';
-import { blockId, isLive, leafName } from './index';
-import { domainOf, friendly } from '../../util';
+import { byText, domainOf, friendly } from '../../util';
+import type { GroupOptions } from '../blocks/GroupBlock';
+import type { AttentionOptions } from '../Attention';
+import type { Block } from '../types';
+import type { PresetContext, Surface } from './index';
+import { blockId, isLive } from './index';
 
-function hay(e: HassEntity): string {
-  return `${e.entity_id} ${friendly(e)}`.toLowerCase();
-}
-function nameMatch(e: HassEntity, rx: RegExp): boolean {
-  return rx.test(hay(e));
-}
+const CONTAINER = /\b(docker|containers?|portainer)\b/;
+const GUEST = /\b(vm|vms|lxc|qemu|virtual machine)\b/; // not "guest": that is a bedroom
+const STORAGE = /\b(zfs|truenas|zpool|pool|datasets?|datastore|volume|raid|array|storage)\b/;
+const BACKUP = /\b(backups?|pbs|snapshots?)\b/;
+const NOT_BACKUP = /\b(powerwall|reserve|battery|power|gateway)\b/; // "backup reserve" is a home battery
+const NETWORK = /\b(unifi|udm|wan|poe|router|internet|speedtest|throughput)\b/;
+const SERVICE = /\b(immich|paperless|seafile|ocis|opencloud|plex|jellyfin|emby|sonarr|radarr|sabnzbd|transmission|jdownloader|nginx|traefik|npm|roon|cockpit|grafana|vaultwarden|nextcloud|adguard|pi ?hole|frigate|service)\b/;
+const SIZES = new Set(['B', 'kB', 'MB', 'GB', 'TB', 'PB', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']);
+/** What a machine says about itself. The words before it are the machine's name. */
+const VITAL = /\b(cpu|processor|load|memory|mem|ram|swap|disk|uptime|temperature|temp|status|power|fan)\b/i;
+const CORE = /\b(cpu|processor|memory|mem|ram|load)\b/i;
+const MACHINE = /(server|nas|node|host|pve|proxmox)\b/i;
 
-// ── Integration detection ────────────────────────────────────────────────────
-interface Detected {
-  proxmox: boolean;
-  docker: boolean;
-  zfs: boolean;
-  backups: boolean;
-  unifi: boolean;
-  nodes: string[]; // detected node base-names (node-1, node-2…)
-}
+interface Seen { id: string; e: HassEntity; d: string; words: string; name: string }
 
-function detect(states: HassEntity[]): Detected {
-  const proxmox = states.some((e) => nameMatch(e, /proxmox|\bpve\b|_vm_|\blxc\b|qemu/));
-  const docker = states.some((e) => nameMatch(e, /docker|container|portainer/));
-  const zfs = states.some((e) => nameMatch(e, /zfs|truenas|\bpool\b|dataset|\bzpool\b/));
-  const backups = states.some((e) => nameMatch(e, /\bpbs\b|backup|proxmox_backup|datastore/));
-  const unifi = states.some((e) => nameMatch(e, /unifi|udm|\bwan\b|\bpoe\b|gateway/));
-
-  // Node detection: per-node CPU sensors are the reliable signal. Capture the
-  // distinct device/node names that precede a cpu/load reading.
-  const nodes = new Set<string>();
-  for (const e of states) {
-    if (!nameMatch(e, /cpu|load|memory|mem_used|disk/)) continue;
-    if (!nameMatch(e, /server|node|host|nas|\bpve\b|proxmox|truenas/)) continue;
-    const fn = friendly(e);
-    // Heading-supplies-context naming: take the leading device noun.
-    const m = fn.match(/^([A-Za-z][\w-]*(?:Server|NAS|Node|Host)?)/);
-    if (m) nodes.add(m[1]);
+export function buildServer({ states, registry }: PresetContext): Surface {
+  const all: Seen[] = [];
+  const updates: string[] = [];
+  for (const id in states) {
+    const meta = registry?.[id];
+    if (meta?.hidden || meta?.disabled) continue;
+    const e = states[id];
+    const d = domainOf(id);
+    if (d === 'update' || (d === 'binary_sensor' && e.attributes.device_class === 'update')) { updates.push(id); continue; }
+    if (d !== 'sensor' && d !== 'binary_sensor' && d !== 'switch') continue;
+    const name = friendly(e);
+    all.push({ id, e, d, name, words: `${id} ${name}`.toLowerCase().replace(/[._-]+/g, ' ') });
   }
-  return { proxmox, docker, zfs, backups, unifi, nodes: [...nodes].sort() };
-}
+  all.sort((a, b) => byText(a.name, b.name));
 
-// ── Health "what's wrong" list source (self-collapsing) ─────────────────────
-function attentionSource(): ListSource {
-  return {
-    // This list DELIBERATELY surfaces maintenance entities (firmware updates, etc.)
-    // that the curation gate would otherwise drop — opt out so they're honoured.
-    includeNoise: true,
-    include: [
-      { domain: 'binary_sensor', name: '*container*', state: 'off' }, // a down container
-      { domain: 'binary_sensor', name: '*backup*', state: 'on' }, // problem/stale flag
-      { domain: 'binary_sensor', name: '*update*', state: 'on' },
-      { domain: 'update', state: 'on' },
-      { domain: 'binary_sensor', name: '*scrub*', state: 'on' },
-      { domain: 'binary_sensor', name: '*node*', state: 'off' },
-      { domain: 'binary_sensor', name: '*host*', state: 'off' },
-    ],
-    exclude: [{ state: 'unavailable' }, { state: 'unknown' }],
-    hideWhenEmpty: true,
-    sort: 'name',
+  const taken = new Set<string>();
+  const take = (want: (x: Seen) => boolean) => {
+    const ids = all.filter((x) => !taken.has(x.id) && want(x)).map((x) => x.id);
+    ids.forEach((id) => taken.add(id));
+    return ids;
   };
-}
+  /** The switch where there is one: it both says and sets whether the thing runs. */
+  const running = (rx: RegExp) => {
+    const switches = take((x) => x.d === 'switch' && rx.test(x.words) && !/\b(restart|update|auto)\b/.test(x.words));
+    const named = new Set(switches.map((id) => id.slice(7)));
+    const others = take((x) => x.d === 'binary_sensor' && rx.test(x.words) && !/\bproblem\b/.test(x.words));
+    return [...switches, ...others.filter((id) => ![...named].some((n) => id.slice(14).startsWith(n)))];
+  };
+  const vms = running(GUEST);
+  const containers = running(CONTAINER);
+  const backups = take((x) => x.d !== 'switch' && BACKUP.test(x.words) && !NOT_BACKUP.test(x.words));
 
-export function buildServer(ctx: PresetContext): Surface {
-  const all = Object.values(ctx.states).filter(isLive);
-  const det = detect(all);
-
-  const surface: Surface = { blocks: [] };
-
-  // Nothing homelab-shaped at all → empty surface (valid, per degradation rule).
-  if (!det.proxmox && !det.docker && !det.zfs && !det.backups && !det.nodes.length) {
-    return surface;
+  // A machine is a name that comes before at least two of its own vitals.
+  const machines = new Map<string, Seen[]>();
+  for (const x of all) {
+    if (taken.has(x.id) || x.d === 'switch' || CONTAINER.test(x.words) || GUEST.test(x.words)) continue;
+    const at = x.name.search(VITAL);
+    const who = at > 0 ? x.name.slice(0, at).trim() : '';
+    if (who) machines.set(who, [...(machines.get(who) ?? []), x]);
   }
-
-  // StatusStrip: overall health + a "what's wrong" count → sheet.
-  const strip: StripPill[] = [
-    {
-      kind: 'count',
-      icon: 'alert-octagon',
-      label: 'need attention',
-      accent: 'warn',
-      source: attentionSource(),
-    },
-  ];
-  // Hosts-up / containers-up count pills when those integrations exist.
-  if (det.proxmox || det.nodes.length) {
-    strip.push({
-      kind: 'count',
-      icon: 'server',
-      label: 'nodes up',
-      accent: 'up',
-      source: { include: [{ domain: 'binary_sensor', name: '*node*', state: 'on' }, { domain: 'binary_sensor', name: '*host*', state: 'on' }], hideWhenEmpty: false },
-    });
-  }
-  if (det.docker) {
-    strip.push({
-      kind: 'count',
-      icon: 'box',
-      label: 'containers up',
-      accent: 'up',
-      source: { include: [{ domain: 'binary_sensor', name: '*container*', state: 'on' }, { domain: 'switch', name: '*docker*', state: 'on' }], hideWhenEmpty: false },
-    });
-  }
-  surface.statusStrip = strip;
-
-  // 1. Homelab health HeroBlock — synthesized + a self-collapsing attention list.
-  surface.blocks.push({
-    id: blockId('server-health'),
-    type: 'list',
-    title: 'Needs attention',
-    span: 'full',
-    entityIds: [],
-    source: attentionSource(),
+  const nodes = [...machines].filter(([who, xs]) => {
+    const core = xs.filter((x) => CORE.test(x.name)).length;
+    return core > 1 || (core === 1 && MACHINE.test(who));
   });
-
-  // 2. Per-node GroupBlock — one per host: vitals sparklines + deep-links.
-  if (det.nodes.length) {
-    for (const node of det.nodes) {
-      const ids = nodeVitals(all, node);
-      if (ids.length) {
-        surface.blocks.push({
-          id: blockId('server-node'),
-          type: 'group',
-          title: node,
-          axis: 'function',
-          entityIds: ids,
-          span: 2,
-        });
-      }
-    }
+  for (const [who, xs] of nodes) {
+    xs.push(...all.filter((x) => x.d === 'binary_sensor' && !taken.has(x.id) && !xs.includes(x) && x.name.startsWith(`${who} `)));
+    xs.forEach((x) => taken.add(x.id));
   }
 
-  // 3. VM / LXC inventory — a tile per guest (start/stop/restart + console link).
-  if (det.proxmox) {
-    const guests = all
-      .filter((e) => (domainOf(e.entity_id) === 'switch' || domainOf(e.entity_id) === 'binary_sensor') && nameMatch(e, /_vm_|\blxc\b|qemu|guest/))
-      .map((e) => e.entity_id);
-    if (guests.length) {
-      surface.blocks.push({
-        id: blockId('server-vms'),
-        type: 'group',
-        title: 'Virtual machines',
-        axis: 'function',
-        entityIds: guests,
-        span: 2,
-      });
-    }
-  }
+  // "Pool" may be the one people swim in: only sizes and how full something is count.
+  const storage = take(({ d, e, words }) => {
+    const unit = String(e.attributes.unit_of_measurement ?? '');
+    return d === 'sensor' && STORAGE.test(words) && (SIZES.has(unit) || (unit === '%' && !e.attributes.device_class));
+  });
+  const services = take((x) => x.d === 'binary_sensor' && SERVICE.test(x.words));
+  const hosts = take((x) => x.d === 'binary_sensor' && MACHINE.test(x.name) && ['connectivity', 'running', 'undefined'].includes(String(x.e.attributes.device_class)));
+  if (!nodes.length && !vms.length && !containers.length && !storage.length && !hosts.length && !services.length) return { blocks: [] };
+  const network = take((x) => x.d !== 'switch' && NETWORK.test(x.words) && isLive(x.e));
 
-  // 4. Container grid — a tile per Docker container (start/stop switch + restart).
-  if (det.docker) {
-    const containerSwitches = all
-      .filter((e) => domainOf(e.entity_id) === 'switch' && nameMatch(e, /docker|container/))
-      .map((e) => e.entity_id);
-    if (containerSwitches.length) {
-      surface.blocks.push({
-        id: blockId('server-containers'),
-        type: 'group',
-        title: 'Containers',
-        axis: 'function',
-        entityIds: containerSwitches,
-        span: 2,
-      });
-    }
-  }
-
-  // 5. ZFS capacity — pool usage + a free-space trend (30d) predicting fill.
-  if (det.zfs) {
-    const poolSensors = all
-      .filter((e) => domainOf(e.entity_id) === 'sensor' && nameMatch(e, /pool|dataset|zfs|free|used|capacity/) && nameMatch(e, /%|gb|tb|gib|tib|free|used|pool|dataset/i))
-      .map((e) => e.entity_id);
-    if (poolSensors.length) {
-      surface.blocks.push({
-        id: blockId('server-zfs'),
-        type: 'group',
-        title: 'Storage',
-        axis: 'function',
-        entityIds: poolSensors,
-        span: 2,
-      });
-
-      // Free-space trend (30d, statistics LTS) over the first usage sensor.
-      const usage = all.find((e) => domainOf(e.entity_id) === 'sensor' && nameMatch(e, /pool/) && (e.attributes.unit_of_measurement === '%' || nameMatch(e, /used|free|capacity/)));
-      if (usage) {
-        const chart: ChartSpec = {
-          title: 'Pool capacity (30d)',
-          window: { value: 30, unit: 'd' },
-          bucket: 'day',
-          reducer: 'max',
-          backend: 'statistics',
-          header: { showCurrent: true, colorize: true },
-          axes: [{ id: 'pct', min: 0, max: 100 }],
-          series: [{ entity: usage.entity_id, name: leafName(usage), fill: 'area', color: 'var(--accent)', opacity: 0.2, strokeWidth: 2, axisId: 'pct' }],
-          thresholds: [{ value: 80, color: 'var(--warn)' }],
-        };
-        surface.blocks.push({
-          id: blockId('server-zfs-trend'),
-          type: 'chart',
-          title: 'Pool capacity',
-          entityIds: [usage.entity_id],
-          span: 'full',
-          chart,
-        });
-      }
-    }
-  }
-
-  // 6. Backups — PBS last-run / success / age (the "is my data safe" glance).
-  if (det.backups) {
-    const backupSensors = all
-      .filter((e) => (domainOf(e.entity_id) === 'sensor' || domainOf(e.entity_id) === 'binary_sensor') && nameMatch(e, /backup|pbs|datastore/))
-      .map((e) => e.entity_id);
-    if (backupSensors.length) {
-      surface.blocks.push({
-        id: blockId('server-backups'),
-        type: 'list',
-        title: 'Backups',
-        axis: 'none',
-        entityIds: backupSensors,
-        span: 1,
-      });
-    }
-  }
-
-  // 7. Service launchpad — self-hosted apps as action tiles with up/down status.
-  const servicePattern = /immich|paperless|seafile|ocis|opencloud|plex|jellyfin|sonarr|radarr|sabnzbd|transmission|jdownloader|nginx|npm|proxy-manager|roon|portainer|cockpit|grafana|home-?assistant|vaultwarden|nextcloud/i;
-  const services = all
-    .filter(
-      (e) =>
-        (domainOf(e.entity_id) === 'binary_sensor' && nameMatch(e, servicePattern)) ||
-        (domainOf(e.entity_id) === 'sensor' && nameMatch(e, servicePattern) && nameMatch(e, /status|up|online|reachable|ping/)),
-    )
-    .map((e) => e.entity_id);
-  if (services.length) {
-    surface.blocks.push({
-      id: blockId('server-launchpad'),
-      type: 'group',
-      title: 'Services',
-      axis: 'function',
-      entityIds: services,
-      span: 2,
-    });
-  }
-
-  // 8. Network (optional) — WAN status, throughput, PoE control.
-  if (det.unifi) {
-    const net = all
-      .filter((e) => nameMatch(e, /unifi|udm|\bwan\b|\bpoe\b|gateway|throughput|clients/) && (domainOf(e.entity_id) === 'sensor' || domainOf(e.entity_id) === 'binary_sensor' || domainOf(e.entity_id) === 'button' || domainOf(e.entity_id) === 'switch'))
-      .map((e) => e.entity_id);
-    if (net.length) {
-      surface.blocks.push({
-        id: blockId('server-network'),
-        type: 'group',
-        title: 'Network',
-        axis: 'function',
-        entityIds: net,
-        span: 1,
-      });
-    }
-  }
-
-  return surface;
-}
-
-/** A node's vitals sensors (cpu/mem/disk/temp/uptime) for its GroupBlock. */
-function nodeVitals(all: HassEntity[], node: string): string[] {
-  const key = node.toLowerCase();
-  return all
-    .filter((e) => {
-      const h = hay(e);
-      if (!h.includes(key)) return false;
-      return /cpu|load|memory|mem|disk|temp|uptime|vms|status|power/.test(h);
-    })
-    .map((e) => e.entity_id)
-    .sort();
+  const blocks: Block[] = [];
+  const add = (key: string, title: string, ids: string[], options: GroupOptions = {}) => {
+    if (ids.length) blocks.push({ id: blockId(`server-${key}`), type: 'group', title, entityIds: ids, span: 1, options: { limit: 6, ...options } } as Block);
+  };
+  const watch = (key: string, title: string, ids: string[], when: AttentionOptions['when']) => {
+    if (ids.length) blocks.push({ id: blockId(`server-${key}`), type: 'attention', title, entityIds: ids, span: 'full', options: { when } } as Block);
+  };
+  const problems = backups.filter((id) => states[id].attributes.device_class === 'problem');
+  const status = nodes.flatMap(([, xs]) => xs.filter((x) => x.d === 'binary_sensor').map((x) => x.id));
+  watch('down', 'Down', [...hosts, ...status, ...services, ...problems, ...vms, ...containers], 'down');
+  watch('updates', 'Updates', updates, 'on');
+  const rank = (x: Seen) => (x.d === 'binary_sensor' ? 0 : /\b(cpu|processor)\b/i.test(x.name) ? 1 : CORE.test(x.name) ? 2 : /disk/i.test(x.name) ? 3 : 4);
+  for (const [who, xs] of nodes) add('node', who, [...xs].sort((a, b) => rank(a) - rank(b)).map((x) => x.id), { limit: 8 });
+  add('hosts', 'Hosts', hosts);
+  add('vms', 'Virtual machines', vms, { careful: true, count: 'running' });
+  add('containers', 'Containers', containers, { careful: true, count: 'running' });
+  add('storage', 'Storage', storage);
+  add('backups', 'Backups', backups);
+  add('services', 'Services', services);
+  add('network', 'Network', network);
+  return { blocks };
 }

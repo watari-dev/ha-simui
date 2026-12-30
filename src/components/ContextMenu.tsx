@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { useOverlayRoot } from './OverlayRoot';
 
 /**
- * Right-click / long-press context menu (DESIGN_PRINCIPLES §14). The third layer
+ * Right-click / long-press context menu. The third layer
  * of disclosure — glance → tap (Sheet) → context. A tile/row spreads
  * {@link useContextMenu}'s `menuProps` to summon a small list of relevant actions
  * at the pointer, clamped to stay on-screen. Color is reserved for state, so the
@@ -36,14 +36,18 @@ export interface ContextMenuProps {
   x: number;
   y: number;
   onClose: () => void;
+  /** What the menu is about: the device's name. */
+  title?: string;
   /** Optional rich quick-controls (e.g. a light's brightness/colour) above the list. */
   header?: ReactNode;
 }
 
+const coarse = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
 /** Gap kept between the menu and the viewport edge when clamping. */
 const EDGE = 8;
 
-export function ContextMenu({ items, x, y, onClose, header }: ContextMenuProps) {
+export function ContextMenu({ items, x, y, onClose, header, title }: ContextMenuProps) {
   const overlayRoot = useOverlayRoot();
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
@@ -82,15 +86,28 @@ export function ContextMenu({ items, x, y, onClose, header }: ContextMenuProps) 
     setPos({ x: nx - originX, y: ny - originY });
   }, [x, y, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Focus the menu container so it captures keys immediately (Esc, arrows).
+  // Take the keyboard while open and give it back after. The row itself gets the focus, so
+  // a screen reader says its name.
   useEffect(() => {
-    menuRef.current?.focus();
+    const menu = menuRef.current;
+    const before = (menu?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement as HTMLElement | null;
+    menu?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    if (active >= 0) menuRef.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[active]?.focus({ preventScroll: true });
+  }, [active]);
 
   // Outside click / right-click anywhere else / scroll dismisses the menu.
   useEffect(() => {
+    // Opened by holding: when the finger lifts, the browser also sends a mouse press there.
+    const openedAt = Date.now();
+    let touched = 0;
     const onPointer = (ev: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(ev.target as Node)) onClose();
+      if (ev.type === 'touchstart') touched = Date.now();
+      else if (ev.type === 'mousedown' && !touched && Date.now() - openedAt < 700 && coarse()) return;
+      // Inside Home Assistant's shadow tree `target` is only the outer page element.
+      if (menuRef.current && !ev.composedPath().includes(menuRef.current)) onClose();
     };
     const onScroll = () => onClose();
     // capture phase so we win against stopPropagation inside tiles.
@@ -167,18 +184,18 @@ export function ContextMenu({ items, x, y, onClose, header }: ContextMenuProps) 
   };
 
   return createPortal(
-    // Wrap in `simui-root` so the scoped CSS applies even though we portal to
-    // <body> (outside the app's React tree) — matching Sheet.tsx's pattern.
     <div
       ref={menuRef}
       className="simui-overlay simui-ctxmenu"
       role="menu"
       tabIndex={-1}
       aria-orientation="vertical"
+      aria-label={title}
       style={{ left: pos.x, top: pos.y }}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {title && <div className="simui-ctxtitle" aria-hidden>{title}</div>}
       {header && (
         <div className="simui-ctxhead" onKeyDown={(e) => e.stopPropagation()}>
           {header}

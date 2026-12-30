@@ -1,19 +1,21 @@
 # simUI
 
-A beautiful, information-dense React UI layer for Home Assistant, embedded as a
+A beautiful React UI layer for Home Assistant, embedded as a
 **custom panel** — it lives in the HA sidebar and shows up in every Companion app
 (iOS / macOS / Android) at your normal HA address. No separate URL, no separate login,
 no YAML.
 
-simUI is two things:
+simUI is three things:
 
+- **A home view** — floors, rooms and one calm line per device, laid out by itself from *your* areas. Hide,
+  move or add to it in the app. See [`docs/HOME.md`](docs/HOME.md).
 - **A framework** — a small, legible block/widget model plus a binding system. One
   universal **Tile** leaf (owns a single entity), composed by a handful of **Block**
-  primitives (`hero / group / list / chart / card`) that own layout and grouping, bound
-  to live Home Assistant state. See [`FRAMEWORK.md`](FRAMEWORK.md).
-- **A preset gallery** — pre-composed, editable starting points (Home summary, Lights,
-  Climate, Sensors, Power, Server/Homelab). Pick one, it lays out *your* real devices,
-  then you edit it in the app. See [`PRESETS.md`](PRESETS.md).
+  primitives (`hero / group / list / chart / card / attention`) that own layout and grouping, bound
+  to live Home Assistant state. See [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md).
+- **A preset gallery** — pre-composed, editable starting points (Lights,
+  Media, Climate, Security, Sensors, Power, Server/Homelab). Pick one, it lays out *your* real devices,
+  then you edit it in the app. See [`docs/PRESETS.md`](docs/PRESETS.md).
 
 It is built to be a template gallery **for other people** — every surface is editable
 without YAML, approachable to non-power users (sensible auto-defaults, progressive
@@ -22,7 +24,7 @@ disclosure, graceful degradation), and adaptive across phone, tablet, and deskto
 > **Status: working prototype.** HACS-installable and published. The shell (Home summary
 > + device-type category views + native detail sheets), the editor, and the first presets
 > are in place and verified end-to-end in a headless browser. Known gaps and what's next
-> are tracked in [`TODO.md`](TODO.md) and [`ROADMAP.md`](ROADMAP.md).
+> are tracked in [`TODO.md`](TODO.md).
 
 > _Screenshots coming._
 
@@ -41,33 +43,30 @@ frontend. No manual file copy, no YAML, no token (it inherits HA auth).
 
 ## What it does
 
-- **Lands on a Home summary**, not a card grid — a status strip, favorites/scenes, a
-  category launcher, live status, and security, as a vertical priority feed.
-- **Two navigation axes** — rooms and device categories (Lights / Climate / Media /
-  Security / Sensors / Power / System / Scenes), each a *composed* cross-room surface.
-- **Layered disclosure** — glance at a tile, tap for a native detail Sheet (bottom sheet
-  on phone, popover on desktop), right-click / long-press for a context menu, smart-click
-  to expand a chart.
-- **Edit in the app, no YAML** — add cards from a gallery of ~23 kinds (each with a live
-  preview built from your real entities), configure blocks and individual tiles in a
-  no-YAML Inspector (name / icon / accent / state line / features / tap-actions), start
-  from a page template, drag to reorder and resize, with undo / redo. Home, room, and
-  category surfaces are all editable. Edits persist per user.
+- **Lands on Home** — one sentence that says what needs you ("Kitchen door is unlocked."), then your floors and
+  rooms. Each room is one card with a line per device: a picture of its state, its name, one control.
+- **Device tabs** — Lights, Climate, Blinds, Media and Security across all rooms. Energy, Sensors, Scenes and
+  System have their own pages.
+- **Safe by design** — locks, garage doors, gates and valves open with a slide, never with a tap.
+- **Cameras** — live pictures that run only while you look at them.
+- **Tap for more** — a tap on a name opens a sheet with everything the device can do. Right-click or hold for a
+  short menu.
+- **Edit in the app, no YAML** — add cards from a gallery of 20 kinds, each with a live preview of your own
+  devices. Name them, size them, choose what a tap does and when a card shows, start from a ready-made page, drag to
+  move and resize, with undo and redo. Home, rooms and device pages can all be edited. Changes are saved per user, in
+  Home Assistant.
 - **Entity widgets** — light, sensor, climate, media_player, cover, lock, camera, weather,
-  gauge, fan, vacuum, scene/script/button actions, and a generic fallback. Unavailable and
-  unknown states degrade gracefully (dimmed, no controls, no fabricated history).
+  gauge, fan, vacuum, valve, water heater, alarm, person, number and select helpers,
+  scene/script/button actions, and a generic fallback. Unavailable and
+  unknown states degrade gracefully (said in words, no controls, no invented history).
 - **TradingView-grade history** — `lightweight-charts` history cards with a colorized
   header readout, area/line fills, and dual-axis (e.g. merged generation + consumption on
   the Power surface).
 
 ## Design language
 
-Minimalist, clean, modern — show *the right* information, not the most. Dark-first;
-monochrome base plus a single accent (color reserved for state/active); tabular figures
-for all values. References: **Linear** (restrained dark palette, hairline borders, calm
-motion), **Apple / Apple Home** (continuous-radius cards, active-state tile tint),
-**TradingView** (thin lines, gridlines, crosshair readouts). The binding spec is
-[`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) — core rule: *compose, don't tile*.
+Calm, exact and warm. Colour means state and nothing else. Every device reads the same way. The rules are in
+[`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md).
 
 ## How it connects to Home Assistant
 
@@ -78,8 +77,7 @@ motion), **Apple / Apple Home** (continuous-radius cards, active-state tile tint
 - **Live + real-time** via [`home-assistant-js-websocket`](https://github.com/home-assistant/home-assistant-js-websocket):
   state subscriptions, service calls, and the area / device / entity registries (the
   registries drive auto-grouping and keep surfaces from reading as an entity dump).
-- **Theme-aware** — consumes HA's CSS variables / `hass.themes`, so simUI inherits the
-  user's theme and feels native.
+- **Light and dark** — follows Home Assistant, with a switch at the top for this device.
 - **Surgical updates** — per-entity subscriptions (`useEntity` / `useAggregate`) so a
   single state change doesn't re-render the whole surface.
 
@@ -104,21 +102,19 @@ remote HA needs CORS: add your dev origin (e.g. `http://localhost:5173`) to HA's
 `http: cors_allowed_origins:`.
 
 ```bash
+npm run check             # types, a scratch build, Python and whitespace
 npm run typecheck         # tsc --noEmit
-npm run build             # type-check + build → dist/simui-panel.js (single ES module)
-npm run build:integration # build, then copy the bundle into custom_components/simui/
+npm run build             # type-check + build → dist/ (simui-panel.js plus parts that load later)
+npm run build:integration # build, then copy it to custom_components/simui/frontend/
 ```
 
-`build:integration` is what produces the bundle the HACS integration serves.
+`build:integration` is what produces the files the HACS integration serves.
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md) — vision and locked architecture decisions (source of truth).
-- [`FRAMEWORK.md`](FRAMEWORK.md) — the Tile / Block / Chart / StatusStrip contracts.
-- [`PRESETS.md`](PRESETS.md) — the preset gallery and how each surface degrades.
-- [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) — the binding look-and-feel spec.
-- [`INSPIRATION.md`](INSPIRATION.md) — the real-world evidence behind the framework.
-- [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) — what shipped and what's next.
+- [`docs/`](docs/README.md) — the framework, the editor, the presets and the look-and-feel rules.
+- [`CHANGELOG.md`](CHANGELOG.md) — releases. [`TODO.md`](TODO.md) — what's next.
+- [`AGENTS.md`](AGENTS.md) — fixed decisions, code map and rules for AI coding tools.
 
 ## License
 
