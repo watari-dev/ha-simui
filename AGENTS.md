@@ -13,7 +13,7 @@ one test case. So every surface has to:
 
 ## Where things stand (31 December 2026)
 
-- The redesign the owner approved is built on `feat/room-first-home`, on top of 0.5.0-beta.2. It is not merged or
+- The redesign the owner approved is built on `feat/room-first-home`, on top of 0.5.0-beta.2. It is on test, not merged or
   released. The approved picture is [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
