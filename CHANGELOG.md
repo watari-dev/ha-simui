@@ -7,7 +7,9 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
-A complete redesign.
+## [0.5.0] - 2026-12-31
+
+A complete redesign. Restart Home Assistant after the update. Saved pages are kept.
 
 ### Added
 - **A new Home**: one sentence on top, then floors, rooms and one line per device, with drawn windows, doors and

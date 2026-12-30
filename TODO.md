@@ -3,8 +3,7 @@
 Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. How things work now is in
 [docs/](docs/README.md).
 
-**Status (31 December 2026):** the redesign is on `main` and not released. The last stable
-release is 0.4.1.
+**Status (31 December 2026):** the redesign is released as 0.5.0.
 
 ## Redesign
 
@@ -14,7 +13,6 @@ release is 0.4.1.
 
 ## Release
 
-- [ ] Decide on 0.5.0: tag it once the test in a real home is good.
 - [ ] Owner: confirm the MIT licence. It was picked as the default.
 - [ ] Put screenshots in the README.
 

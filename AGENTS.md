@@ -13,10 +13,11 @@ one test case. So every surface has to:
 
 ## Where things stand (31 December 2026)
 
-- The redesign the owner approved is on `main` and on test in a real home. It is not released yet. The approved picture is [`docs/design/home-mock.html`](docs/design/home-mock.html).
+- The redesign the owner approved is released as 0.5.0. The approved picture is
+  [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
-- The last stable release is 0.4.1.
+- The last stable release is 0.5.0.
 
 ## Fixed decisions
 
