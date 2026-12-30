@@ -109,4 +109,3 @@ function Edge({ span, onSize }: { span: BlockSpan; onSize: (span: BlockSpan) => 
   };
   return <span className="simui-card-edge" aria-hidden onPointerDown={press} />;
 }
-
