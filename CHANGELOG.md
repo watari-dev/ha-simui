@@ -7,6 +7,10 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+### Changed
+- The panel is built with Vite 8 and TypeScript 7. It is a little smaller and works the same.
+- The README has pictures.
+
 ## [0.5.0] - 2026-12-31
 
 A complete redesign. Restart Home Assistant after the update. Saved pages are kept.
