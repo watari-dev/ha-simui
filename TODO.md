@@ -3,7 +3,7 @@
 Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. How things work now is in
 [docs/](docs/README.md).
 
-**Status (31 December 2026):** the redesign is released as 0.5.0.
+**Status (31 December 2026):** the redesign is released, and 0.5.1 is the latest version.
 
 ## Redesign
 

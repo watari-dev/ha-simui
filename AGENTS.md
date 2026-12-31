@@ -17,7 +17,7 @@ one test case. So every surface has to:
   [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
-- The last stable release is 0.5.0.
+- The last stable release is 0.5.1.
 
 ## Fixed decisions
 

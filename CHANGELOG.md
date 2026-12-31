@@ -7,9 +7,34 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-31
+
+Fixes for the redesign. Restart Home Assistant after the update.
+
 ### Changed
 - The panel is built with Vite 8 and TypeScript 7. It is a little smaller and works the same.
 - The README has pictures.
+- A device tab that you customise starts with the same rooms and lines it showed before.
+- On a phone, four or more cameras under Security sit two across.
+- Home starts a little sooner, and tabs switch a little faster.
+- While you edit on a wide screen, the place for a card's settings says what it is for.
+
+### Fixed
+- Cards of half a column cut names and states short. Every room card is a full column now.
+- Speakers and TVs have their picture at the left and one play button at the right, like every other line.
+- Names lose words that say nothing: "Contact Sensor", "Switch Power", a number behind a virtual machine, or the same
+  word twice. Two sensors on one door are one line.
+- A group of sensors no longer counts its members twice under "Needs attention" and "Using the most".
+- Room temperatures show on Home and Climate only.
+- The fan no longer looks like a loading spinner.
+- A camera without a picture no longer fades into the page.
+- A long name takes a second line before it is cut, so "Bedside Lamp Left" and "Bedside Lamp Right" can be told apart.
+- Pages open with the right number of columns at once. On a wide screen they were drawn as one column first.
+- The highlight under the mouse follows the card's round corners.
+- The camera view fits a phone held sideways and a low window.
+- A menu too long for the screen can be scrolled without closing.
+- The floor buttons and tabs fade at an end that has more to show.
+- Clock times under charts, thousands separators, and the line-up of headings, menus, quiet lines and edit buttons.
 
 ## [0.5.0] - 2026-12-31
 
