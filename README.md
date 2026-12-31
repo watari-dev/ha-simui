@@ -21,12 +21,26 @@ It is built to be a template gallery **for other people** — every surface is e
 without YAML, approachable to non-power users (sensible auto-defaults, progressive
 disclosure, graceful degradation), and adaptive across phone, tablet, and desktop.
 
-> **Status: working prototype.** HACS-installable and published. The shell (Home summary
-> + device-type category views + native detail sheets), the editor, and the first presets
-> are in place and verified end-to-end in a headless browser. Known gaps and what's next
-> are tracked in [`TODO.md`](TODO.md).
+> **Status: beta.** It works, but it is young. Known gaps and what's next are in
+> [`TODO.md`](TODO.md).
 
-> _Screenshots coming._
+## What it looks like
+
+![Home: one sentence on top, then cameras, floors and rooms with one line per device](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/home.webp)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-home.webp" width="24%" alt="Home on a phone, light">
+  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-lights.webp" width="24%" alt="Lights in every room, dark">
+  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-lamp.webp" width="24%" alt="A lamp's sheet: brightness, colour and strength of colour">
+  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-security.webp" width="24%" alt="Security, with locks that slide">
+</p>
+
+![The Energy page: what makes and uses power right now, and over the day](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/energy.webp)
+
+![Adding a card in the editor: every card shows a live preview of your own devices](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/editor.webp)
+
+These pictures show the made-up home that comes with the code. Yours is laid out from your own floors, rooms and
+devices.
 
 ## Install (HACS)
 

@@ -14,7 +14,6 @@ Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. H
 ## Release
 
 - [ ] Owner: confirm the MIT licence. It was picked as the default.
-- [ ] Put screenshots in the README.
 
 ## Needed to replace a Lovelace dashboard
 
