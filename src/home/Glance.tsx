@@ -1,5 +1,6 @@
 import { memo, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { BigCamera } from '../camera';
+import { Turn } from '../components/Turn';
 import { useDashboard } from '../dashboard/store';
 import { useAggregate, useHassSource } from '../hass/context';
 import type { HassEntities } from '../types';
@@ -37,7 +38,7 @@ export const Glance = memo(function Glance({ model, narrow, children }: {
   const scenes = <GlanceScenes key="scenes" most={short && !narrow ? 2 : 4} chosen={config?.homeScenes} onAll={go.scenes} />;
   const rest = <GlanceRest key="rest" model={model} rows={short ? ROWS - 1 : ROWS} most={short ? MOST - 1 : MOST} onAll={openCategory} />;
   const battery = model.watch.batteries.length > 0 && <LowBattery key="battery" ids={model.watch.batteries} onOpen={openSheet} />;
-  if (narrow) return <div className="sh-glance is-one"><div>{doors}{children || lights}{camera}{scenes}{rest}{running}{battery}</div></div>;
+  if (narrow) return <div className="sh-glance is-one"><div>{doors}{children || lights}<Turn now={false} height={700}>{camera}{scenes}{rest}{running}{battery}</Turn></div></div>; // on a phone those are below the screen
   return (
     <div className="sh-glance">
       <div>{doors}{camera}{running}{scenes}</div>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { gateTo, type Gate } from '../hold';
 import type { CallService, HassEntities, HassEntity, HassSource } from '../types';
 
 const Ctx = createContext<HassSource | null>(null);
@@ -72,6 +73,36 @@ export function HassProvider({ source, children }: { source: HassSource; childre
   return <Ctx.Provider value={keyed}>{children}</Ctx.Provider>;
 }
 
+/** What a component listens to for states. */
+export interface Feed {
+  subscribe: HassSource['subscribe'];
+  getStates: HassSource['getStates'];
+  getKeysVersion?: () => number;
+}
+const FeedCtx = createContext<Feed | null>(null);
+/** For a page that can be held while it is out of sight (`ReadyPages.tsx`). */
+export const FeedProvider = FeedCtx.Provider;
+
+export function feedGate(source: HassSource): Feed & Pick<Gate<HassEntities>, 'shut' | 'open' | 'sync'> {
+  const { get, subscribe, shut, open, sync } = gateTo({ get: source.getStates, subscribe: source.subscribe });
+  // Which entities there are belongs to the states somebody sees.
+  let keys: number | null = null;
+  const now = () => source.getKeysVersion?.() ?? 0;
+  return {
+    subscribe, getStates: get, getKeysVersion: () => keys ?? now(),
+    shut: () => { keys ??= now(); shut(); },
+    open: () => { keys = null; open(); },
+    sync: () => { if (keys !== null) keys = now(); sync(); },
+  };
+}
+
+/** The states a component follows: its page's, which may be held, or else Home Assistant's own. */
+export function useFeed(): Feed {
+  const held = useContext(FeedCtx);
+  const source = useHassSource();
+  return held ?? source;
+}
+
 export function useHassSource(): HassSource {
   const s = useContext(Ctx);
   if (!s) throw new Error('useHassSource must be used inside <HassProvider>');
@@ -80,8 +111,8 @@ export function useHassSource(): HassSource {
 
 /** Subscribe to ONE entity. Re-renders only when that entity's object changes. */
 export function useEntity(entityId: string): HassEntity | undefined {
-  const source = useHassSource();
-  return useSyncExternalStore(source.subscribe, () => source.getStates()[entityId]);
+  const feed = useFeed();
+  return useSyncExternalStore(feed.subscribe, () => feed.getStates()[entityId]);
 }
 
 const ZERO_VERSION = () => 0;
@@ -94,8 +125,8 @@ const ZERO_VERSION = () => 0;
  * per-render `Object.keys(states).sort().join()` signature.
  */
 export function useEntityKeys(): number {
-  const source = useHassSource();
-  return useSyncExternalStore(source.subscribe, source.getKeysVersion ?? ZERO_VERSION);
+  const feed = useFeed();
+  return useSyncExternalStore(feed.subscribe, feed.getKeysVersion ?? ZERO_VERSION);
 }
 
 /**
@@ -115,11 +146,11 @@ export function useAggregate<T extends string | number | boolean>(
   compute: (states: HassEntities) => T,
   deps?: readonly (string | undefined)[],
 ): T {
-  const source = useHassSource();
+  const feed = useFeed();
   const cache = useRef<{ refs: (HassEntity | undefined)[]; value: T; compute: unknown } | null>(null);
 
   const getSnapshot = (): T => {
-    const states = source.getStates();
+    const states = feed.getStates();
     if (!deps) return compute(states);
     const prev = cache.current;
     // A render brings a new `compute` (another tab, another room): work it out again.
@@ -137,7 +168,7 @@ export function useAggregate<T extends string | number | boolean>(
     return value;
   };
 
-  return useSyncExternalStore(source.subscribe, getSnapshot);
+  return useSyncExternalStore(feed.subscribe, getSnapshot);
 }
 
 export function useCallService(): CallService {

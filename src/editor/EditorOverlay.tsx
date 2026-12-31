@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAreas, useRegistry } from '../dashboard/areas';
-import { useDashboard } from '../dashboard/store';
+import { useRoute } from '../dashboard/store';
 import { useEntityKeys, useHassSource } from '../hass/context';
 import { CardGallery } from './CardGallery';
 import { OnboardingHint } from './chrome/OnboardingHint';
@@ -22,7 +22,7 @@ export function EditorOverlay() {
 
 function Panels() {
   const editor = useEditor();
-  const { route } = useDashboard();
+  const route = useRoute();
   const source = useHassSource();
   const areas = useAreas();
   const registry = useRegistry();

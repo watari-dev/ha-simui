@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Pause, Play, SkipForward, Speaker, Tv } from 'lucide-react';
 import type { HassEntity } from '../types';
 import { prettyState, supportsFeature } from '../util';
@@ -81,13 +81,15 @@ function Progress({ e, playing }: { e: HassEntity; playing: boolean }) {
   const at = Number(e.attributes.media_position);
   const stamp = Date.parse(String(e.attributes.media_position_updated_at ?? ''));
   const [, tick] = useState(0);
+  const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!playing || !total) return;
-    const t = window.setInterval(() => { if (!document.hidden) tick((n) => n + 1); }, 1000);
+    // A page that waits out of sight has nobody to show the time to.
+    const t = window.setInterval(() => { if (!document.hidden && !el.current?.closest('.is-waiting')) tick((n) => n + 1); }, 1000);
     return () => window.clearInterval(t);
   }, [playing, total]);
   if (!total || !Number.isFinite(at)) return null;
   const now = at + (playing && Number.isFinite(stamp) ? (Date.now() - stamp) / 1000 : 0);
   const p = Math.min(1, Math.max(0, now / total));
-  return <span className="sh-ticks" style={{ '--p': p } as CSSProperties} aria-hidden><i /></span>;
+  return <span ref={el} className="sh-ticks" style={{ '--p': p } as CSSProperties} aria-hidden><i /></span>;
 }

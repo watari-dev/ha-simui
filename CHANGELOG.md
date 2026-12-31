@@ -7,6 +7,19 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+Everything opens faster. Restart Home Assistant after the update.
+
+### Changed
+- Pages, rooms and details open faster, the first time too. simUI gets the other pages ready while you do nothing, and
+  draws long pages in small pieces, so a slow tablet does not get stuck.
+- simUI starts in small steps, so the screen is never frozen while it loads.
+- Typing in Find shows each letter at once.
+
+### Fixed
+- Opening a page no longer asks every camera on it for a new picture when there is a fresh one.
+
 ## [0.7.0] - 2026-12-31
 
 A new way around: every room one click away, and Home on one screen. Restart Home Assistant after the update.

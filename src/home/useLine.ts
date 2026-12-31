@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { useCallService, useHassSource } from '../hass/context';
+import { useCallService, useFeed } from '../hass/context';
 import type { HassEntity } from '../types';
 import { isDead } from './status';
 
@@ -8,10 +8,10 @@ import { isDead } from './status';
  * from two lamps) a merged view: on if any is on, brightness averaged over the lit ones.
  */
 export function useLineEntity(ids: string[]): HassEntity | undefined {
-  const source = useHassSource();
+  const feed = useFeed();
   const cache = useRef<{ refs: (HassEntity | undefined)[]; value: HassEntity | undefined }>(undefined);
-  return useSyncExternalStore(source.subscribe, () => {
-    const states = source.getStates();
+  return useSyncExternalStore(feed.subscribe, () => {
+    const states = feed.getStates();
     if (ids.length === 1) return states[ids[0]];
     const refs = ids.map((id) => states[id]);
     const prev = cache.current;

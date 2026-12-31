@@ -1,8 +1,8 @@
 import { Suspense, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { CameraStrip, CameraWall } from '../camera';
-import { useDashboard } from '../dashboard/store';
-import { ARRANGE } from '../dashboard/useNavigation';
+import { useDashboard, useIsOpen } from '../dashboard/store';
+import { ARRANGE } from '../dashboard/navigation';
 import { useKioskOptional } from '../dashboard/kioskMode';
 import { useEditableSurface } from '../dashboard/useEditableSurface';
 import { Near } from '../components/Near';
@@ -73,10 +73,10 @@ export function useLineActions(model: HomeModel, of: HomeRoom | null = null) {
 }
 
 function Home({ model }: { model: HomeModel }) {
-  const { config, openRoom, openCategory, openSheet, closeSheet, sheetEntityId } = useDashboard();
+  const { config, openRoom, openCategory, openSheet, closeSheet } = useDashboard();
   const { enabled: kiosk } = useKioskOptional();
   const frame = useFrame();
-  const arranging = sheetEntityId === ARRANGE && !kiosk;
+  const arranging = useIsOpen(ARRANGE) && !kiosk;
   // Arranging starts at its top. Done goes back to where Home was: the browser does that by itself.
   useLayoutEffect(() => { if (arranging) window.scrollTo?.(0, 0); }, [arranging]);
   const small = useMemo(() => isSmall(model), [model]);

@@ -1,7 +1,8 @@
-import { useId, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
+import { startTransition, useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Search } from 'lucide-react';
 import { useDashboard } from '../dashboard/store';
-import { find, type Found } from './search';
+import { afterFrame } from '../inTurn';
+import { entriesOf, find, type Found } from './search';
 import { sheetId } from './homeContext';
 import { KindIcon } from './kindIcon';
 import type { HomeModel } from './model';
@@ -21,7 +22,11 @@ export function Find({ model, pages, input, hint, sheet, children }: {
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
   const id = useId();
-  const found = useMemo(() => find(model, pages, typed), [model, pages, typed]);
+  // The letter shows at once, what it finds a frame later.
+  const [asked, setAsked] = useState('');
+  if (!typed && asked) setAsked('');
+  useEffect(() => (asked === typed ? undefined : afterFrame(() => startTransition(() => setAsked(typed)))), [typed, asked]);
+  const found = useMemo(() => find(model, pages, asked), [model, pages, asked]);
 
   const go = (f: Found) => {
     setTyped('');
@@ -33,11 +38,14 @@ export function Find({ model, pages, input, hint, sheet, children }: {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setAt((n) => Math.max(0, Math.min(found.length - 1, n + (e.key === 'ArrowDown' ? 1 : -1))));
-    } else if (e.key === 'Enter' && found[at]) {
+    } else if (e.key === 'Enter') {
+      // What is typed now, even when the list is a letter behind.
+      const f = (asked === typed ? found : find(model, pages, typed))[at];
+      if (!f) return;
       e.preventDefault();
-      go(found[at]);
+      go(f);
       // A sheet gives the keyboard back to the box when it closes.
-      if (found[at].kind !== 'device') e.currentTarget.blur();
+      if (f.kind !== 'device') e.currentTarget.blur();
     } else if (e.key === 'Escape' && (typed || !sheet)) {
       e.stopPropagation();
       setTyped('');
@@ -65,15 +73,16 @@ export function Find({ model, pages, input, hint, sheet, children }: {
           spellCheck={false}
           enterKeyHint="go"
           onChange={(e) => { setTyped(e.target.value); setAt(0); }}
+          onFocus={() => { entriesOf(model, pages); }}
           onKeyDown={onKeyDown}
         />
         {hint && !typed && <kbd aria-hidden>{hint}</kbd>}
       </label>
       {/* Kept while somebody types, so it is where it was afterwards. */}
-      {children && <div className="sh-findrest" hidden={!!typed.trim()}>{children}</div>}
-      {typed.trim() && (
+      {children && <div className="sh-findrest" hidden={!!asked.trim()}>{children}</div>}
+      {asked.trim() && (
         <div className="sh-found" id={id} role="listbox" aria-label="Found">
-          {!found.length && <p className="sh-quiet" role="status">Nothing called “{typed.trim()}”.</p>}
+          {!found.length && <p className="sh-quiet" role="status">Nothing called “{asked.trim()}”.</p>}
           {found.map((f, i) => (
             <button key={f.key} id={`${id}-${i}`} type="button" role="option" aria-selected={i === at} tabIndex={-1} onPointerMove={() => setAt(i)} onClick={() => go(f)}>
               <KindIcon kind={f.kind === 'device' ? f.line.kind : f.kind} />

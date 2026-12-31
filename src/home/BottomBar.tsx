@@ -6,8 +6,8 @@ import { Sheet } from '../components/Sheet';
 import type { ContextMenuItem } from '../components/ContextMenu';
 import { useKioskOptional } from '../dashboard/kioskMode';
 import type { Page } from '../dashboard/pageTabs';
-import { useDashboard } from '../dashboard/store';
-import { MORE } from '../dashboard/useNavigation';
+import { useDashboard, useIsOpen, useRoute } from '../dashboard/store';
+import { MORE, pathOf } from '../dashboard/navigation';
 import { useAggregate } from '../hass/context';
 import { idsOf, openness, placed, tabSay } from './now';
 import type { HomeModel } from './model';
@@ -22,9 +22,10 @@ const ICONS: Record<string, LucideIcon> = {
 const FIRST = ['lights', 'climate', 'security', 'media', 'blinds', 'power'];
 
 /** The pages, under the thumb. It sticks to the bottom instead of floating: Home Assistant moves floating things. */
-export function BottomBar({ model, top, rest, own }: { model: HomeModel; top: Page[]; rest: Page[]; own: RefObject<ContextMenuItem[]> }) {
-  const { route, goHome, openCategory, sheetEntityId, openSheet, closeSheet } = useDashboard();
-  const open = sheetEntityId === MORE;
+export function BottomBar({ model, top, rest, own }: { model: HomeModel; top: Page[]; rest: Page[]; own: RefObject<Map<string, ContextMenuItem[]>> }) {
+  const { goHome, openCategory, openSheet, closeSheet } = useDashboard();
+  const route = useRoute();
+  const open = useIsOpen(MORE);
   const here = route.kind === 'category' ? route.id : 'home';
   const beside = useMemo(() => FIRST.flatMap((id) => top.find((p) => p.id === id) ?? []).slice(0, 3), [top]);
   const others = useMemo(() => [...top.filter((p) => !beside.includes(p)), ...rest], [top, rest, beside]);
@@ -49,7 +50,7 @@ export function BottomBar({ model, top, rest, own }: { model: HomeModel; top: Pa
         </button>
       </nav>
       <Sheet open={open} title="More" onClose={closeSheet}>
-        <More model={model} pages={others} own={own.current} onDone={() => closeSheet(MORE)} />
+        <More model={model} pages={others} own={own.current.get(pathOf(route)) ?? []} onDone={() => closeSheet(MORE)} />
       </Sheet>
     </>
   );

@@ -2,6 +2,11 @@
 
 .sh-frame { position: relative; min-height: 100vh; min-height: 100dvh; }
 .sh-frame > main { min-width: 0; outline: none; }
+/* Pages that wait to be opened (`ReadyPages.tsx`): laid out at their real width, in no space at all. */
+.sh-pages { position: relative; }
+.sh-page.is-waiting { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; overflow: clip; } /* nothing that children inherit: it would be worked out again for each of them */
+.sh-page.is-laid.is-waiting { content-visibility: hidden; }
+@supports not (content-visibility: hidden) { .sh-page.is-laid.is-waiting { display: none; } }
 .sh-frame.has-list { display: grid; grid-template-columns: 276px minmax(0, 1fr); align-items: start; }
 .sh-frame.has-list > main .sh-in { padding-left: 28px; }
 /* Arranging needs the whole page, and its Done must be the only way on. */
@@ -63,7 +68,11 @@
 /* ── the bar on a phone ──────────────────────────────────────────────────── */
 .sh-frame.has-bar { display: flex; flex-direction: column; }
 .sh-frame.has-bar > main { flex: 1; display: flex; flex-direction: column; }
-.sh-frame.has-bar > main > * { width: 100%; }
+.sh-frame.has-bar > main > .sh-pages { flex: 1; display: flex; flex-direction: column; }
+/* The same while it waits: another kind of box would be laid out again when it opens. */
+.sh-frame.has-bar .sh-page { display: flex; flex-direction: column; }
+.sh-frame.has-bar .sh-page:not(.is-waiting) { flex: 1; }
+.sh-frame.has-bar .sh-page > * { width: 100%; flex-shrink: 0; }
 .sh-bottom { position: sticky; bottom: 0; z-index: 6; display: flex; padding: 7px 4px calc(7px + var(--safe-bottom)); background: var(--bg); border-top: 1px solid var(--hairline); }
 .sh-bottom button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; color: var(--muted); font-size: 12.5px; font-weight: 500; text-align: center; border-radius: 14px; }
 .sh-bottom button > span:first-child { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: background 0.15s; }

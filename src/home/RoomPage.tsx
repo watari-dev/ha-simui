@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useAggregate, useEntity } from '../hass/context';
 import { RoomCameras } from '../camera';
@@ -9,6 +9,7 @@ import { useEditor } from '../editor/store';
 import { formatNumber, friendly, prettyState, relativeTime } from '../util';
 import { Header } from './Header';
 import { HomeActionsProvider } from './homeContext';
+import { Turn } from '../components/Turn';
 import { useLineActions } from './HomePage';
 import { Empty, useColumns } from './HomeRooms';
 import { OTHER, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
@@ -88,7 +89,7 @@ function Page({ model, room: r }: { model: HomeModel; room: HomeRoom }) {
         <HomeActionsProvider value={actions}>
           <Header model={model} title={r.name} say={say} back tabs={tabs} tab={null} more={more} action={lights.length > 0 && <AllOff lines={lights} label="Lights off" />} />
           <div ref={ref} className="sh-cols">
-            {count > 0 && stack(parts, Math.min(count, 3, Math.max(1, parts.length))).map((col, i) => <div key={i} className="sh-col">{col}</div>)}
+            {count > 0 && stack(parts.map((p) => ({ h: p.h, node: <Turn key={(p.node as ReactElement).key} height={p.h}>{p.node}</Turn> })), Math.min(count, 3, Math.max(1, parts.length))).map((col, i) => <div key={i} className="sh-col">{col}</div>)}
           </div>
           {off > 0 && <button type="button" className="sh-quiet" aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>{showHidden ? 'Hide them again' : `${off} hidden`}</button>}
           {!parts.length && !off && <Empty>Nothing in {r.name} yet.</Empty>}

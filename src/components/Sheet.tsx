@@ -76,8 +76,12 @@ export function Sheet({ open, title, subtitle, className, onClose, children }: S
     // Move focus into the sheet (what asks for it, else the first focusable, else the panel itself).
     const panel = panelRef.current;
     const target = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
-    target?.focus();
+    // It costs a layout: first the sheet, then this.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => { if (!panel?.contains(focusedIn(panel))) target?.focus(); }); });
     return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
       document.removeEventListener('keydown', onKeyDown, true);
       restoreRef.current?.focus?.();
     };

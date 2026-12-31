@@ -7,10 +7,10 @@ export interface FrameState {
   list: boolean;
   /** The bar at the bottom of a phone is there. */
   bar: boolean;
-  /** What only the open page offers, for the bar's More. */
-  own: RefObject<ContextMenuItem[]>;
+  /** What only one page offers, by page, for the bar's More. */
+  own: RefObject<Map<string, ContextMenuItem[]>>;
   find: () => void;
 }
 
-export const FrameContext = createContext<FrameState>({ list: false, bar: false, own: { current: [] }, find: () => {} });
+export const FrameContext = createContext<FrameState>({ list: false, bar: false, own: { current: new Map() }, find: () => {} });
 export const useFrame = () => useContext(FrameContext);

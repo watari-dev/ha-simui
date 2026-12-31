@@ -17,7 +17,7 @@ one test case. So every surface has to:
   [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
-- The last stable release is 0.7.0.
+- The last stable release is 0.7.1.
 
 ## Fixed decisions
 
@@ -95,6 +95,8 @@ dark and a light theme, with a device that is unavailable. Say which of these yo
   embedded.
 - **Home Assistant replaces the states object on every change**, and a large home has thousands of entities.
   Subscribe to one entity with `useEntity`, and memoise lists on `useEntityKeys`.
+- **Pages wait, ready to open** (`src/dashboard/ReadyPages.tsx`). Nothing on a page may listen to the address or measure itself while
+  it waits, and no changing React context may stand around the pages. Read Speed in [`docs/HOME.md`](docs/HOME.md) first.
 - **Saved dashboards must keep loading.** Keep the storage key `simui:dashboard:v2`, make new fields
   optional, and read [`docs/EDITOR.md`](docs/EDITOR.md) before changing the config version.
 - **A release has three version numbers**: `package.json`, `custom_components/simui/manifest.json` and the

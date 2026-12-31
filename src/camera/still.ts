@@ -52,6 +52,9 @@ export const absolute = (source: HassSource, path: string) => new URL(path, base
 
 const isGone = (e: HassEntity | undefined) => !e || e.state === 'unavailable';
 
+/** On the screen, and not on a page somebody just left: measuring there makes the browser lay out what is hidden. */
+const inSight = (v: View) => v.seen && !v.el.closest('.is-waiting');
+
 class Stills {
   private all = new Map<string, Still>();
   private running = 0;
@@ -124,7 +127,7 @@ class Stills {
   private size(s: Still): [number, number] {
     let w = 0;
     let h = 0;
-    for (const v of s.views) if (v.seen && v.el.clientWidth > w) { w = v.el.clientWidth; h = v.el.clientHeight; }
+    for (const v of s.views) if (inSight(v) && v.el.clientWidth > w) { w = v.el.clientWidth; h = v.el.clientHeight; }
     if (!w) return [0, 0];
     const wide = Math.ceil((w * Math.min(window.devicePixelRatio || 1, 2)) / 160) * 160;
     return [wide, Math.ceil((wide * h) / w)];
@@ -135,12 +138,12 @@ class Stills {
     window.clearTimeout(this.timer);
     if (document.hidden) return;
     const states = this.source.getStates();
-    const front = [...this.all.values()].some((s) => [...s.views].some((v) => v.front && v.seen));
+    const front = [...this.all.values()].some((s) => [...s.views].some((v) => v.front && inSight(v)));
     const now = Date.now();
     const due: Still[] = [];
     let next = Infinity;
     for (const s of this.all.values()) {
-      if (s.live || s.run || ![...s.views].some((v) => v.seen && (!front || v.front))) continue;
+      if (s.live || s.run || ![...s.views].some((v) => inSight(v) && (!front || v.front))) continue;
       const own = String(states[s.id]?.attributes.entity_picture ?? '');
       const sample = own.startsWith('data:'); // the sample home draws its own
       const width = this.size(s)[0];

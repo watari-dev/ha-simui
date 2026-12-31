@@ -1,10 +1,10 @@
 import { memo, useEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react';
 import { Lightbulb, Music } from 'lucide-react';
 import { useAggregate } from '../hass/context';
-import { useDashboard } from '../dashboard/store';
+import { useDashboard, useRoute } from '../dashboard/store';
 import { Find } from './Find';
 import { roomNow, roomsOf, type RoomNow } from './now';
-import type { HomeModel, HomeRoom } from './model';
+import type { HomeFloor, HomeModel, HomeRoom } from './model';
 
 /** One room as it is now. It is drawn again only when these few facts change. */
 export function useRoomNow(room: HomeRoom): RoomNow {
@@ -15,11 +15,24 @@ export function useRoomNow(room: HomeRoom): RoomNow {
 
 /** Every room, always in the same place, with a small mark for what is going on in it. */
 export const RoomList = memo(function RoomList({ model, pages, input }: { model: HomeModel; pages: { id: string; name: string }[]; input: RefObject<HTMLInputElement | null> }) {
-  const { route, goHome, openRoom } = useDashboard();
-  const at = route.kind === 'room' ? route.id : null;
   const shown = useMemo(() => new Set(roomsOf(model)), [model]);
-  const floors = model.floors.map((f) => ({ f, rooms: f.rooms.filter((r) => shown.has(r)) })).filter((x) => x.rooms.length);
+  const floors = useMemo(() => model.floors.map((f) => ({ f, rooms: f.rooms.filter((r) => shown.has(r)) })).filter((x) => x.rooms.length), [model, shown]);
   const aside = model.floors.flatMap((f) => f.rooms).find((r) => r.aside && !r.hidden);
+  return (
+    <aside
+      className="sh sh-list"
+      style={{ '--rooms': floors.reduce((n, x) => n + x.rooms.length, 0) + (aside ? 1 : 0), '--floors': floors.length } as CSSProperties}
+    >
+      <Find model={model} pages={pages} input={input} hint="/"><Rooms floors={floors} aside={aside} /></Find>
+    </aside>
+  );
+});
+
+/** Only this follows the address. */
+function Rooms({ floors, aside }: { floors: { f: HomeFloor; rooms: HomeRoom[] }[]; aside?: HomeRoom }) {
+  const { goHome, openRoom } = useDashboard();
+  const route = useRoute();
+  const at = route.kind === 'room' ? route.id : null;
 
   // A long home scrolls inside the list. The open room is never out of sight.
   const nav = useRef<HTMLElement>(null);
@@ -36,25 +49,18 @@ export const RoomList = memo(function RoomList({ model, pages, input }: { model:
   }, [at]);
 
   return (
-    <aside
-      className="sh sh-list"
-      style={{ '--rooms': floors.reduce((n, x) => n + x.rooms.length, 0) + (aside ? 1 : 0), '--floors': floors.length } as CSSProperties}
-    >
-      <Find model={model} pages={pages} input={input} hint="/">
-        <nav ref={nav} aria-label="Rooms">
-          <button type="button" aria-current={route.kind === 'home' ? 'page' : undefined} onClick={goHome}><b>Home</b></button>
-          {floors.map(({ f, rooms }) => (
-            <section key={f.id ?? 'none'} aria-label={f.name ?? (floors.length > 1 ? 'Elsewhere' : 'Rooms')}>
-              {(f.name || floors.length > 1) && <p aria-hidden>{f.name ?? 'Elsewhere'}</p>}
-              {rooms.map((r) => <Item key={r.id} room={r} here={r.id === at} onOpen={openRoom} />)}
-            </section>
-          ))}
-          {aside && <button type="button" className="is-aside" aria-current={at === aside.id ? 'page' : undefined} onClick={() => openRoom(aside.id)}><b>Not in a room</b><em>{aside.lines.length}</em></button>}
-        </nav>
-      </Find>
-    </aside>
+    <nav ref={nav} aria-label="Rooms">
+      <button type="button" aria-current={route.kind === 'home' ? 'page' : undefined} onClick={goHome}><b>Home</b></button>
+      {floors.map(({ f, rooms }) => (
+        <section key={f.id ?? 'none'} aria-label={f.name ?? (floors.length > 1 ? 'Elsewhere' : 'Rooms')}>
+          {(f.name || floors.length > 1) && <p aria-hidden>{f.name ?? 'Elsewhere'}</p>}
+          {rooms.map((r) => <Item key={r.id} room={r} here={r.id === at} onOpen={openRoom} />)}
+        </section>
+      ))}
+      {aside && <button type="button" className="is-aside" aria-current={at === aside.id ? 'page' : undefined} onClick={() => openRoom(aside.id)}><b>Not in a room</b><em>{aside.lines.length}</em></button>}
+    </nav>
   );
-});
+}
 
 const Item = memo(function Item({ room, here, onOpen }: { room: HomeRoom; here: boolean; onOpen: (id: string) => void }) {
   const n = useRoomNow(room);

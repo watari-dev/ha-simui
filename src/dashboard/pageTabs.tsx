@@ -5,6 +5,8 @@ import { useFrame } from '../home/frameContext';
 import { useTheme } from '../home/theme';
 import { TABS, type HomeModel } from '../home/model';
 import { useKioskOptional } from './kioskMode';
+import { pathOf } from './navigation';
+import { usePageRoute } from './page';
 import { presentCategories } from './presets/present';
 import { useDashboard } from './store';
 
@@ -47,12 +49,14 @@ export function usePages(model: HomeModel | null): { top: Page[]; rest: Page[] }
 export function usePageTabs(model: HomeModel | null, page: string | null, own: ContextMenuItem[]): { tabs: Page[]; more: ContextMenuItem[] } {
   const { top, rest } = usePages(model);
   const { openCategory } = useDashboard();
+  const at = pathOf(usePageRoute());
   const { enter } = useKioskOptional();
   const { dark, toggle } = useTheme();
   const frame = useFrame();
   useEffect(() => {
-    frame.own.current = own;
-    return () => { frame.own.current = []; };
+    const all = frame.own.current;
+    all.set(at, own);
+    return () => { if (all.get(at) === own) all.delete(at); };
   });
   // Home is in the list when the list is there.
   const tabs: Page[] = [...(frame.list ? [] : [{ id: 'home', name: 'Home' }]), ...top];

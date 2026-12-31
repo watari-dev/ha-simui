@@ -13,20 +13,15 @@ const wordsIn = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
 const MOST = 12;
 
-/** Every word typed has to start a word of the name or of its room, or, failing that, be somewhere in the name. */
-export function find(model: HomeModel, pages: { id: string; name: string }[], typed: string): Found[] {
-  const want = wordsIn(typed);
-  if (!want.length) return [];
-  /** 0: the name begins with it. 1: the name has it. 2: only the room does. 3: inside a word, as in "Deckenlampe". */
-  const rank = (name: string, note = ''): number => {
-    const own = wordsIn(name);
-    const all = [...own, ...wordsIn(note)];
-    if (!want.every((w) => all.some((x) => x.startsWith(w)))) return want.every((w) => own.some((x) => x.includes(w))) ? 3 : 9;
-    return own[0]?.startsWith(want[0]) ? 0 : want.some((w) => own.some((x) => x.startsWith(w))) ? 1 : 2;
-  };
-  const out: { f: Found; at: number }[] = [];
-  const put = (f: Found, group: number, note?: string) => { const r = rank(f.name, note); if (r < 9) out.push({ f, at: group + r }); };
+interface Entry { f: Found; own: string[]; all: string[]; group: number }
+/** The words of every name, looked up once for a home: a letter typed must not do it again. */
+const kept = new WeakMap<HomeModel, { pages: unknown; entries: Entry[] }>();
 
+export function entriesOf(model: HomeModel, pages: { id: string; name: string }[]): Entry[] {
+  const had = kept.get(model);
+  if (had?.pages === pages) return had.entries;
+  const entries: Entry[] = [];
+  const put = (f: Found, group: number, note = '') => { const own = wordsIn(f.name); entries.push({ f, own, all: [...own, ...wordsIn(note)], group }); };
   for (const f of model.floors) {
     for (const r of f.rooms) {
       if (!r.lines.length && !r.sensors.length) continue;
@@ -37,6 +32,21 @@ export function find(model: HomeModel, pages: { id: string; name: string }[], ty
   }
   for (const p of pages) put({ kind: 'page', key: p.id, name: p.name, note: 'Page', id: p.id }, 10);
   for (const l of model.house) put({ kind: 'device', key: l.key, name: l.name, note: 'Whole home', line: l }, 20);
+  kept.set(model, { pages, entries });
+  return entries;
+}
+
+/** Every word typed has to start a word of the name or of its room, or, failing that, be somewhere in the name. */
+export function find(model: HomeModel, pages: { id: string; name: string }[], typed: string): Found[] {
+  const want = wordsIn(typed);
+  if (!want.length) return [];
+  /** 0: the name begins with it. 1: the name has it. 2: only the room does. 3: inside a word, as in "Deckenlampe". */
+  const rank = ({ own, all }: Entry): number => {
+    if (!want.every((w) => all.some((x) => x.startsWith(w)))) return want.every((w) => own.some((x) => x.includes(w))) ? 3 : 9;
+    return own[0]?.startsWith(want[0]) ? 0 : want.some((w) => own.some((x) => x.startsWith(w))) ? 1 : 2;
+  };
+  const out: { f: Found; at: number }[] = [];
+  for (const e of entriesOf(model, pages)) { const r = rank(e); if (r < 9) out.push({ f: e.f, at: e.group + r }); }
   // Sorting keeps the order of the home among equals.
   return out.sort((a, b) => a.at - b.at).slice(0, MOST).map((x) => x.f);
 }

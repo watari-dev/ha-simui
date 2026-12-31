@@ -10,6 +10,7 @@ import { GraphBlock } from '../graphs/GraphBlock';
 import { Attention } from './Attention';
 import type { Block, BlockSpan, Condition } from './types';
 import { Near } from '../components/Near';
+import { Turn } from '../components/Turn';
 
 const spanClass = (s: BlockSpan): string => (s === 2 ? ' span-2' : s === 'full' ? ' span-full' : '');
 
@@ -56,7 +57,7 @@ export function StaticBlock({ block, later }: { block: Block; later?: boolean })
   if (!visible) return null;
   return (
     <div className={`simui-block${spanClass(block.span)}`}>
-      {later ? <Near height={heightOf(block)}><BlockBody block={block} /></Near> : <BlockBody block={block} />}
+      {later ? <Near height={heightOf(block)}><BlockBody block={block} /></Near> : <Turn height={heightOf(block)}><BlockBody block={block} /></Turn>}
     </div>
   );
 }

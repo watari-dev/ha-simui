@@ -1,10 +1,14 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Minimize2 } from 'lucide-react';
-import { OTHER_ROOM, useDashboard } from './store';
+import { OTHER_ROOM, useDashboard, useIsOpen, usePlaceNow, useRoute, useSheetId } from './store';
 import { useKiosk } from './kioskMode';
-import { EDIT } from './useNavigation';
+import { ARRANGE, EDIT, pathOf, type Route } from './navigation';
+import { usePages } from './pageTabs';
+import { ReadyPages } from './ReadyPages';
+import { roomsOf } from '../home/now';
 import { Frame } from '../home/Frame';
 import { HomePage } from '../home/HomePage';
+import { Opening } from '../home/Opening';
 import { RoomPage } from '../home/RoomPage';
 import { TABS, type Line } from '../home/model';
 import { parseSet } from '../home/SetSheet';
@@ -39,7 +43,10 @@ export const warm = () => idle(() => {
 });
 
 export function DashboardView() {
-  const { config, route, sheetEntityId, openSheet, closeSheet } = useDashboard();
+  const { config, openSheet, closeSheet } = useDashboard();
+  const place = usePlaceNow();
+  const editOpen = useIsOpen(EDIT);
+  const arranging = useIsOpen(ARRANGE);
   const { enabled: kiosk, exit: exitKiosk } = useKiosk();
   const editor = useEditor();
   const { dark } = useTheme();
@@ -81,8 +88,19 @@ export function DashboardView() {
 
   // A stable key per route so a surface that threw clears its error once you
   // navigate away (and so each surface gets its own boundary instance).
-  const routeKey = route.kind === 'home' ? 'home' : `${route.kind}/${route.id}`;
-  useEffect(() => { setCustomising(null); }, [routeKey]);
+  const model = useHomeModel();
+  const { top, rest } = usePages(model);
+  // What somebody may open next: the tabs, then the rooms in the order of the list.
+  const soon = useMemo<Route[]>(() => (!model ? [] : [
+    { kind: 'home' },
+    ...top.map((p): Route => ({ kind: 'category', id: p.id })),
+    ...roomsOf(model).map((r): Route => ({ kind: 'room', id: r.id })),
+    ...rest.map((p): Route => ({ kind: 'category', id: p.id })),
+  ]), [model, top, rest]);
+  const of = useMemo(() => ({}), [model, config]); // eslint-disable-line react-hooks/exhaustive-deps
+  const page = useCallback((r: Route) => <PageBody route={r} customising={customising} onCustomise={setCustomising} />, [customising]);
+
+  const onLeave = useCallback(() => setCustomising(null), []);
   // Done, or back to the ready-made page: show what is saved, which may be nothing.
   const wasEditing = useRef(false);
   useEffect(() => {
@@ -91,20 +109,22 @@ export function DashboardView() {
     wasEditing.current = editor.active;
   }, [editor.active]); // eslint-disable-line react-hooks/exhaustive-deps
   // Back, while editing: the same as Done.
-  const lastSheet = useRef(sheetEntityId);
+  const wasOpen = useRef(editOpen);
   useEffect(() => {
-    if (lastSheet.current === EDIT && sheetEntityId !== EDIT && editor.active) editor.exit();
-    lastSheet.current = sheetEntityId;
-  }, [sheetEntityId]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (wasOpen.current && !editOpen && editor.active) editor.exit();
+    wasOpen.current = editOpen;
+  }, [editOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
-      <ErrorBoundary compact label="This view" resetKey={routeKey}>
-        <Frame plain={editor.active}><Suspense fallback={null}>{body()}</Suspense></Frame>
-      </ErrorBoundary>
-      <ErrorBoundary compact label="Detail" resetKey={sheetEntityId ?? ''}>
-        <SheetHost entityId={sheetEntityId?.startsWith('simui:') ? null : sheetEntityId} onClose={closeSheet} />
-      </ErrorBoundary>
+      <OnePage onLeave={onLeave}>
+        <Opening model={model} route={place.route()}>
+          <Frame plain={editor.active}>
+            <ReadyPages soon={soon} of={of} alone={!model || editor.active || !!customising || arranging} render={page} />
+          </Frame>
+        </Opening>
+      </OnePage>
+      <OneSheet onClose={closeSheet} />
       {/* No editing in kiosk — the floating editor chrome stays unmounted. Outside
           kiosk it mounts once at the router level and self-gates on `editor.active`,
           driving every surface (home / room / category) from a single instance. */}
@@ -117,19 +137,38 @@ export function DashboardView() {
       )}
     </>
   );
+}
 
-  function body() {
-    if (!config) return <div className="simui-msg is-wait">Loading dashboard…</div>;
-    if (route.kind === 'category') {
-      const own = config.overrides?.[`category:${route.id}`] || customising === route.id;
-      return TABS[route.id] && !own
-        ? <HomePage tab={route.id} onCustomise={setCustomising} />
-        : <CategoryView key={route.id} categoryId={route.id} startEditing={customising === route.id} />;
-    }
-    const room = route.kind === 'room' ? config.rooms.find((r) => r.id === route.id) ?? (route.id === OTHER_ROOM.id ? OTHER_ROOM : undefined) : undefined;
-    if (!room) return <HomePage tab={null} onCustomise={setCustomising} />; // Home, or a link to a room that is gone
-    return room.custom || editor.active ? <RoomView key={room.id} room={room} /> : <RoomPage key={room.id} room={room} />;
+/** A page that broke is forgotten when somebody goes to another one. */
+function OnePage({ onLeave, children }: { onLeave: () => void; children: ReactNode }) {
+  const at = pathOf(useRoute());
+  useEffect(onLeave, [at, onLeave]);
+  return <ErrorBoundary compact label="This view" resetKey={at}>{children}</ErrorBoundary>;
+}
+
+function OneSheet({ onClose }: { onClose: () => void }) {
+  const id = useSheetId();
+  return (
+    <ErrorBoundary compact label="Detail" resetKey={id ?? ''}>
+      <SheetHost entityId={id?.startsWith('simui:') ? null : id} onClose={onClose} />
+    </ErrorBoundary>
+  );
+}
+
+/** The page behind one address. */
+function PageBody({ route, customising, onCustomise }: { route: Route; customising: string | null; onCustomise: (id: string) => void }) {
+  const { config } = useDashboard();
+  const editor = useEditor();
+  if (!config) return <div className="simui-msg is-wait">Loading dashboard…</div>;
+  if (route.kind === 'category') {
+    const own = config.overrides?.[`category:${route.id}`] || customising === route.id;
+    return TABS[route.id] && !own
+      ? <HomePage tab={route.id} onCustomise={onCustomise} />
+      : <CategoryView key={route.id} categoryId={route.id} startEditing={customising === route.id} />;
   }
+  const room = route.kind === 'room' ? config.rooms.find((r) => r.id === route.id) ?? (route.id === OTHER_ROOM.id ? OTHER_ROOM : undefined) : undefined;
+  if (!room) return <HomePage tab={null} onCustomise={onCustomise} />; // Home, or a link to a room that is gone
+  return room.custom || editor.active ? <RoomView key={room.id} room={room} /> : <RoomPage key={room.id} room={room} />;
 }
 
 /** The single native-Sheet host. Tap → more-info opens it. */

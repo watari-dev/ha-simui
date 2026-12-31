@@ -11,6 +11,7 @@ import type { Room } from '../dashboard/types';
 import { feedsSomething, isWayIn, membersOf } from '../dashboard/rows/guard';
 import { byText, domainOf, friendly } from '../util';
 import { camerasOf, type CameraInfo } from '../camera/list';
+import { atOnce } from '../inSteps';
 import { arranged } from './arranged';
 import { curate, leavesOf } from './curate';
 import { isStatusLight, lineName, stem, whichOne, withoutRoom } from './names';
@@ -240,11 +241,15 @@ const GUARDS = new Set(['door', 'window', 'garage_door', 'opening', 'motion', 'o
 /** The room for devices that Home Assistant has in no area. */
 export const OTHER = 'other';
 
-export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
+export const buildHome = (rooms: Room[], ctx: Ctx): HomeModel => atOnce(homeSteps(rooms, ctx));
+
+/** The same, with places to pause: a big home is a lot to look through while the panel starts. */
+export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> {
   const { states, registry } = ctx;
   const meta = new Map(registry?.entities.map((e) => [e.entity_id, e]));
   const device = new Map(registry?.devices.map((d) => [d.id, d.area_id]));
   const fallback = registry ? null : heuristicAreas(states);
+  yield;
 
   const primary: HassEntity[] = Object.values(states).filter((e) => {
     const m = meta.get(e.entity_id);
@@ -253,6 +258,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
     });
   });
 
+  yield;
   // entity → area
   const inArea = new Map<string, HassEntity[]>();
   const loose: HassEntity[] = [];
@@ -274,7 +280,10 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
   const isCar = (id: string) => domainOf(id) === 'lock' && !!deviceOf(id) && roaming.has(deviceOf(id));
   const wholeHouse: HassEntity[] = [];
   const areas = new Map(registry?.areas.map((a) => [a.area_id, a]));
-  const homeRooms: HomeRoom[] = rooms.filter((r) => r.id !== OTHER).map((r) => {
+  yield;
+  const homeRooms: HomeRoom[] = [];
+  for (const r of rooms) {
+    if (r.id === OTHER) continue;
     const area = r.areaId ? areas.get(r.areaId) : [...areas.values()].find((a) => a.name === r.name);
     const name = area?.name ?? r.name;
     let entities = inArea.get(area?.area_id ?? r.name);
@@ -297,7 +306,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
       wholeHouse.push(...entities.filter(house));
       entities = entities.filter((e) => !house(e));
     }
-    return arranged(r, {
+    homeRooms.push(arranged(r, {
       id: r.id,
       name,
       floorId: area?.floor_id ?? null,
@@ -310,8 +319,9 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
       hidden: r.hidden ?? false,
       hiddenLines: r.hiddenLines ?? [],
       cameras: [] as CameraInfo[],
-    });
-  });
+    }));
+    yield;
+  }
   const cameras = camerasOf(
     primary.filter((e) => domainOf(e.entity_id) === 'camera').sort(byName), states, registry, homeRooms,
     Object.assign({}, ...rooms.map((r) => r.lineNames)),
@@ -326,6 +336,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
   const known = new Set(floorList.map((f) => f.floor_id));
   floors.push({ id: null, name: null, climate: [], rooms: homeRooms.filter((r) => !r.floorId || !known.has(r.floorId)) });
 
+  yield;
   // Things nobody put in a room yet. They still have to be somewhere. A group is left out when
   // its members show by themselves: "All Lights" is the lights already in the rooms.
   const shownIds = new Set(homeRooms.flatMap((r) => r.lines.flatMap((l) => l.ids)));
@@ -344,6 +355,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
     }));
   }
 
+  yield;
   // Air conditioning often serves a floor and has no room: "First Floor A/C".
   const house: Line[] = [];
   for (const e of loose.filter((x) => domainOf(x.entity_id) === 'climate' && !shownIds.has(x.entity_id)).sort(byName)) {
@@ -368,6 +380,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
   const weathers = primary.filter((e) => domainOf(e.entity_id) === 'weather' && !/hourly/i.test(e.entity_id));
   const weather = weathers.find((e) => e.attributes.temperature != null) ?? weathers[0];
 
+  yield;
   // Batteries in things that guard or watch the house. Phones and cars look after themselves.
   const fixed = new Set(primary
     .filter((e) => ['lock', 'cover', 'camera', 'climate', 'valve'].includes(domainOf(e.entity_id))

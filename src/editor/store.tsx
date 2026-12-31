@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { arrayMove } from '../util';
-import { useDashboard } from '../dashboard/store';
+import { useDashboard, useRoute } from '../dashboard/store';
 import type { Block } from '../dashboard/types';
 import { prune, savedBlocks, surfaceKey } from './blockEdits';
 import { detachBlock } from './clipboard';
@@ -33,7 +33,8 @@ export function useEditor(): EditorValue {
 export const useEditorOptional = (): EditorValue | null => useContext(Ctx);
 
 export function EditorProvider({ children }: { children: ReactNode }) {
-  const { config, route, editing, setEditing, mutateBlocks } = useDashboard();
+  const { config, editing, setEditing, mutateBlocks } = useDashboard();
+  const route = useRoute();
   const key = surfaceKey(route);
   const room = route.kind === 'room' ? config?.rooms.find((r) => r.id === route.id) : undefined;
 
@@ -65,8 +66,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     p.write();
   }, []);
 
-  const save = useRef(mutateBlocks);
-  save.current = mutateBlocks;
+  // For the page it was made on, wherever somebody is by the time it is saved.
+  const toPage = (fn: (b: Block[]) => Block[]) => mutateBlocks(route, fn);
+  const save = useRef(toPage);
+  save.current = toPage;
   const show = useCallback((next: BlockConfig[], sel?: Selection) => {
     live.current.blocks = next;
     setBlocks(next);
@@ -231,9 +234,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   useShortcuts(active && stage === 'cards', panel, live, actions);
 
-  const value: EditorValue = {
-    active, stage, dirtyBlocks: blocks, selection, panel, ...actions, exit,
-    canUndo: history.current.canUndo, canRedo: history.current.canRedo,
-  };
+  const { canUndo, canRedo } = history.current;
+  // The same object until editing changes: opening a page must not draw everything that asks about editing.
+  const value = useMemo<EditorValue>(
+    () => ({ active, stage, dirtyBlocks: blocks, selection, panel, ...actions, exit, canUndo, canRedo }),
+    [active, stage, blocks, selection, panel, actions, exit, canUndo, canRedo],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

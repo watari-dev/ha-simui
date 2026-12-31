@@ -4,11 +4,20 @@ import { fetchRawRegistry, type RawRegistry } from '../dashboard/areas';
 import { useDashboard } from '../dashboard/store';
 import type { HassSource } from '../types';
 import type { Room } from '../dashboard/types';
-import { buildHome, type HomeModel } from './model';
+import { inSteps } from '../inSteps';
+import { buildHome, homeSteps, type HomeModel } from './model';
 
 interface Kept { registry?: RawRegistry | null; keys?: number; rooms?: Room[]; model?: HomeModel }
 /** Kept per connection, so going back to Rooms or into a room draws at once. */
 const kept = new WeakMap<HassSource, Kept>();
+
+/** The first time, before anything is drawn: in steps, so the page is never stuck. */
+export async function prepareHome(source: HassSource, rooms: Room[]): Promise<void> {
+  const registry = source.registry ?? await fetchRawRegistry(source);
+  const keys = source.getKeysVersion?.() ?? 0;
+  const model = await inSteps(homeSteps(rooms, { states: source.getStates(), registry }));
+  kept.set(source, { registry, keys, rooms, model });
+}
 
 /** The home as floors, rooms and lines. `null` while Home Assistant is still answering. */
 export function useHomeModel(): HomeModel | null {

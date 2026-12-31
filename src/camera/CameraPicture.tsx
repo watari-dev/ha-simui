@@ -17,7 +17,9 @@ export function useStill(id: string, ref: RefObject<Element | null>, front = fal
     const view: View = { el: ref.current, seen: false, front };
     const stop = stills.watch(id, view);
     const io = new IntersectionObserver((all) => {
-      view.seen = all[all.length - 1].isIntersecting;
+      const seen = all[all.length - 1].isIntersecting;
+      if (seen === view.seen) return;
+      view.seen = seen;
       stills.pump();
     }, { rootMargin: '80px' });
     io.observe(ref.current);
@@ -48,7 +50,12 @@ export function CameraPicture({ cam, label = 'name', front, className = '', chos
   const { picture, off } = useStill(cam.id, ref, front);
   const since = useGoneSince(cam.id);
   const gone = since > 0;
-  useEffect(() => { if (!gone) stills.refresh(cam.id); }, [gone, cam.id, stills]);
+  // It came back. Not at the start: many pages that wait have the same camera, and it would ask for each.
+  const was = useRef(gone);
+  useEffect(() => {
+    if (was.current && !gone) stills.refresh(cam.id);
+    was.current = gone;
+  }, [gone, cam.id, stills]);
   const hold = useHold((x, y) => onMenu?.(x, y));
 
   const name = label === 'short' ? cam.short : cam.name;

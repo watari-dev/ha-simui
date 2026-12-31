@@ -1,14 +1,19 @@
-import { Fragment, memo, startTransition, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, memo, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAggregate } from '../hass/context';
 import type { HomeFloor, HomeModel, HomeRoom, Line } from './model';
-import { landing } from '../dashboard/useNavigation';
-import { aboveFold, toColumns } from './pack';
+import { landing } from '../dashboard/navigation';
+import { Turn } from '../components/Turn';
+import { aboveFold, cardHeight, toColumns } from './pack';
 import { LineRow } from './rows';
 import { RoomCard } from './RoomCard';
 import { markOf, offlineText, pickLines } from './status';
 
 /** The last answer, so a page that opens again is right at once. */
 const lastCounts = new Map<number, number>();
+
+const fits = (width: number, min: number) => Math.max(1, Math.min(4, Math.floor((width + 16) / (min + 16))));
+/** Known before the first page is made, so it is made once. */
+export const setColumns = (width: number, mins: number[]) => { if (width) for (const m of mins) lastCounts.set(m, fits(width, m)); };
 
 /**
  * How many columns of at least `min` fit: the panel's own width, not the window's. 0 until it
@@ -22,7 +27,7 @@ export function useColumns(min = 360) {
     if (!el) return;
     const take = (width: number) => {
       if (!width) return;
-      const n = Math.max(1, Math.min(4, Math.floor((width + 16) / (min + 16))));
+      const n = fits(width, min);
       lastCounts.set(min, n);
       setCount(n);
     };
@@ -33,18 +38,6 @@ export function useColumns(min = 360) {
     return () => ro.disconnect();
   }, [el, min]);
   return [ref, count] as const;
-}
-
-/** The cards on the screen come first, the ones below it a frame later: a tap is answered at once in a home of any size. */
-function useAllDrawn(): boolean {
-  const [all, setAll] = useState(() => landing.y > 0);
-  useEffect(() => {
-    if (all) return;
-    let timer = 0;
-    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => startTransition(() => setAll(true))); });
-    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
-  }, [all]);
-  return all;
 }
 
 type Menu = (x: number, y: number, line: Line, room: HomeRoom) => void;
@@ -77,18 +70,22 @@ export const HomeRooms = memo(function HomeRooms({ model, tab, only, quiet, onOp
     })
     .filter((x) => x.rooms.length || (x.f.climate.length > 0 && (!tab || tab === 'climate')));
 
-  const drawn = useAllDrawn();
-  const some = drawn ? null : aboveFold(floors, count || 1, window.innerHeight, tab);
+  // The cards on the screen come first, the ones below it a moment later: a tap is answered at once in a
+  // home of any size. Somebody who comes back to a place further down gets all of it at once.
+  const [first] = useState(() => landing.y <= 0);
+  const some = first ? aboveFold(floors, count || 1, window.innerHeight, tab) : null;
 
   return (
     <div ref={ref} className="sh-floors" style={{ '--n': count || 1 } as CSSProperties}>
-      {count > 0 && floors.map(({ f, span, columns }, at) => (!some || at < 1 || some[at].some((n) => n > 0) || !columns.flat().length) && (
+      {count > 0 && floors.map(({ f, span, columns }, at) => (
         <section key={f.id ?? 'none'} className="sh-floor" style={{ gridColumn: `span ${span}` }}>
           {(f.name || model.floors.length > 1) && <FloorHead floor={f} climate={!tab || tab === 'climate'} />}
           <div className="sh-cols">
             {columns.map((column, i) => (
               <div key={i} className="sh-col">
-                {(some ? column.slice(0, some[at][i]) : column).map((r) => <RoomCard key={r.id} room={r} tab={tab} onOpen={onOpen} onMenu={onMenu} />)}
+                {column.map((r, n) => (
+                  <Turn key={r.id} height={cardHeight(r, tab)} now={!some || n < some[at][i]}><RoomCard room={r} tab={tab} onOpen={onOpen} onMenu={onMenu} /></Turn>
+                ))}
               </div>
             ))}
           </div>

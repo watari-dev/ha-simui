@@ -1,8 +1,9 @@
-import { useCallback, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { arrayMove } from '../util';
 import { useEntityKeys, useHassSource } from '../hass/context';
 import type { Block, DashboardConfig, HomeLook, Room } from './types';
-import { useNavigation, type Navigation, type Route } from './useNavigation';
+import { makeNavigation, type Navigation, type Place, type Route } from './navigation';
+import { holdable, type Holdable } from '../hold';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { addNewRooms, generateDefault } from './generateDefault';
 import { resolveAreas, resolveRegistryMeta } from './areas';
@@ -10,18 +11,20 @@ import { loadDashboard, watchDashboard } from './storage';
 import { useSaving } from './useSaving';
 import { uid } from '../util';
 import { OTHER } from '../home/model';
+import { prepareHome } from '../home/useHomeModel';
+import { breath } from '../inSteps';
 
 /** Devices that Home Assistant has in no area. */
 export const OTHER_ROOM: Room = { id: OTHER, name: 'Not in a room', areaId: null, blocks: [] };
 
 export type { Route };
 
-interface DashboardCtx extends Navigation {
+export interface DashboardCtx extends Navigation {
   config: DashboardConfig | null;
   editing: boolean;
   setEditing: (v: boolean) => void;
-  /** Raw surface-block mutator — the editor store flushes dirtyBlocks through this. */
-  mutateBlocks: (fn: (blocks: Block[]) => Block[]) => void;
+  /** Change the cards of one page — the editor store flushes dirtyBlocks through this. */
+  mutateBlocks: (route: Route, fn: (blocks: Block[]) => Block[]) => void;
   /** Snapshot a generated category surface into a persisted, editable override. */
   createOverride: (categoryId: string, blocks: Block[]) => void;
   /** Drop a category override → back to the live preset. */
@@ -37,31 +40,67 @@ interface DashboardCtx extends Navigation {
   moveRoom: (id: string, overId: string) => void;
 }
 
-const Ctx = createContext<DashboardCtx | null>(null);
+// Both contexts hold something that never changes. What does change is listened to, so a page
+// that waits out of sight can be held (`ReadyPages.tsx`).
+const Ctx = createContext<Holdable<DashboardCtx> | null>(null);
+/** For a page, which gets one it can hold. */
+export const DashboardStore = Ctx.Provider;
+const PlaceCtx = createContext<{ place: Place; land: () => void } | null>(null);
 
-export function useDashboard(): DashboardCtx {
+export function useDashboardStore(): Holdable<DashboardCtx> {
   const v = useContext(Ctx);
   if (!v) throw new Error('useDashboard must be used inside <DashboardProvider>');
   return v;
 }
+export function useDashboard(): DashboardCtx {
+  const store = useDashboardStore();
+  return useSyncExternalStore(store.subscribe, store.get);
+}
+
+/** For something that asks where we are only when it needs to know. */
+export const usePlaceNow = () => usePlace().place;
+const usePlace = () => {
+  const v = useContext(PlaceCtx);
+  if (!v) throw new Error('useRoute must be used inside <DashboardProvider>');
+  return v;
+};
+/** The address. Only for what stands around the pages: a page knows its own from `usePageRoute`. */
+export function useRoute(): Route {
+  const { place } = usePlace();
+  return useSyncExternalStore(place.subscribe, place.route);
+}
+/** What is open over the page. */
+export function useSheetId(): string | null {
+  const { place } = usePlace();
+  return useSyncExternalStore(place.subscribe, place.sheet);
+}
+/** Whether one certain thing is open: draws again only when that changes. */
+export function useIsOpen(id: string): boolean {
+  const { place } = usePlace();
+  return useSyncExternalStore(place.subscribe, () => place.sheet() === id);
+}
+/** Where a page starts: call it from what holds the pages. */
+export const useLanding = () => usePlace().land;
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const source = useHassSource();
   const [config, setConfig] = useState<DashboardConfig | null>(null);
-  const [editing, setEditing] = useState(false);
-  const nav = useNavigation(() => setEditing(false));
-  const { route } = nav;
+  const later = useRef<Holdable<DashboardCtx>>(undefined);
+  // Straight into the store: the editor starts in the same moment, and stops when it finds this off.
+  const setEditing = useCallback((editing: boolean) => { const s = later.current; if (s && s.get().editing !== editing) s.set({ ...s.get(), editing }); }, []);
+  const [nav] = useState(() => makeNavigation(() => setEditing(false)));
+  useEffect(() => nav.start(), [nav]);
   // The config as Home Assistant has it. Only something different from it is worth saving.
   const known = useRef<DashboardConfig | null>(null);
   /** The registries, once Home Assistant has sent them: what a new home is made of. */
   const made = useRef<() => DashboardConfig>(undefined);
+  /** A saved home keeps every edit and gains the rooms added in Home Assistant since. */
+  const own = (c: DashboardConfig | null) => { const fresh = made.current!(); return c ? addNewRooms(c, fresh) : fresh; };
   const show = useCallback((c: DashboardConfig | null) => {
     if (!made.current) return;
-    const fresh = made.current();
-    // A saved home keeps every edit and gains the rooms added in Home Assistant since.
-    known.current = c ? addNewRooms(c, fresh) : fresh;
+    known.current = own(c);
     setConfig(known.current);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const saving = useSaving(source, show);
 
   useEffect(() => {
@@ -70,10 +109,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     void (async () => {
       // The registries also feed the curation gate (diagnostic/hidden = noise). Ask for it all at once.
       const [saved, areas, registry] = await Promise.all([loadDashboard(source), resolveAreas(source), resolveRegistryMeta(source)]);
+      await breath();
       if (!alive) return;
       made.current = () => generateDefault(source.getStates(), areas, registry);
+      const first = own(saved.config);
+      await prepareHome(source, first.rooms).catch(() => {}); // the page makes it again, and says what is wrong
+      if (!alive) return;
       saving.start(saved);
-      show(saved.config);
+      known.current = first;
+      setConfig(first);
       stop = watchDashboard(source, saving.hear);
     })();
     return () => { alive = false; stop(); };
@@ -107,7 +151,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   // Edit the CURRENT surface's blocks — a room, or an overridden category. A
   // category must be overridden (snapshotted) before it can be mutated.
-  const mutateBlocks = (fn: (blocks: Block[]) => Block[]) => {
+  const mutateBlocks = (route: Route, fn: (blocks: Block[]) => Block[]) => {
     setConfig((c) => {
       if (!c) return c;
       if (route.kind === 'home') {
@@ -136,10 +180,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const value: DashboardCtx = {
+  // Everything in it works on the newest config by itself, so it is made again only for what is read from it.
+  const value = useMemo<DashboardCtx>(() => ({
     config,
-    ...nav,
-    editing,
+    ...nav.go,
+    editing: later.current?.get().editing ?? false,
     setEditing,
     mutateBlocks,
     createOverride: (categoryId, blocks) =>
@@ -191,12 +236,22 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         const to = c.rooms.findIndex((r) => r.id === overId);
         return from < 0 || to < 0 ? c : { ...c, rooms: arrayMove(c.rooms, from, to) };
       }),
-  };
+  }), [config, nav]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [store] = useState(() => holdable(value));
+  later.current = store;
+  const given = useRef(value);
+  useLayoutEffect(() => {
+    if (given.current === value) return;
+    given.current = value;
+    store.set({ ...value, editing: store.get().editing });
+  }, [store, value]);
 
   return (
-    <Ctx.Provider value={value}>
-      <ConnectionBanner unsaved={saving.waiting} />
-      {children}
-    </Ctx.Provider>
+    <PlaceCtx.Provider value={nav}>
+      <Ctx.Provider value={store}>
+        <ConnectionBanner unsaved={saving.waiting} />
+        {children}
+      </Ctx.Provider>
+    </PlaceCtx.Provider>
   );
 }

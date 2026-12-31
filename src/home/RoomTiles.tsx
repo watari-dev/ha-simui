@@ -1,4 +1,5 @@
 import { memo, useMemo, type CSSProperties } from 'react';
+import { Turn } from '../components/Turn';
 import { useColumns } from './HomeRooms';
 import { floorSpans, roomsOf, tileWords } from './now';
 import { useRoomLights } from './GlanceLights';
@@ -15,10 +16,11 @@ export const RoomTiles = memo(function RoomTiles({ model, onOpen, wall }: { mode
   return (
     <div ref={ref} className={`sh-tilefloors${wall ? ' is-wall' : ''}`} style={{ '--n': n || 1, '--rows': rows, '--heads': heads } as CSSProperties}>
       {(!wall || n > 0) && floors.map(({ f, rooms }, i) => (
-        <section key={f.id ?? 'none'} className="sh-room" style={wall ? { gridColumn: `span ${spans[i]}`, '--span': spans[i] } as CSSProperties : undefined}>
+        // The first floors fill the screen, the others come a frame later.
+        <Turn key={f.id ?? 'none'} now={wall || i < 1} height={34 + Math.ceil(rooms.length / Math.max(2, n)) * 84}><section className="sh-room" style={wall ? { gridColumn: `span ${spans[i]}`, '--span': spans[i] } as CSSProperties : undefined}>
           {(f.name || floors.length > 1) && <h2><b>{f.name ?? 'Elsewhere'}</b></h2>}
           <div className="sh-tiles">{rooms.map((r) => <Tile key={r.id} room={r} onOpen={onOpen} wall={wall} />)}</div>
-        </section>
+        </section></Turn>
       ))}
     </div>
   );

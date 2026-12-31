@@ -34,7 +34,7 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 - The list and the tiles keep Home Assistant's floors and the owner's order. **What is on never moves a room.**
 - `Find.tsx` finds rooms, pages and devices (`search.ts` has the rules). `/` goes to it from any page, except on a wall
   tablet.
-- `useNavigation.ts` keeps the place in the address. A sheet, More, Find and editing are each one step, so Back
+- `navigation.ts` keeps the place in the address. A sheet, More, Find and editing are each one step, so Back
   closes them. Home comes back at the height it was left.
 - While somebody arranges or edits, the list and the bar are out of sight.
 
@@ -64,12 +64,22 @@ bottom.
 
 ## Speed
 
-A tap is answered in under 8 ms of work on a laptop, drawing included, in a home with over a thousand entities.
+A tap is answered in under 8 ms of work, drawing included, in a home with over a thousand entities: about 2 to 4 ms on a
+laptop, and near 8 ms on a processor four times slower.
 
-- A page draws the rooms on the screen first and the rest a frame later (`useAllDrawn` in `HomeRooms.tsx`). When Back returns to
-  a place further down (`landing` in `useNavigation.ts`), all of it is drawn at once.
-- Graphs and cards near the screen are drawn one a frame (`Near.tsx`).
-- Do not ask for sizes (`offsetTop`, `clientWidth`) while a page opens: the browser then lays it out twice.
+- **Pages are made ahead** (`ReadyPages.tsx`). Once the open page is up, the others are made one by one while nothing else goes on,
+  and wait out of sight with their layout done. Opening one only shows it. A small tablet keeps fewer.
+- **A page that waits is held.** It hears nothing from Home Assistant or the settings, and catches up before it is
+  painted. So nothing on a page may use `useRoute` or `useSheetId` (its own address is `usePageRoute`), and nothing that
+  changes with a tap may be in a React context around the pages: every waiting page would be drawn again.
+- **One piece at a time** (`inTurn.ts`). `Turn` and `Near` draw cards and graphs a few a frame, the open page first. Wrap a new
+  long list in `Turn`.
+- **The start is in steps too.** `prepareHome` looks through the home in short pieces, `Opening.tsx` measures the empty
+  frame, then the list comes, then the page.
+- Do not ask for sizes (`offsetTop`, `clientWidth`) or move the focus while a page opens: the browser then lays it out
+  twice. Never do it on a page with `.is-waiting`.
+- A waiting page differs from an open one only by its height. A property that children inherit would be worked out again for each
+  of them.
 
 ## What people can change
 
