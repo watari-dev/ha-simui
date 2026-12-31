@@ -79,8 +79,14 @@ export function CameraSheet({ cam, cameras, onPick, onLine, onClose }: {
 
   const actions = useMemo<HomeActions>(() => ({ open: onLine, menu: () => {}, goPower: () => {} }), [onLine]);
   const openInHa = () => {
-    onClose(); // Home Assistant's own dialog opens below our sheet
-    overlay?.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: cam.id }, bubbles: true, composed: true }));
+    // Home Assistant's own dialog opens below our sheet, so ours goes first. Closing is a step back in the
+    // history. Their dialog adds one of its own, and has to wait for ours or it is the one that closes.
+    const at = overlay;
+    let sent = false;
+    const send = () => { if (sent) return; sent = true; at?.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: cam.id }, bubbles: true, composed: true })); };
+    window.addEventListener('popstate', () => window.setTimeout(send), { once: true });
+    window.setTimeout(send, 400);
+    onClose();
   };
 
   const sound = playing && live.hasAudio && (

@@ -1,0 +1,79 @@
+/* What stands around a page: the list of rooms at the left, the bar at the bottom of a phone. */
+
+.sh-frame { position: relative; min-height: 100vh; min-height: 100dvh; }
+.sh-frame > main { min-width: 0; outline: none; }
+.sh-frame.has-list { display: grid; grid-template-columns: 276px minmax(0, 1fr); align-items: start; }
+.sh-frame.has-list > main .sh-in { padding-left: 28px; }
+/* Arranging needs the whole page, and its Done must be the only way on. */
+.sh-frame.has-list:has(.sh-edit) { grid-template-columns: minmax(0, 1fr); }
+.sh-frame:has(.sh-edit) > :is(.sh-list, .sh-skip, .sh-bottom) { display: none; }
+.sh-frame .sh-skip { position: absolute; z-index: 9; top: 14px; left: 14px; padding: 12px 18px; border: 0; border-radius: 20px; background: var(--text); color: var(--bg); font-weight: 600; opacity: 0; pointer-events: none; }
+.sh-frame .sh-skip:focus-visible { opacity: 1; pointer-events: auto; }
+
+/* ── the list of rooms ───────────────────────────────────────────────────── */
+/* It never moves and its order never changes. Twenty rooms fit a laptop: the lines get a little lower first. */
+.sh-list { --gap: calc(12px + var(--safe-top)); position: sticky; top: var(--gap); display: flex; flex-direction: column; height: calc(100vh - 24px - var(--safe-top) - var(--safe-bottom)); height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); margin: var(--gap) 0 12px 12px; padding: 10px 0 0; border-radius: 26px; background: var(--side); overflow: hidden; }
+.sh-list { --line: clamp(31px, calc((100dvh - 128px - var(--floors) * 35px) / (var(--rooms) + 1)), 36px); }
+@media (pointer: coarse) { .sh-list { --line: 42px; } }
+.sh-list nav, .sh-list .sh-found { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 2px 8px 18px; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.sh-list section > p { margin: 12px 12px 3px !important; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--muted); }
+.sh .sh-list nav button, .sh-list nav button { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--line); padding: 0 12px; border-radius: 14px; font-size: 14px; }
+.sh-list nav button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.sh-list nav button[aria-current] { background: var(--here); font-weight: 600; }
+.sh-list nav button[aria-current] :is(em, small:not(.is-hot), svg:not(.is-lit)) { color: color-mix(in srgb, var(--text) 78%, transparent); }
+.sh-list nav button[aria-current] small.is-hot { color: color-mix(in srgb, var(--hot) 80%, var(--text)); }
+.sh-findrest { display: contents; }
+.sh-findrest[hidden] { display: none; }
+.sh-list :is(nav button, .sh-found button):focus-visible { outline-offset: -2px; }
+.sh-list nav b { flex: 1; min-width: 0; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-list nav em { min-width: 26px; text-align: right; font-size: 13px; font-style: normal; font-weight: 500; color: var(--muted); }
+.sh-list nav small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.sh-list nav small.is-hot { color: var(--hot); font-weight: 600; }
+.sh-list nav svg { flex: none; color: var(--muted); }
+.sh-list nav svg.is-lit { color: #f7d795; fill: #f7d795; }
+.simui-root[data-theme='light'] .sh-list nav svg.is-lit { color: #c98f1b; fill: #f5c75c; }
+.sh-list nav .is-aside { margin-top: 12px; color: var(--muted); }
+
+/* ── find ────────────────────────────────────────────────────────────────── */
+.sh-find { flex: none; display: flex; align-items: center; gap: 10px; height: 40px; margin: 0 10px 6px; padding: 0 9px 0 12px; border-radius: 16px; background: var(--btn); color: var(--muted); cursor: text; }
+.sh-find:focus-within { box-shadow: 0 0 0 2px var(--text); }
+.sh-find svg { flex: none; }
+.sh-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font-size: 13.5px; }
+.sh-find input::placeholder { color: var(--muted); opacity: 1; }
+.sh-find kbd { width: 20px; border-radius: 6px; background: var(--btn); font: 600 12.5px/20px var(--font); text-align: center; }
+.sh .sh-found button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 5px 12px; border-radius: 14px; }
+.sh-found button[aria-selected='true'] { background: var(--here); }
+.sh-found svg { flex: none; color: var(--muted); }
+.sh-found span { flex: 1; min-width: 0; }
+.sh-found :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.sh-found b { font-size: 14px; font-weight: 600; }
+.sh-found small { font-size: 13px; color: var(--muted); }
+.sh .sh-found .sh-quiet { padding: 12px; }
+/* On a phone it hangs from the top: the keyboard takes the bottom. */
+@media (max-width: 719px) {
+  .simui-sheet-backdrop:has(> .is-find) { align-items: flex-start; }
+  .simui-sheet.is-find { border-radius: 0 0 26px 26px; padding-top: calc(16px + var(--safe-top)); animation-name: simui-fade; }
+  .simui-sheet.is-find::before { display: none; }
+}
+.sh-findsheet { min-height: 260px; }
+.sh-findsheet .sh-find { height: 48px; margin: 0 0 10px; border-radius: 18px; }
+.sh-findsheet .sh-find input { font-size: 16px; } /* under 16px an iPhone zooms the page */
+.sh-findsheet .sh-found { margin: 0 -8px; }
+
+/* ── the bar on a phone ──────────────────────────────────────────────────── */
+.sh-frame.has-bar { display: flex; flex-direction: column; }
+.sh-frame.has-bar > main { flex: 1; display: flex; flex-direction: column; }
+.sh-frame.has-bar > main > * { width: 100%; }
+.sh-bottom { position: sticky; bottom: 0; z-index: 6; display: flex; padding: 7px 4px calc(7px + var(--safe-bottom)); background: var(--bg); border-top: 1px solid var(--hairline); }
+.sh-bottom button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; color: var(--muted); font-size: 12.5px; font-weight: 500; text-align: center; border-radius: 14px; }
+.sh-bottom button > span:first-child { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: background 0.15s; }
+.sh-bottom button[aria-current] { color: var(--text); font-weight: 600; }
+.sh-bottom button[aria-current] > span:first-child { background: var(--here); }
+.sh-bottom .is-hot::after { content: ''; position: absolute; top: 1px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--bg); }
+
+.sh-more { display: grid; }
+.sh-more .sh-tiles { margin-bottom: 12px; }
+.sh-more .sh-tile { background: var(--btn); }
+.sh .sh-setting, .sh-setting { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 8px; }
+.sh-setting b { flex: 1; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.sh-setting > svg { flex: none; color: var(--muted); }

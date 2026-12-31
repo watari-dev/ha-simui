@@ -1,7 +1,9 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Minimize2 } from 'lucide-react';
 import { OTHER_ROOM, useDashboard } from './store';
 import { useKiosk } from './kioskMode';
+import { EDIT } from './useNavigation';
+import { Frame } from '../home/Frame';
 import { HomePage } from '../home/HomePage';
 import { RoomPage } from '../home/RoomPage';
 import { TABS, type Line } from '../home/model';
@@ -37,7 +39,7 @@ export const warm = () => idle(() => {
 });
 
 export function DashboardView() {
-  const { config, route, sheetEntityId, closeSheet } = useDashboard();
+  const { config, route, sheetEntityId, openSheet, closeSheet } = useDashboard();
   const { enabled: kiosk, exit: exitKiosk } = useKiosk();
   const editor = useEditor();
   const { dark } = useTheme();
@@ -68,25 +70,46 @@ export function DashboardView() {
     if (frame) frame.style.backgroundColor = getComputedStyle(root).backgroundColor;
   }, [dark, root]);
 
+  // Home Assistant also keeps the panel clear of the notch. We do that ourselves, and twice is a gap.
+  useLayoutEffect(() => {
+    const frame = root?.closest('simui-panel')?.parentElement;
+    if (!frame) return;
+    const was = [frame.style.paddingTop, frame.style.paddingBottom];
+    [frame.style.paddingTop, frame.style.paddingBottom] = ['0', '0'];
+    return () => { [frame.style.paddingTop, frame.style.paddingBottom] = was; };
+  }, [root]);
+
   // A stable key per route so a surface that threw clears its error once you
   // navigate away (and so each surface gets its own boundary instance).
   const routeKey = route.kind === 'home' ? 'home' : `${route.kind}/${route.id}`;
   useEffect(() => { setCustomising(null); }, [routeKey]);
+  // Done, or back to the ready-made page: show what is saved, which may be nothing.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editor.active) { setCustomising(null); closeSheet(EDIT); }
+    if (!wasEditing.current && editor.active) openSheet(EDIT);
+    wasEditing.current = editor.active;
+  }, [editor.active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Back, while editing: the same as Done.
+  const lastSheet = useRef(sheetEntityId);
+  useEffect(() => {
+    if (lastSheet.current === EDIT && sheetEntityId !== EDIT && editor.active) editor.exit();
+    lastSheet.current = sheetEntityId;
+  }, [sheetEntityId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
       <ErrorBoundary compact label="This view" resetKey={routeKey}>
-        <Suspense fallback={null}>{body()}</Suspense>
+        <Frame plain={editor.active}><Suspense fallback={null}>{body()}</Suspense></Frame>
       </ErrorBoundary>
       <ErrorBoundary compact label="Detail" resetKey={sheetEntityId ?? ''}>
-        <SheetHost entityId={sheetEntityId} onClose={closeSheet} />
+        <SheetHost entityId={sheetEntityId?.startsWith('simui:') ? null : sheetEntityId} onClose={closeSheet} />
       </ErrorBoundary>
       {/* No editing in kiosk — the floating editor chrome stays unmounted. Outside
           kiosk it mounts once at the router level and self-gates on `editor.active`,
           driving every surface (home / room / category) from a single instance. */}
       {!kiosk && editor.active && <Suspense fallback={null}><EditorOverlay /></Suspense>}
-      {/* Kiosk hides all header chrome, so a small low-opacity floating button is
-          the only way out — tap it to leave wall-tablet mode. */}
+      {/* The way out while a page loads or fails. A page that is up has its own, beside the tabs. */}
       {kiosk && (
         <button className="simui-kiosk-exit" onClick={exitKiosk} aria-label="Leave wall tablet mode">
           <Minimize2 size={18} />

@@ -67,7 +67,8 @@ type HassAction =
   **curated subset** (default to the entity's actually-used options, not every HA capability).
 - Default actions: body tap opens the detail Sheet, icon tap toggles, hold or right-click opens the
   context menu. Always run them through `useActions`: it opens the sheet instead when a tap would move a lock, a door,
-  a valve, an alarm or a siren, also through a group, a script or a switch (`dashboard/rows/guard.ts`).
+  a valve, an alarm or a siren, or cut the power to a fridge or a server, also through a group, a script or a switch
+  (`dashboard/rows/guard.ts`).
 - A **launcher tile** has no entity: a name, an icon, a colour and a tap action.
 - Placement (`span`) is **not** on the tile. It belongs to the block (§2).
 - Which tile draws a domain is set in `src/widgets/index.ts`. Unknown domains use `RowTile`. Most devices are drawn as one line by `EntityRow`, the same line Home uses.
@@ -211,7 +212,7 @@ interface ChartSpec {
 
 A page made of blocks can have a row of pills above it: how many are on, and one thing to do about it ("All off").
 Drawn by `src/dashboard/SurfaceStrip.tsx`; the kinds are `StripPill` in `presets/index.ts`. Navigation is not here:
-every page has Home's tabs (`src/dashboard/pageTabs.tsx`).
+every page has the same tabs, or the bar at the bottom on a phone (`src/dashboard/pageTabs.tsx`, `src/home/Frame.tsx`).
 
 ---
 

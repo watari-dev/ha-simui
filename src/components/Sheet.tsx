@@ -38,6 +38,9 @@ export function Sheet({ open, title, subtitle, className, onClose, children }: S
   // Esc to close + focus trap, scoped to the lifetime of an open sheet.
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      // A dialog of Home Assistant's own, over ours, gets its keys first.
+      const at = e.composedPath()[0];
+      if (at instanceof Element && at !== document.body && at.getRootNode() !== panelRef.current?.getRootNode()) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -70,9 +73,9 @@ export function Sheet({ open, title, subtitle, className, onClose, children }: S
     if (!open) return;
     restoreRef.current = focusedIn(panelRef.current);
     document.addEventListener('keydown', onKeyDown, true);
-    // Move focus into the sheet (first focusable, else the panel itself).
+    // Move focus into the sheet (what asks for it, else the first focusable, else the panel itself).
     const panel = panelRef.current;
-    const target = panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+    const target = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
     target?.focus();
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);

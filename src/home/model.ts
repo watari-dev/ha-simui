@@ -8,7 +8,7 @@ import type { RawRegistry } from '../dashboard/areas';
 import { heuristicAreas, isPrimaryEntity } from '../dashboard/areas';
 import { energyRoles } from '../dashboard/presets/power';
 import type { Room } from '../dashboard/types';
-import { isWayIn, membersOf } from '../dashboard/rows/guard';
+import { feedsSomething, isWayIn, membersOf } from '../dashboard/rows/guard';
 import { byText, domainOf, friendly } from '../util';
 import { camerasOf, type CameraInfo } from '../camera/list';
 import { arranged } from './arranged';
@@ -77,10 +77,6 @@ const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening']);
 
 /** Speakers built into other hardware, and browser tabs. */
 const NOT_A_PLAYER = /camera|doorbell|browser_mod|\bconnect aux\b|this browser/i;
-/** Never one tap away on Home: cutting power to these does harm. The second line is the same in other languages. */
-const LEAVE_ALONE =
-  /fridge|freezer|server|router|modem|\bnas\b|\brack\b|bridge|controller|\bups\b|homepod|alarm|dish\s?washer|washer|dryer|batter|\bpoe\b|gateway|\bhub\b|heat\s?pump|boiler|aquarium|medical|cpap|kühl|gefrier|waschm|trockner|spülm|frigo|réfrig|congél|congel|nevera|lavadora|lavatrice|koelkast|vriezer|kylskåp|frys|lodówk|lave-/i;
-
 const byName = (a: HassEntity, b: HassEntity) => byText(friendly(a), friendly(b));
 
 interface Ctx {
@@ -191,7 +187,7 @@ export function roomLines(
     if (!socket && d && (hosts.has(d) || many > (room ? 16 : 2))) continue; // dozens on one device are rules or ports
     if (listed.has(flat(name.replace(/\s*power$/i, '')))) continue;
     const l = single('switch', e, room, 'Switch');
-    lines.push(LEAVE_ALONE.test(name) || (!socket && d && (many > 2 || boards.has(d))) ? { ...l, quiet: true } : l);
+    lines.push(feedsSomething(e) || (!socket && d && (many > 2 || boards.has(d))) ? { ...l, quiet: true } : l);
   }
 
   // Helpers someone put in a room on purpose. A siren is there, but not one tap away.
@@ -272,6 +268,10 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
 
   const looseIds = new Set(loose.map((e) => e.entity_id));
   const deviceOf = (id: string) => meta.get(id)?.device_id ?? null;
+  // A car locks too, and it is not one of the house's doors. Only what moves by satellite is a car:
+  // a router's tracker can sit on the same device as a door lock with Wi-Fi.
+  const roaming = new Set(Object.keys(states).filter((id) => id.startsWith('device_tracker.') && states[id].attributes.source_type === 'gps').map(deviceOf));
+  const isCar = (id: string) => domainOf(id) === 'lock' && !!deviceOf(id) && roaming.has(deviceOf(id));
   const wholeHouse: HassEntity[] = [];
   const areas = new Map(registry?.areas.map((a) => [a.area_id, a]));
   const homeRooms: HomeRoom[] = rooms.filter((r) => r.id !== OTHER).map((r) => {
@@ -281,7 +281,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
     if (!entities && area) entities = []; // everything in it has moved out
     if (!entities) {
       const ids = new Set(r.blocks.flatMap((b) => b.entityIds));
-      // Unassigned things guessed into a room by name. "House Lights" and other groups of
+      // Unassigned things guessed into a room by name. "All Lights" and other groups of
       // rooms are not in a room, and neither are loose settings.
       entities = primary.filter((e) => ids.has(e.entity_id)
         && !(registry && (!looseIds.has(e.entity_id) || e.attributes.entity_id || domainOf(e.entity_id) === 'switch')));
@@ -301,7 +301,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
       id: r.id,
       name,
       floorId: area?.floor_id ?? null,
-      lines: roomLines(entities, name, states, deviceOf),
+      lines: roomLines(entities, name, states, deviceOf).map((l) => (l.kind === 'lock' && l.ids.every(isCar) ? { ...l, quiet: true } : l)),
       temperatures: temperatureCandidates(entities, name, area?.temperature_entity_id),
       sensors: entities
         .filter((e) => domainOf(e.entity_id) === 'sensor' && READING.has(String(e.attributes.device_class)) && !/device_temp/.test(e.entity_id))
@@ -327,12 +327,12 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
   floors.push({ id: null, name: null, climate: [], rooms: homeRooms.filter((r) => !r.floorId || !known.has(r.floorId)) });
 
   // Things nobody put in a room yet. They still have to be somewhere. A group is left out when
-  // its members show by themselves: "House Lights" is the lights already in the rooms.
+  // its members show by themselves: "All Lights" is the lights already in the rooms.
   const shownIds = new Set(homeRooms.flatMap((r) => r.lines.flatMap((l) => l.ids)));
   const alone = new Set([...[...shownIds].flatMap((id) => leavesOf(id, states)), ...loose.filter((e) => !membersOf(e).length).map((e) => e.entity_id)]);
-  const astray = loose.filter((e) => !['climate', 'lock', 'alarm_control_panel', 'input_boolean'].includes(domainOf(e.entity_id))
+  const astray = loose.filter((e) => (isCar(e.entity_id) || !['climate', 'lock', 'alarm_control_panel', 'input_boolean'].includes(domainOf(e.entity_id)))
     && !shownIds.has(e.entity_id) && !e.attributes.is_hue_group && (!e.attributes.entity_id || !leavesOf(e.entity_id, states).some((id) => alone.has(id))));
-  const other = roomLines(astray, '', states, deviceOf);
+  const other = roomLines(astray, '', states, deviceOf).map((l) => (l.kind === 'lock' ? { ...l, quiet: true } : l));
   if (other.length) {
     const own = rooms.find((r) => r.id === OTHER);
     floors[floors.length - 1].rooms.push(arranged(own ?? {}, {
@@ -357,7 +357,7 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
     house.push({ ...single('climate', e, '', 'Heating'), name: after || 'Heating' });
   }
   const alarms = primary.filter((e) => domainOf(e.entity_id) === 'alarm_control_panel').map((e) => e.entity_id);
-  for (const e of loose.filter((x) => domainOf(x.entity_id) === 'lock' && !shownIds.has(x.entity_id)).sort(byName)) house.push(lockLine(e, ''));
+  for (const e of loose.filter((x) => domainOf(x.entity_id) === 'lock' && !isCar(x.entity_id) && !shownIds.has(x.entity_id)).sort(byName)) house.push(lockLine(e, ''));
   house.unshift(...alarms.map((id) => single('alarm', states[id], '', 'Alarm')));
   const energy = energyLine(primary);
   if (energy) house.push(energy);
@@ -373,7 +373,6 @@ export function buildHome(rooms: Room[], ctx: Ctx): HomeModel {
     .filter((e) => ['lock', 'cover', 'camera', 'climate', 'valve'].includes(domainOf(e.entity_id))
       || (domainOf(e.entity_id) === 'binary_sensor' && GUARDS.has(String(e.attributes.device_class))))
     .map((e) => deviceOf(e.entity_id)));
-  const roaming = new Set(Object.keys(states).filter((id) => id.startsWith('device_tracker.')).map(deviceOf));
   const batteries = Object.values(states).filter((e) => {
     const d = e.attributes.device_class === 'battery' && domainOf(e.entity_id) === 'sensor' && e.attributes.unit_of_measurement === '%'
       ? deviceOf(e.entity_id) : null;

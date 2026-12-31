@@ -1,8 +1,8 @@
 # Design principles
 
 How simUI looks and feels, and why. The owner approved this look on 31 December 2026 after turning several
-down. The approved picture is [`design/home-mock.html`](design/home-mock.html). When a rule here and that
-picture disagree, the picture wins.
+down, and the way around it (a list of rooms, one-screen Home) on the same day. The approved picture of cards and lines is
+[`design/home-mock.html`](design/home-mock.html); of the layout, [`images/home.webp`](images/home.webp).
 
 The aim: calm, exact and warm, like a well-made object. Show the right information, not the most.
 
@@ -19,7 +19,15 @@ A name too long for its place takes a second line. A song title does not: the ca
 - One control: a slider, a switch, two small buttons, or the bolt. The rest is in the sheet.
 - Do not mix layouts in one card.
 
-## 2. Rooms are cards. Floors are headings.
+## 2. Home answers, rooms hold
+
+- Home says what needs somebody and holds the few things people do every day. It fits one laptop screen. It never lists the
+  home. Everything else is in its room or on the page of its kind.
+- Every room is always one click away and **always in the same place**. Order never follows what is on, and the panel never learns
+  its own order: people find things by where they were.
+- A small home needs no list: Home shows every room as a card.
+
+### Rooms as cards (small homes and device pages). Floors are headings.
 
 - A floor name, then its rooms. The room's name and temperature sit above its card, outside it.
 - One open card per room, with no lines or gaps inside it.
@@ -47,13 +55,17 @@ no glow, no tinted page background.
 - Nothing that lets someone into the house opens on a tap. Locks, garage doors, gates and valves have a bolt:
   a tap makes it safe, a full slide opens it. From a keyboard or a screen reader it takes two presses.
 - A control shows what Home Assistant says. It may show your finger for a moment. If the command fails, it goes back.
-- Never cut power to a fridge or a server in one tap. Such sockets stay off Home.
+- Never cut power to a fridge or a server in one tap. Such sockets stay off Home and ask twice everywhere else.
+- What turns off many things at once can be taken back: "All off" becomes "Undo".
 
 ## 5. The top of the page
 
 One sentence says the thing to know ("Kitchen door is unlocked."), and a second, quieter one says the rest.
-It turns `--hot` only for smoke, water or an alarm that has gone off. "Everything is locked." appears only when every
-lock says so. Tabs go to device pages. Everything rarer is behind "More". There is no sidebar.
+It turns `--hot` only for smoke, water, or an alarm that has gone off or is about to. "Everything is locked." appears only when every
+lock says so. A page about a room or a kind of device has its name there, with one quiet line under it.
+
+Tabs are kinds of device. Rooms are in the list at the left, on a wide screen only. On a phone both are under the thumb: tiles on
+Home and a bar at the bottom. Everything rarer is behind "More". Home Assistant's own sidebar stays its own.
 
 ## 6. Type and space
 
@@ -65,7 +77,7 @@ lock says so. Tabs go to device pages. Everything rarer is behind "More". There 
 ## 7. Light and dark
 
 - Two palettes of our own, in `src/tokens.css`: dark ground `#17191c` with cards `#24272b`, light ground
-  `#e4e6e9` with cards `#fbfbfc`. They follow Home Assistant's light or dark. The switch at the top changes it on this
+  `#e4e6e9` with cards `#fbfbfc`. They follow Home Assistant's light or dark. **More → Light colours** changes it on this
   device.
 - Text needs 4.5:1 contrast. A coloured track also has a thumb with an edge, so its level never rests on colour alone.
 

@@ -7,13 +7,14 @@ Home, a room page, Security and a camera card all use the same parts.
 
 | Place | What |
 |---|---|
-| Home | One row at the top. **Arrange Home → Cameras** changes that to one picture in each room's card, or none (`homeCameras` in the config) |
+| Home | One big picture: the doorbell, else the front. **Arrange Home → Camera on Home** picks another (`homeCamera`) or none (`homeCameras: 'off'`) |
+| Home of a small home | One row at the top. **Arrange Home → Cameras** changes that to one picture in each room's card, or none (`homeCameras`) |
 | A room's page | Every camera of that room |
 | Security | Every camera, hidden ones too |
 | The live view | One camera playing, the room's locks, and small pictures of the other cameras |
 
 - A camera shows once on Home, never in the row and in a room as well.
-- The row picks doorbells first, then cameras that see movement. One already on show keeps its place.
+- The row in a small home picks doorbells first, then cameras that see movement. One already on show keeps its place.
 - `list.ts` drops the copies some integrations make of one lens ("Fluent", "High resolution channel"), and finds the
   motion and doorbell sensors on the same device.
 - An offline camera keeps its last picture for a minute, then becomes a line of text.

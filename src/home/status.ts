@@ -2,7 +2,7 @@
 
 import type { HassEntities, HassEntity } from '../types';
 import type { HomeModel, Line, LineKind } from './model';
-import { TABS } from './model';
+import { OTHER, TABS } from './model';
 import { countWord } from './names';
 import { friendly } from '../util';
 
@@ -81,10 +81,17 @@ export function pickLines(lines: Line[], marks: string, tab: string | null): Sho
   return { lines: live, offline, more: all - live.length };
 }
 
-const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-const list = (n: string[]) => (n.length < 2 ? n[0] ?? '' : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
+export const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** "Door", "Sliding Door": plain words, small inside a sentence. A name of its own keeps its capitals. */
+const PLAIN = /^((front|back|side|sliding|main|patio|garage|cat|roof|left|right|big|small|middle) )*(door|window|gate|lock|garage|skylight|blinds?|curtains?|contact)s?$/i;
+export const plainLower = (s: string) => (PLAIN.test(s) ? s.toLowerCase() : s);
+export const list = (n: string[]) => (n.length < 2 ? n[0] ?? '' : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
 
-/** "TV Lightstrip and fan offline" */
+/** Whether a name needs its room beside it, away from that room: "Front Door" does not. */
+export const saysWhere = (name: string, room: string): boolean =>
+  !room || name.toLowerCase().includes(room.toLowerCase()) || /\b(front|back|side)\b/i.test(name);
+
+/** "Strip and fan offline" */
 export const offlineText = (lines: Line[]): string => {
   const names = lines.map((l) => l.name);
   return names.length > 3 ? `${countWord(names.length)} devices offline` : `${list(names)} offline`;
@@ -95,29 +102,34 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
   const rooms = m.floors.flatMap((f) => f.rooms).filter((r) => !r.hidden && !r.aside);
   const lines = [
     ...m.house.map((l) => ({ l, room: '' })),
-    ...rooms.flatMap((r) => r.lines.filter((l) => !r.hiddenLines.includes(l.key)).map((l) => ({ l, room: r.name }))),
+    ...rooms.flatMap((r) => r.lines.filter((l) => !r.hiddenLines.includes(l.key)).map((l) => ({ l, room: r.id === OTHER ? '' : r.name }))),
   ];
+  // Hiding a room does not hide its open door.
+  const behind = m.floors.flatMap((f) => f.rooms).filter((r) => r.hidden && !r.aside)
+    .flatMap((r) => r.lines.filter((l) => (l.kind === 'lock' || l.kind === 'garage') && !r.hiddenLines.includes(l.key)).map((l) => ({ l, room: r.name })));
   const on = (ids: string[]) => ids.filter((id) => states[id]?.state === 'on');
-  const active = (kind: LineKind) => lines.filter((x) => x.l.kind === kind && markOf(x.l, states) === 'a');
-  const where = (x: { l: Line; room: string }) =>
-    !x.room || x.l.name.toLowerCase().includes(x.room.toLowerCase()) || /front|back|side/i.test(x.l.name)
-      ? x.l.name
-      : `${x.room} ${lower(x.l.name)}`;
+  const active = (kind: LineKind) => [...lines, ...behind].filter((x) => x.l.kind === kind && markOf(x.l, states) === 'a');
+  const where = (x: { l: Line; room: string }) => (saysWhere(x.l.name, x.room) ? x.l.name : `${x.room} ${plainLower(x.l.name)}`);
 
   const smoke = on(m.watch.smoke);
   const water = on(m.watch.water);
   const rung = m.watch.alarms.filter((id) => ['triggered', 'pending'].includes(states[id]?.state));
   // Every lock counts here, hidden from Home or not: this line is trusted on the way to bed.
   const everyLock = [...m.house.map((l) => ({ l, room: '' })), ...m.floors.flatMap((f) => f.rooms.flatMap((r) => r.lines.map((l) => ({ l, room: r.name }))))]
-    .filter((x) => x.l.kind === 'lock');
+    .filter((x) => x.l.kind === 'lock' && !x.l.quiet);
   const everyDoor = m.floors.flatMap((f) => f.rooms.flatMap((r) => r.lines)).filter((l) => (l.kind === 'garage' && !l.quiet) || l.kind === 'contact');
   const shut = everyDoor.every((l) => l.ids.every((id) => (l.kind === 'garage' ? states[id]?.state === 'closed' : states[id]?.state === 'off')));
   const silent = everyLock.filter((x) => x.l.ids.some((id) => isBlank(states[id])));
-  const locks = active('lock').filter((x) => x.l.ids.some((id) => !['locked', 'locking', 'unknown', 'unavailable'].includes(states[id]?.state ?? 'unknown')));
+  const locks = active('lock').filter((x) => !x.l.quiet && x.l.ids.some((id) => !['locked', 'locking', 'unknown', 'unavailable'].includes(states[id]?.state ?? 'unknown')));
   const jammed = locks.find((x) => x.l.ids.some((id) => states[id]?.state === 'jammed'));
   const garages = active('garage').filter((x) => !x.l.quiet);
   const open = active('contact');
 
+  /** Two that are open are named, if that fits on one line. */
+  const both = (xs: { l: Line; room: string }[], word: string) => {
+    const s = xs.length === 2 ? `${where(xs[0])} and ${where(xs[1])} are ${word}.` : '';
+    return s.length > 0 && s.length <= 46 ? s : '';
+  };
   let first: string;
   if (smoke.length) first = `${friendly(states[smoke[0]])} has gone off.`;
   else if (rung.length) first = states[rung[0]].state === 'pending' ? 'The alarm is about to go off.' : 'The alarm has gone off.';
@@ -126,11 +138,11 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
   else if (locks.length) {
     first = locks.length === 1
       ? `${where(locks[0]).replace(/\s*lock$/i, '') || 'A door'} is unlocked.`
-      : `${countWord(locks.length)} doors are unlocked.`;
+      : both(locks, 'unlocked') || `${countWord(locks.length)} doors are unlocked.`;
   } else if (garages.length) first = garages.length === 1 ? `${where(garages[0])} is open.` : `${countWord(garages.length)} garage doors are open.`;
   else if (open.length) {
-    const word = open.every((x) => /window/i.test(x.l.name)) ? 'windows' : 'doors';
-    first = open.length === 1 ? `${where(open[0])} is open.` : `${countWord(open.length)} ${word} are open.`;
+    const word = open.every((x) => /window|skylight/i.test(x.l.name) || x.l.ids.some((id) => states[id]?.attributes.device_class === 'window')) ? 'windows' : 'doors';
+    first = open.length === 1 ? `${where(open[0])} is open.` : both(open, 'open') || `${countWord(open.length)} ${word} are open.`;
   } else if (silent.length) first = silent.length === 1 ? `${where(silent[0])} lock is offline.` : `${countWord(silent.length)} locks are offline.`;
   else if (everyLock.length && shut && everyLock.every((x) => x.l.ids.every((id) => states[id]?.state === 'locked'))) first = 'Everything is locked.';
   else first = `${hello}.`;

@@ -28,6 +28,7 @@
   --knob: #f1f2f3;
   --sun: #c98f2b; --mains: #6a98e0; --store: #3f9f73; /* graphs only: where power came from */
   --ghost: #7d848d; /* the day before */
+  --side: #1e2124; --here: #3b4046; /* the list of rooms, and the place you are at */
   --frame: #3a3e44; --slat: #59616a; --slat2: #444b53; --skyb: #0b0c0e;
 }
 .simui-root[data-theme='light'] {
@@ -50,13 +51,13 @@
   --knob: #fff;
   --sun: #b57600; --mains: #2f6fc4; --store: #2a8a5c;
   --ghost: #9aa1aa;
+  --side: #eff1f3; --here: #d9dce0;
   --frame: #d3d8de; --slat: #cfd4db; --slat2: #b9c0c9; --skyb: #d9dde2;
 }
 /* What the two palettes share. Same element, so the values above are the ones used. */
 .simui-root {
   --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --cell: var(--surface);
-  --pill: var(--surface-2);
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
   --r-surface: 22px;
   --r-control: 12px;
@@ -70,4 +71,3 @@
   --tint-bg: 12%;
   --fz-label: 11px; --fz-meta: 12px; --fz-body: 13px; --fz-value: 22px; --fz-hero: 44px;
 }
-.simui-root[data-theme='light'] { --pill: #fbfbfc; }

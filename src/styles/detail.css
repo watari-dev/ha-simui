@@ -14,7 +14,8 @@
 .sd-sub { margin-top: 3px !important; font-size: 13px; color: var(--muted); }
 .sd-problem { padding: 11px 16px; border-radius: 18px; background: var(--btn); color: var(--hot); font-weight: 600; }
 .sd-face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
-.sd .sh-tog { width: 56px; height: 32px; border-radius: 16px; }
+/* Twice the class: inside Home Assistant these styles come before Home's. */
+.sd .sh-tog.sh-tog { width: 56px; height: 32px; border-radius: 16px; }
 .sd .sh-tog::after { width: 26px; height: 26px; }
 .sd .sh-tog[aria-checked='true']::after { transform: translateX(24px); }
 

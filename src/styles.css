@@ -27,20 +27,19 @@
 .simui-head { display: flex; align-items: center; gap: 14px; padding: 26px 0; }
 .simui-head.is-editing .simui-head-title { padding-left: 6px; }
 .simui-head-title { min-width: 0; font-size: 30px; line-height: 1.14; font-weight: 600; letter-spacing: -0.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.simui-head-glance { min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.simui-back { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--btn); color: var(--text); cursor: pointer; }
-.simui-back:hover { background: var(--btnh); }
 @media (max-width: 640px) {
   .simui-app { padding: 0 12px 32px; }
   .simui-head { gap: 8px; padding: 16px 0 20px; }
   .simui-head-title { flex: 1 1 0; font-size: 27px; }
-  .simui-head-glance, .simui-head .simui-spacer { display: none; }
+  .simui-head .simui-spacer { display: none; }
 }
 
 /* ---- wall tablet mode: no headings, one quiet way out ---- */
 .simui-root[data-kiosk='true'] .simui-head { display: none; }
 .simui-root[data-kiosk='true'] .simui-content { padding-top: 24px; }
 .simui-kiosk-exit { position: fixed; z-index: 70; right: 14px; bottom: calc(14px + var(--safe-bottom)); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--btn); color: var(--muted); cursor: pointer; opacity: 0.4; transition: opacity 0.15s; }
+/* A page that is up has its own button for this, beside its tabs. */
+.simui-root:has(.sh-leave) .simui-kiosk-exit { display: none; }
 .simui-kiosk-exit:is(:hover, :focus-visible) { opacity: 1; color: var(--text); }
 
 /* === accessibility: focus rings + reduced motion (a11y-reduced-motion) === */

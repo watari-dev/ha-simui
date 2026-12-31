@@ -1,0 +1,87 @@
+/* Home in a home with many rooms, the room tiles, and Home on a wall. */
+
+/* ── one screen ──────────────────────────────────────────────────────────── */
+.sh-in.is-glance { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding-bottom: 14px; }
+.has-bar .sh-in.is-glance { min-height: 0; padding-bottom: 28px; }
+.sh-body { display: flex; flex-direction: column; min-width: 0; }
+.is-glance .sh-body { flex: 1 0 auto; }
+.sh-glance { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sh-glance.is-one { grid-template-columns: minmax(0, 1fr); }
+.sh-glance > div { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sh-glance.is-one > div { gap: 24px; }
+.sh-glance .sh-room, .sh-tilefloors .sh-room { height: auto; }
+.sh-glance .sh-card { flex: none; }
+.sh-glance .sh-room h2 { min-height: 28px; margin-bottom: 7px; }
+/* The camera takes the height nothing else needs. */
+.sh-glance .sh-cam.is-big { flex: 1 1 150px; min-height: clamp(150px, 21dvh, 200px); max-height: 620px; aspect-ratio: auto; }
+.sh-glance.is-one .sh-cam.is-big { flex: none; aspect-ratio: 16 / 10; }
+.sh-glance .sh-act { margin-right: -6px; }
+.sh .sh-link { position: relative; display: inline-flex; align-items: center; gap: 2px; font-size: 13.5px; font-weight: 500; letter-spacing: -0.005em; color: var(--muted); }
+.sh-link::before { content: ''; position: absolute; inset: -13px -8px; }
+.sh .sh-link:hover { color: var(--text); }
+/* In line with the names above it. */
+.sh .sh-quiet.is-in { padding: 6px 14px 11px 71px; }
+
+.sh-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sh .sh-scene { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 46px; padding: 6px 18px; border-radius: 23px; background: var(--cell); font-size: 14px; font-weight: 600; transition: background 0.15s, transform 0.12s; }
+.sh-scene:only-child { grid-column: 1 / -1; }
+.sh-scene svg { flex: none; color: var(--muted); }
+.sh-scene > span:not(.simui-sr-only) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-scene small { margin-left: auto; font-size: 12.5px; color: var(--hot); white-space: nowrap; }
+.sh-scene:active:not(:disabled) { transform: scale(0.98); }
+@media (hover: hover) { .sh .sh-scene:hover { background: var(--surface-hover); } }
+
+/* ── room tiles ──────────────────────────────────────────────────────────── */
+.sh-tilefloors { display: grid; gap: 24px; }
+.is-glance .sh-glance + .sh-tilefloors { margin-top: 28px; }
+.sh-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 10px; }
+.sh-tile { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 64px; padding: 0 12px 0 11px; border-radius: 22px; background: var(--cell); --lamp: oklch(0.89 0.085 84); }
+.sh-tile .sh-disc { width: 42px; height: 42px; }
+.sh .sh-tilename, .sh-more .sh-tilename { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; border-radius: 10px; }
+.sh-tilename :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-tilename b { font-size: 14px; font-weight: 600; }
+.sh-tilename small { font-size: 13px; color: var(--muted); }
+.sh-tile.is-hot .sh-tilename small { color: var(--hot); }
+.sh-tiletemp { color: var(--muted); }
+.sh .sh-more button.sh-tile { text-align: left; }
+@media (hover: hover) { .sh .sh-more button.sh-tile:hover { background: var(--btnh); } }
+
+/* ── on a wall ───────────────────────────────────────────────────────────── */
+/* Read from across the room at the left, touched at arm's length at the right. */
+.sh-wall { display: grid; grid-template-columns: clamp(320px, 31.5cqw, 460px) minmax(0, 1fr); gap: 36px; min-height: 100vh; min-height: 100dvh; padding: calc(26px + var(--safe-top)) 28px calc(28px + var(--safe-bottom)) 32px; }
+.sh-wall > div { display: flex; flex-direction: column; min-width: 0; }
+.sh-wall > div:first-child { align-self: start; position: sticky; top: calc(26px + var(--safe-top)); min-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom)); }
+.sh-clock time { display: block; margin: -6px 0 0 -6px; font-size: clamp(84px, 10cqw, 148px); line-height: 1; font-weight: 600; letter-spacing: -0.055em; }
+.sh-clock p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 14px; font-size: 21px; color: var(--muted); letter-spacing: -0.015em; }
+.sh-clock .sh-wx { font-size: 21px; color: var(--text); }
+.sh-wall .sh-say { margin-top: 34px; font-size: clamp(32px, 3.1cqw, 46px); line-height: 1.12; }
+.sh-wall .sh-say span { font-size: inherit; line-height: inherit; letter-spacing: inherit; }
+.sh-wallfoot { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
+.sh-wallfoot .sh-row { min-height: 64px; }
+.sh-wallkeys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.sh .sh-wallkeys :is(.sh-act, .sh-scene) { justify-content: center; height: auto; min-height: 64px; padding: 6px 14px; border-radius: 26px; background: var(--cell); font-size: 16px; gap: 10px; }
+.sh-wallkeys .sh-act svg { width: 19px; height: 19px; color: var(--muted); }
+.sh-wall .sh-tabs { margin: 0 0 14px; }
+.sh-wall .sh-tabs > .sh-side { flex: 1; }
+
+/* The rows share the height of the screen. With very many rooms the page scrolls. */
+.sh-tilefloors.is-wall { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 20px 12px; align-items: start; }
+.is-wall .sh-tiles { grid-template-columns: repeat(var(--span), minmax(0, 1fr)); gap: 12px; }
+.is-wall .sh-tile { flex-wrap: wrap; align-content: space-between; align-items: flex-start; gap: 0; position: relative; padding: 14px; border-radius: 26px; height: clamp(118px, calc((100dvh - 126px - var(--heads) * 49px) / var(--rows) - 12px), 152px); }
+.is-wall .sh-room h2 { font-size: 20px; letter-spacing: -0.03em; }
+.is-wall .sh-tile .sh-disc { position: relative; z-index: 1; width: 48px; height: 48px; }
+.is-wall .sh-tiletemp { margin-left: auto; font-size: 20px; letter-spacing: -0.02em; pointer-events: none; }
+.sh .is-wall .sh-tilename { order: 3; flex: 1 0 100%; align-self: auto; min-height: 42px; justify-content: flex-end; }
+.is-wall .sh-tilename::after { content: ''; position: absolute; inset: 0; border-radius: 26px; }
+.is-wall .sh-tilename b { font-size: 17px; letter-spacing: -0.015em; }
+.is-wall .sh-tilename small { font-size: 15px; }
+.is-wall .sh-tilename small:empty { display: none; }
+@media (max-height: 859px) {
+  .is-wall .sh-tile { padding: 10px 12px; min-height: 0; height: clamp(102px, calc((100dvh - 126px - var(--heads) * 49px) / var(--rows) - 12px), 152px); }
+  .is-wall .sh-tile .sh-disc { width: 40px; height: 40px; }
+}
+@container home (max-width: 900px) {
+  .sh-wall { grid-template-columns: minmax(0, 1fr); padding-inline: 20px; }
+  .sh-wall > div:first-child { position: static; min-height: 0; }
+  .is-wall .sh-tile { height: 120px; }
+}

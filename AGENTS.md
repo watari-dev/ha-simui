@@ -17,7 +17,7 @@ one test case. So every surface has to:
   [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
-- The last stable release is 0.6.0.
+- The last stable release is 0.7.0.
 
 ## Fixed decisions
 
@@ -32,9 +32,10 @@ These hold unless the owner changes them.
 - **Login comes from Home Assistant**, through the `hass` object it hands the panel. A long-lived token is
   only for local development, in `.env.local`.
 - **Its own two palettes, light and dark** (`src/tokens.css`). They follow Home Assistant's light or dark, or the
-  switch at the top. Theme colours are not used, because the approved look needs its exact greys.
-- **No sidebar of our own.** Home Assistant already has one. Navigation sits at the top of the panel.
-- **Floors, then rooms, then device tabs.** People land on Home. A tap opens a sheet, and a right-click or
+  switch under More. Theme colours are not used, because the approved look needs its exact greys.
+- **Rooms in a list at the left, kinds of device at the top** (from 860px; chosen on 31 December 2026, it replaced "no sidebar of
+  our own"). On a phone: a bar at the bottom. A small home has no list ([`docs/HOME.md`](docs/HOME.md)).
+- **Home is one screen, not the whole home.** The order of rooms never follows what is on. People land on Home. A tap opens a sheet, and a right-click or
   long press opens a menu.
 - **The block owns layout; the tile owns the entity** ([`docs/FRAMEWORK.md`](docs/FRAMEWORK.md)).
 - **Energy and Power are one surface.**
@@ -54,7 +55,7 @@ Numbers use tabular figures. Motion is short and rare.
 | `src/panel.tsx` | The element Home Assistant mounts |
 | `src/main-dev.tsx` | The local dev page. With no token it uses the sample home in `src/hass/mockData.ts` |
 | `src/hass/` | The live connection, `useEntity` / `useAggregate` / `useEntityKeys`, and history |
-| `src/home/` | Home, device tabs and room pages: one line per device ([`docs/HOME.md`](docs/HOME.md)) |
+| `src/home/` | The frame (list of rooms, bar, find), Home, device tabs and room pages: one line per device ([`docs/HOME.md`](docs/HOME.md)) |
 | `src/graphs/` | The graphs, and what Home Assistant recorded ([`docs/FRAMEWORK.md`](docs/FRAMEWORK.md) §5) |
 | `src/camera/` | Live pictures and stills ([`docs/CAMERAS.md`](docs/CAMERAS.md)) |
 | `src/dashboard/` | Pages made of blocks, detail sheets, saved config |

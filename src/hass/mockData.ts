@@ -1,6 +1,7 @@
 import type { RawRegistry } from '../dashboard/areas';
 import { SCENES } from './sampleCameras';
 import { samplePast, wattsAt } from './samplePast';
+import { SAMPLE_AREAS, sampleRooms } from './sampleRooms';
 import type { CallService, HassEntities, HassEntity, HassSource } from '../types';
 
 // Faithful local snapshot: real entity IDs/states from the connected HA demo
@@ -35,7 +36,7 @@ const ENTITIES: HassEntity[] = [
   ...[1, 2, 3, 4].map((n) => ent(`light.living_room_downlight_${n}`, 'on', { friendly_name: `Living Room Downlight ${n}`, brightness: 180, color_mode: 'color_temp', color_temp_kelvin: 3000, supported_color_modes: ['color_temp'] })),
   ent('light.living_room_downlights', 'on', { friendly_name: 'Living Room Downlights', brightness: 180, color_mode: 'color_temp', color_temp_kelvin: 3000, supported_color_modes: ['color_temp'], entity_id: [1, 2, 3, 4].map((n) => `light.living_room_downlight_${n}`) }),
   ent('light.living_room_hue_group', 'on', { friendly_name: 'Living Room Hue group', brightness: 180, color_mode: 'color_temp', supported_color_modes: ['color_temp'], entity_id: [1, 2, 3, 4].map((n) => `light.living_room_downlight_${n}`) }),
-  ent('light.living_room_ap_led', 'on', { friendly_name: 'Living Room AP LED' }),
+  ent('light.living_room_hub_led', 'on', { friendly_name: 'Living Room Hub LED' }),
 
   // Kitchen
   ent('light.kitchen_lights', 'on', { friendly_name: 'Kitchen Lights', brightness: 180, rgb_color: [255, 200, 120], color_mode: 'rgb' }),
@@ -99,17 +100,19 @@ const ENTITIES: HassEntity[] = [
   ent('sensor.garage_power', '180', { friendly_name: 'Garage Circuit', unit_of_measurement: 'W', device_class: 'power' }),
   ent('sensor.office_power', '95', { friendly_name: 'Office Circuit', unit_of_measurement: 'W', device_class: 'power' }),
   ent('sensor.laundry_power', '12', { friendly_name: 'Laundry Circuit', unit_of_measurement: 'W', device_class: 'power' }),
+  ...sampleRooms(ent),
 ];
 
-/** Where things are. The sample home has two floors, like many real ones. */
+/** Where things are. The sample home has a few floors, like many real ones. */
 const AREAS: [id: string, name: string, floor: string | null, entities: string[]][] = [
-  ['living_room', 'Living Room', 'ground', ['climate.hvac', 'light.ceiling_lights', 'media_player.living_room', 'cover.living_room_window', 'fan.living_room_fan', 'light.living_room_downlights', 'light.living_room_hue_group', 'light.living_room_ap_led', ...[1, 2, 3, 4].map((n) => `light.living_room_downlight_${n}`)]],
+  ['living_room', 'Living Room', 'ground', ['climate.hvac', 'light.ceiling_lights', 'media_player.living_room', 'cover.living_room_window', 'fan.living_room_fan', 'light.living_room_downlights', 'light.living_room_hue_group', 'light.living_room_hub_led', ...[1, 2, 3, 4].map((n) => `light.living_room_downlight_${n}`)]],
   ['kitchen', 'Kitchen', 'ground', ['light.kitchen_lights', 'media_player.kitchen', 'cover.kitchen_window', 'lock.kitchen_door', 'binary_sensor.kitchen_window', 'binary_sensor.pantry_door', 'sensor.kitchen_temperature', 'sensor.kitchen_power']],
   ['hallway', 'Hallway', 'ground', ['cover.hall_window', 'lock.front_door', 'camera.front_doorbell']],
   ['garage', 'Garage', 'ground', ['cover.garage_door', 'light.garage_strip', 'sensor.garage_power', 'camera.driveway']],
   ['bedroom', 'Bedroom', 'upstairs', ['light.bed_light', 'light.bedside_lamp_left', 'light.bedside_lamp_right', 'media_player.bedroom', 'binary_sensor.bedroom_window', 'sensor.bedroom_temperature']],
   ['office', 'Office', 'upstairs', ['light.office_rgbw_lights', 'sensor.office_temperature', 'sensor.office_power']],
   ['garden', 'Garden', null, ['switch.decorative_lights', 'lock.openable_lock', 'camera.garden', 'camera.side_path', 'sensor.outside_temperature', 'sensor.outside_humidity']],
+  ...SAMPLE_AREAS,
 ];
 
 /** Sensors that are part of a camera. */
@@ -120,7 +123,7 @@ const DEVICES: Record<string, string> = {
 
 const REGISTRY: RawRegistry = {
   areas: AREAS.map(([area_id, name, floor_id]) => ({ area_id, name, floor_id })),
-  floors: [{ floor_id: 'ground', name: 'Ground floor', level: 0 }, { floor_id: 'upstairs', name: 'Upstairs', level: 1 }],
+  floors: [{ floor_id: 'ground', name: 'Ground floor', level: 0 }, { floor_id: 'upstairs', name: 'Upstairs', level: 1 }, { floor_id: 'attic', name: 'Attic', level: 2 }],
   devices: [...new Set(Object.values(DEVICES))].map((id) => ({ id, area_id: null })),
   entities: ENTITIES.map((e) => ({
     entity_id: e.entity_id, device_id: DEVICES[e.entity_id] ?? null, area_id: AREAS.find((a) => a[3].includes(e.entity_id))?.[0] ?? null,
@@ -184,6 +187,13 @@ export function createMockSource(from?: { states: HassEntities; registry: RawReg
     // A command to a group reaches its members, as it does in Home Assistant.
     const reach = (id: string): string[] => [id, ...((states[id]?.attributes.entity_id as string[] | undefined) ?? []).flatMap(reach)];
     ids.flatMap(reach).forEach((id) => apply(states, domain, service, data, id));
+    // And a group shows what its members do.
+    for (const e of Object.values(states)) {
+      const of = e.attributes.entity_id;
+      if (domain !== 'light' || !Array.isArray(of) || !e.entity_id.startsWith('light.')) continue;
+      const state = of.some((id) => states[id]?.state === 'on') ? 'on' : 'off';
+      if (state !== e.state && e.state !== 'unavailable') states[e.entity_id] = { ...e, state };
+    }
     states = { ...states }; // new map; unchanged entities keep identity
     listeners.forEach((l) => l());
     return Promise.resolve();

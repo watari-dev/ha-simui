@@ -159,6 +159,12 @@ export interface DashboardConfig {
   overrides?: Record<string, SurfaceOverride>;
   /** Where Home shows cameras. Leave out for one row at the top. */
   homeCameras?: HomeCameras;
+  /** The camera Home shows large. Leave out for the doorbell or the one at the front. */
+  homeCamera?: string;
+  /** Scenes and scripts on Home, at most four. Leave out for the usual ones; empty for none. */
+  homeScenes?: string[];
 }
+
+export type HomeLook = Pick<DashboardConfig, 'homeCameras' | 'homeCamera' | 'homeScenes'>;
 
 export type HomeCameras = 'row' | 'rooms' | 'off';

@@ -16,7 +16,7 @@ builder is what it does now.
 
 | Page | What it shows, in order | When the home is small |
 |---|---|---|
-| **Home** | what needs attention → floors → rooms, a few lines each ([HOME.md](HOME.md)) | one column of rooms |
+| **Home** | what needs attention → doors, a camera, scenes → lights by room, climate, sound ([HOME.md](HOME.md)) | every room as a card |
 | **Lights, Climate, Blinds, Media, Security, Switches** | Home's own lines for that kind of device, by floor and room | rooms without any are left out |
 | **Energy** (`power.ts`) | how power flows now → what uses the most now → made and used, today or this week → where it came from → what used the most today | no solar: one big number and one line. No meters per circuit: no lists |
 | **Sensors** (`sensors.ts`) | what needs a look → one card per room, six readings, then "N more" | one card |

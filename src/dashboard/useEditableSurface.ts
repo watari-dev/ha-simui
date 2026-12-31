@@ -14,7 +14,6 @@ export interface EditableSurfaceController {
   onEditToggle: () => void;
   /** Drop the copy and show the ready-made page again. A room has none. */
   onReset?: () => void;
-  onBack: (goBack: () => void) => void;
   moveBlock: (from: number, to: number) => void;
   openGallery: () => void;
   openTemplates: () => void;
@@ -43,7 +42,6 @@ export function useEditableSurface({ surface, surfaceBlocks, override }: {
       editor.enter({ onUnchanged: fresh ? drop : undefined });
     },
     onReset: surface.kind === 'room' ? undefined : () => { editor.exit({ discard: true }); drop(); },
-    onBack: (goBack) => { if (editor.active) editor.exit(); goBack(); },
     moveBlock: editor.moveBlock,
     openGallery: editor.openGallery,
     openTemplates: editor.openTemplates,

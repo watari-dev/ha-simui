@@ -6,7 +6,7 @@ How people change a dashboard inside simUI. No YAML. The code is in `src/editor/
 ## Three steps, each one optional
 
 1. **Arrange.** The same lines the person was looking at, each with a handle, a pencil and an eye: order,
-   rename, hide. *Arrange Home* does it for rooms and their devices, the pencil on a room does it for that
+   rename, hide. *Arrange Home* does it for rooms and their devices, *Arrange this room*, in More on a room's page, does it for that
    room. Every change is saved at once; Undo takes it back, and so does *Put this room back to normal*.
 2. **Cards.** *Add your own cards* on a room, *Add your own cards* on Home, or *Customise this page*. Tap a
    card for its settings (name, size, devices), drag it by its handle, or use the buttons on it.
@@ -36,7 +36,7 @@ joins a page to the editor.
 ## Keys
 
 Arrow keys move the item whose handle has focus. ⌘Z and ⇧⌘Z undo and redo, ⌘C, ⌘V and ⌘D copy, paste and
-duplicate the chosen card, Delete removes it. Escape closes one thing at a time: a drag, a sheet, a device's
+duplicate the chosen card, Delete removes it. Back in the browser ends arranging and editing, as Done does. Escape closes one thing at a time: a drag, a sheet, a device's
 settings, the card's settings. It does not leave editing; Done does.
 
 ## What is saved
@@ -48,6 +48,7 @@ settings, the card's settings. It does not leave editing; Done does.
   accept a new number in `loadDashboard` before writing it.
 - On a room: `hidden`, `hiddenLines`, `label`, `lineOrder` and `lineNames`. The last three are only what the
   owner changed. A device that is new in Home Assistant still shows up, after the ones that were ordered.
+- Beside the rooms, for Home: `homeCameras`, `homeCamera` and `homeScenes`.
 - Settings for one device on a card sit in `tiles[entityId]`. Every new field is optional, so old saved
   dashboards keep working. Do not save a value that is just the default.
 

@@ -7,6 +7,33 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+A new way around: every room one click away, and Home on one screen. Restart Home Assistant after the update.
+
+### Added
+- On a wide screen, a list of all rooms at the left, with a small mark for lights, music and open doors. It never changes
+  its order.
+- Find: press `/`, or tap the magnifier, and type the name of a room or a device.
+- On a phone, a bar at the bottom, and every room as a tile on Home.
+- "All off" for the whole home, a floor or a room, with Undo.
+- Scenes and one large camera on Home. Choose them in Arrange Home.
+- Wall tablet mode has a big clock, the doors and every room, and goes back to Home by itself.
+- Who is home, and the temperature inside.
+
+### Changed
+- Home shows what needs you and what is on, on one laptop screen, in place of every device in every room. A small home keeps
+  every room on Home.
+- A room's page has its sections always in the same order.
+- Pages open about twice as fast in a large home: the rooms on the screen are drawn first, the rest right after.
+- Back closes an open sheet or ends editing, and Home comes back where you left it.
+
+### Fixed
+- The socket of a fridge, a washing machine, a router or a server no longer goes off with one tap: it asks first.
+- A car's lock no longer counts as a door of the house.
+- "All lights off" and "Every light is off" are said only when every light has reported.
+- Home Assistant's menu button shows when its sidebar is always hidden. No double gap under a phone's clock.
+
 ## [0.6.0] - 2026-12-31
 
 Graphs. Restart Home Assistant after the update.

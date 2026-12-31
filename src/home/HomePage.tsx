@@ -1,21 +1,29 @@
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { CameraStrip, CameraWall } from '../camera';
 import { useDashboard } from '../dashboard/store';
+import { ARRANGE } from '../dashboard/useNavigation';
 import { useKioskOptional } from '../dashboard/kioskMode';
 import { useEditableSurface } from '../dashboard/useEditableSurface';
 import { Near } from '../components/Near';
 import { lazyPart } from '../lazyPart';
-import { usePageTabs } from '../dashboard/pageTabs';
+import { pageName, usePageTabs } from '../dashboard/pageTabs';
 import type { Block } from '../dashboard/types';
+import { useAggregate } from '../hass/context';
+import { useFrame } from './frameContext';
+import { Glance } from './Glance';
 import { Header } from './Header';
-import { HomeActionsProvider, type HomeActions } from './homeContext';
-import { HomeRooms, HouseStrip } from './HomeRooms';
+import { HomeActionsProvider, sheetId, type HomeActions } from './homeContext';
+import { HomeRooms, HouseStrip, useColumns } from './HomeRooms';
 import { LineMenu, type MenuAt } from './LineMenu';
 import { LowBattery } from './LowBattery';
+import { isSmall, lightsOf, tabSay } from './now';
+import { RoomTiles } from './RoomTiles';
 import { SideScroll } from './SideScroll';
-import { type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
+import { OTHER, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
+import { AllOff } from './useAllOff';
 import { useHomeModel } from './useHomeModel';
+import { Wall } from './Wall';
 import './home.css';
 
 const HomeGraphs = lazyPart(() => import('../graphs/HomeGraphs'), 'HomeGraphs');
@@ -28,126 +36,172 @@ const CUSTOM = new Set(['lights', 'climate', 'media', 'security']); // those wit
 /** What each tab shows from the whole-home card. */
 const HOUSE: Record<string, LineKind[]> = { climate: ['climate'], security: ['alarm', 'lock'] };
 
-const FLOOR_KEY = 'simui:floor';
-const savedFloor = () => { try { return localStorage.getItem(FLOOR_KEY); } catch { return null; } };
-
-/** `navigate`-style id for the sheet: one entity, or a set we grouped ourselves. */
-export const sheetId = (l: Line) => (l.ids.length === 1 ? l.ids[0] : `set:${l.name}|${l.ids.join(',')}`);
-
 /** The old Home saved its page launcher as a card; the tabs replaced it. */
 const isLauncher = (b: Block) => b.entityIds.length > 0 && b.entityIds.every((id) => !id.includes('.'));
 
+/** Home (`tab` is null), or one kind of device in every room. */
 export function HomePage({ tab, onCustomise }: { tab: string | null; onCustomise: (id: string) => void }) {
   const model = useHomeModel();
   if (!model) return <div className="simui-msg is-wait">Loading your home…</div>;
-  return <Page model={model} tab={tab} onCustomise={onCustomise} />;
+  return tab ? <TabPage key={tab} model={model} tab={tab} onCustomise={onCustomise} /> : <Home model={model} />;
 }
 
-function Page({ model, tab, onCustomise }: { model: HomeModel; tab: string | null; onCustomise: (id: string) => void }) {
-  const { config, openRoom, openCategory, goHome, openSheet, patchRoom } = useDashboard();
+/** What the lines on a page do, and the menu a right-click or a hold opens. `of`: the one room this page is about. */
+export function useLineActions(model: HomeModel, of: HomeRoom | null = null) {
+  const { openCategory, openSheet, patchRoom } = useDashboard();
   const { enabled: kiosk } = useKioskOptional();
-  const [arranging, setArranging] = useState(false);
-  const [floor, setFloor] = useState<string | null>(savedFloor);
   const [menu, setMenu] = useState<MenuAt | null>(null);
+  const onMenu = useCallback((x: number, y: number, line: Line, room: HomeRoom | null = null) => setMenu({ x, y, line, room }), []);
+  /** The room a line belongs to, for "Hide from Home". */
+  const roomOf = (l: Line) => model.floors.flatMap((f) => f.rooms).find((r) => r.lines.some((x) => x.key === l.key)) ?? null;
+  const actions = useMemo<HomeActions>(() => ({
+    open: (l) => openSheet(sheetId(l)),
+    menu: (x, y, l) => onMenu(x, y, l, of ?? roomOf(l)),
+    goPower: () => openCategory('power'),
+  }), [onMenu, model, of]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawn = menu && (
+    <LineMenu
+      at={menu}
+      onClose={() => setMenu(null)}
+      onDetails={(l) => openSheet(sheetId(l))}
+      onHide={menu.room && !kiosk && menu.room.id !== OTHER && menu.room.lines.some((l) => l.key === menu.line.key && !l.quiet)
+        ? (hide) => patchRoom(menu.room!.id, { hiddenLines: [...menu.room!.hiddenLines.filter((k) => k !== menu.line.key), ...(hide ? [menu.line.key] : [])] })
+        : undefined}
+    />
+  );
+  return { actions, onMenu, menu: drawn };
+}
+
+function Home({ model }: { model: HomeModel }) {
+  const { config, openRoom, openCategory, openSheet, closeSheet, sheetEntityId } = useDashboard();
+  const { enabled: kiosk } = useKioskOptional();
+  const frame = useFrame();
+  const arranging = sheetEntityId === ARRANGE && !kiosk;
+  // Arranging starts at its top. Done goes back to where Home was: the browser does that by itself.
+  useLayoutEffect(() => { if (arranging) window.scrollTo?.(0, 0); }, [arranging]);
+  const small = useMemo(() => isSmall(model), [model]);
+  const { actions, onMenu, menu } = useLineActions(model);
+  const [ref, columns] = useColumns(340);
 
   const override = config?.overrides?.home?.blocks;
   const cards = useEditableSurface({ surface: { kind: 'home' }, surfaceBlocks: [], override: override?.filter((b) => !isLauncher(b)) });
-
-  const aside = useMemo(() => model.floors.flatMap((f) => f.rooms).find((r) => r.aside), [model]);
-  const house = useMemo(() => (tab ? model.house.filter((l) => HOUSE[tab]?.includes(l.kind)) : model.house), [model, tab]);
-  const { tabs, more } = usePageTabs(model, tab ?? 'home', [
-    { label: 'Arrange Home', onClick: () => { goHome(); setArranging(true); } },
-    ...(!tab ? [{ label: override?.length ? 'Edit your cards' : 'Add your own cards', onClick: cards.onEditToggle }]
-      : CUSTOM.has(tab) ? [{ label: 'Customise this page', onClick: () => onCustomise(tab) }] : []),
+  const { tabs, more } = usePageTabs(model, 'home', [
+    { label: 'Arrange Home', onClick: () => openSheet(ARRANGE) },
+    { label: override?.length ? 'Edit your cards' : 'Add your own cards', onClick: cards.onEditToggle },
   ]);
+  const aside = useMemo(() => model.floors.flatMap((f) => f.rooms).find((r) => r.aside && !r.hidden), [model]);
 
-  const onMenu = useCallback((x: number, y: number, line: Line, room: HomeRoom | null = null) => setMenu({ x, y, line, room }), []);
-  const actions = useMemo<HomeActions>(() => ({
-    open: (l) => openSheet(sheetId(l)),
-    menu: (x, y, l) => onMenu(x, y, l),
-    goPower: () => openCategory('power'),
-  }), [onMenu]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (cards.active) return <Suspense fallback={null}><CardsEditor cards={cards} /></Suspense>;
+  if (arranging) {
+    return (
+      <div className="sh"><div className="sh-in">
+        <Suspense fallback={null}><EditHome model={model} onDone={closeSheet} /></Suspense>
+      </div></div>
+    );
+  }
+  const own = cards.blocks.length > 0 && (
+    <section className="sh-cards">
+      <h2 className="sh-floor-name">Your cards</h2>
+      <Suspense fallback={null}><Cards blocks={cards.blocks} /></Suspense>
+    </section>
+  );
+  if (kiosk && !small) {
+    return <div className="sh"><HomeActionsProvider value={actions}><Wall model={model} tabs={tabs}>{own}</Wall></HomeActionsProvider>{menu}</div>;
+  }
 
-  const floors = model.floors.filter((f) => f.name && f.rooms.some((r) => !r.hidden && r.lines.length));
+  return (
+    <div className="sh">
+      <div className={`sh-in${small ? '' : ' is-glance'}`}>
+        <HomeActionsProvider value={actions}>
+          <Header model={model} tabs={tabs} tab="home" more={more} />
+          <div ref={ref} className="sh-body">
+            {small ? (
+              <WholeHome model={model} where={config?.homeCameras ?? 'row'} onMenu={onMenu} onRoom={openRoom} onSheet={openSheet} onSecurity={() => openCategory('security')} />
+            ) : columns > 0 && (
+              <Glance model={model} narrow={columns < 2}>
+                {!frame.list && <RoomTiles model={model} onOpen={openRoom} />}
+              </Glance>
+            )}
+            {/* Two columns and no list: the rooms go under them. */}
+            {!small && !frame.list && columns >= 2 && <RoomTiles model={model} onOpen={openRoom} />}
+          </div>
+          {!frame.list && !kiosk && aside && (
+            <button type="button" className="sh-aside" onClick={() => openRoom(aside.id)}>
+              {aside.lines.length === 1 ? 'One device is' : `${aside.lines.length} devices are`} not in a room<ChevronRight size={15} aria-hidden />
+            </button>
+          )}
+          {small && model.watch.batteries.length > 0 && <LowBattery ids={model.watch.batteries} onOpen={openSheet} />}
+          {own}
+        </HomeActionsProvider>
+      </div>
+      {menu}
+    </div>
+  );
+}
+
+/** A small home: every device, in its room. */
+function WholeHome({ model, where, onMenu, onRoom, onSheet, onSecurity }: {
+  model: HomeModel; where: string; onMenu: (x: number, y: number, line: Line, room?: HomeRoom | null) => void;
+  onRoom: (id: string) => void; onSheet: (id: string) => void; onSecurity: () => void;
+}) {
+  // Each camera shows once: in the row, or in its room's card.
+  const shown = useMemo<HomeModel>(() => (where === 'rooms' ? model : {
+    ...model, floors: model.floors.map((f) => ({ ...f, rooms: f.rooms.map((r) => (r.cameras.length ? { ...r, cameras: [] } : r)) })),
+  }), [model, where]);
+  return (
+    <>
+      {model.house.length > 0 && <HouseStrip lines={model.house} tab={null} />}
+      {where === 'row' && <CameraStrip cameras={model.cameras} onOpen={onSheet} onAll={onSecurity} onMenu={cameraMenu(model, onMenu)} />}
+      <HomeRooms model={shown} tab={null} only={null} quiet={model.house.length > 0} onOpen={onRoom} onMenu={onMenu} />
+    </>
+  );
+}
+
+const cameraMenu = (model: HomeModel, onMenu: (x: number, y: number, line: Line, room?: HomeRoom | null) => void) => (x: number, y: number, id: string) => {
+  const room = model.floors.flatMap((f) => f.rooms).find((r) => r.lines.some((l) => l.key === id));
+  const line = room?.lines.find((l) => l.key === id);
+  if (line) onMenu(x, y, line, room);
+};
+
+/** One kind of device, in every room: the same rooms in the same order as in the list. */
+function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; onCustomise: (id: string) => void }) {
+  const { openRoom, openSheet } = useDashboard();
+  const [floor, setFloor] = useState<string | null>(null); // for this visit only: a filter somebody forgot hides half the home
+  const { actions, onMenu, menu } = useLineActions(model);
+  const { tabs, more } = usePageTabs(model, tab, CUSTOM.has(tab) ? [{ label: 'Customise this page', onClick: () => onCustomise(tab) }] : []);
+  const house = useMemo(() => model.house.filter((l) => HOUSE[tab]?.includes(l.kind)), [model, tab]);
+
+  const floors = model.floors.filter((f) => f.name && f.rooms.some((r) => r.lines.length));
   const only = floors.some((f) => f.id === floor) ? floor : null;
-  const pickFloor = (id: string | null) => {
-    setFloor(id);
-    try { if (id) localStorage.setItem(FLOOR_KEY, id); else localStorage.removeItem(FLOOR_KEY); } catch { /* this visit only */ }
-  };
-
+  // The sentence and "All off" are about what is on the page: one floor, when one is chosen.
+  const part = useMemo<HomeModel>(() => (only ? { ...model, house: [], floors: model.floors.filter((f) => f.id === only) } : model), [model, only]);
+  const say = useAggregate((s) => tabSay(tab, part, s), useMemo(() => [...part.house, ...part.floors.flatMap((f) => [...f.climate, ...f.rooms.flatMap((r) => r.lines)])].flatMap((l) => l.ids), [part]));
+  const lights = useMemo(() => (tab === 'lights' ? part.floors.flatMap((f) => f.rooms).filter((r) => !r.aside).flatMap(lightsOf) : []), [part, tab]);
   const cameras = useMemo(() => {
     const rooms = only && new Set(model.floors.find((f) => f.id === only)?.rooms.map((r) => r.id));
     return rooms ? model.cameras.filter((c) => c.roomId && rooms.has(c.roomId)) : model.cameras;
   }, [model, only]);
 
-  const where = config?.homeCameras ?? 'row';
-  // Each camera shows once: in the row, or in its room's card.
-  const shown = useMemo<HomeModel>(() => (where === 'rooms' ? model : {
-    ...model, floors: model.floors.map((f) => ({ ...f, rooms: f.rooms.map((r) => (r.cameras.length ? { ...r, cameras: [] } : r)) })),
-  }), [model, where]);
-  const onCameraMenu = (x: number, y: number, id: string) => {
-    const room = model.floors.flatMap((f) => f.rooms).find((r) => r.lines.some((l) => l.key === id));
-    const line = room?.lines.find((l) => l.key === id);
-    if (line) onMenu(x, y, line, room);
-  };
-
-  if (cards.active) return <Suspense fallback={null}><CardsEditor cards={cards} /></Suspense>;
-  if (arranging && !tab && !kiosk) {
-    return (
-      <div className="sh"><div className="sh-in">
-        <Suspense fallback={null}><EditHome model={model} onDone={() => setArranging(false)} /></Suspense>
-      </div></div>
-    );
-  }
-
   return (
     <div className="sh">
       <div className="sh-in">
         <HomeActionsProvider value={actions}>
-          <Header
-            model={model}
-            tabs={tabs}
-            tab={tab ?? 'home'}
-            more={more}
-            onTab={(id) => { if (id === 'home') goHome(); else openCategory(id); }}
-          />
-          {floors.length > 1 && (
+          <Header model={model} title={pageName(tab)} say={say} tabs={tabs} tab={tab} more={more} action={lights.length > 0 && <AllOff lines={lights} />} />
+          {floors.length > 1 && !isSmall(model) && (
             <SideScroll at={only ?? ''} className="sh-floorpick" role="group" aria-label="Floor">
-              <button type="button" aria-pressed={!only} onClick={() => pickFloor(null)}>All floors</button>
-              {floors.map((f) => <button key={f.id} type="button" aria-pressed={only === f.id} onClick={() => pickFloor(f.id)}>{f.name}</button>)}
+              <button type="button" aria-pressed={!only} onClick={() => setFloor(null)}>All floors</button>
+              {floors.map((f) => <button key={f.id} type="button" aria-pressed={only === f.id} onClick={() => setFloor(f.id)}>{f.name}</button>)}
             </SideScroll>
           )}
-          {house.length > 0 && <HouseStrip key={tab ?? 'home'} lines={house} tab={tab} />}
-          {!tab && where === 'row' && <CameraStrip cameras={cameras} onOpen={openSheet} onAll={() => openCategory('security')} onMenu={onCameraMenu} />}
-          {tab === 'security' && <CameraWall cameras={cameras} onOpen={openSheet} onMenu={onCameraMenu} />}
-          <HomeRooms model={shown} tab={tab} only={only} quiet={house.length > 0 || (tab === 'security' && cameras.length > 0)} onOpen={openRoom} onMenu={onMenu} />
+          {house.length > 0 && <HouseStrip lines={house} tab={tab} />}
+          {tab === 'security' && <CameraWall cameras={cameras} onOpen={openSheet} onMenu={cameraMenu(model, onMenu)} />}
+          <HomeRooms model={model} tab={tab} only={only} quiet={house.length > 0 || (tab === 'security' && cameras.length > 0)} onOpen={openRoom} onMenu={onMenu} />
           {(tab === 'climate' || tab === 'security') && (
             <Near key={`${tab}-graph`} height={300}><Suspense fallback={null}><HomeGraphs model={model} tab={tab} only={only} /></Suspense></Near>
           )}
-          {!tab && !only && !kiosk && aside && (
-            <button type="button" className="sh-aside" onClick={() => openRoom(aside.id)}>
-              {aside.lines.length === 1 ? 'One device is' : `${aside.lines.length} devices are`} not in a room<ChevronRight size={15} aria-hidden />
-            </button>
-          )}
-          {!tab && !only && model.watch.batteries.length > 0 && <LowBattery ids={model.watch.batteries} onOpen={openSheet} />}
-          {!tab && cards.blocks.length > 0 && (
-            <section className="sh-cards">
-              <h2 className="sh-floor-name">Your cards</h2>
-              <Suspense fallback={null}><Cards blocks={cards.blocks} /></Suspense>
-            </section>
-          )}
         </HomeActionsProvider>
       </div>
-      {menu && (
-        <LineMenu
-          at={menu}
-          onClose={() => setMenu(null)}
-          onDetails={(l) => openSheet(sheetId(l))}
-          onHide={menu.room && !kiosk
-            ? (hide) => patchRoom(menu.room!.id, { hiddenLines: [...menu.room!.hiddenLines.filter((k) => k !== menu.line.key), ...(hide ? [menu.line.key] : [])] })
-            : undefined}
-        />
-      )}
+      {menu}
     </div>
   );
 }

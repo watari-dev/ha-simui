@@ -8,7 +8,7 @@ export interface Thing { name: string; ids: string[] }
 export const OUTSIDE = /\b(outdoors?|outside|garden|yard|backyard|balcony|patio|terrace|deck|porch|driveway|pool|weather)\b/i;
 
 const roomsIn = (model: HomeModel, only: string | null): HomeRoom[] =>
-  model.floors.filter((f) => !only || f.id === only).flatMap((f) => f.rooms).filter((r) => !r.hidden && !r.aside);
+  model.floors.filter((f) => !only || f.id === only).flatMap((f) => f.rooms).filter((r) => !r.aside);
 
 export const roomsOf = (model: HomeModel, only: string | null): Thing[] =>
   roomsIn(model, only).filter((r) => r.temperatures.length && !OUTSIDE.test(r.name)).map((r) => ({ name: r.name, ids: r.temperatures }));

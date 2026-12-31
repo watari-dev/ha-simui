@@ -8,6 +8,7 @@
 .sh-cams > h3 button::after { content: ''; position: absolute; inset: -13px -10px; }
 @media (hover: hover) { .sh-cams > h3 button:hover { color: var(--text); } }
 .sh-camgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+.sh-camgrid:not(.is-row) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); } /* three beside the list, so the doors below are in sight */
 .sh-cams > .sh-quiet { padding: 9px 6px 0 !important; }
 /* On a phone a wall of cameras is two across; a lone or odd one is not left half empty. */
 @container home (max-width: 640px) {

@@ -11,6 +11,7 @@ interface InjectedHass {
   callService: HassSource['callService'];
   connection?: HassSource['connection'];
   themes?: { darkMode?: boolean };
+  dockedSidebar?: string;
   // Home Assistant already holds its registries, so there is no need to ask for them again.
   entities?: Record<string, { entity_id: string; device_id?: string; area_id?: string; entity_category?: string; hidden?: boolean; platform?: string }>;
   devices?: Record<string, DeviceRegistryEntry>;
@@ -57,6 +58,7 @@ class SimUiPanel extends HTMLElement {
 
   set hass(value: InjectedHass) {
     this._hass = value;
+    this._menu();
     if (this._frame || !this._listeners.size) return;
     this._frame = requestAnimationFrame(() => { this._frame = 0; this._listeners.forEach((l) => l()); });
   }
@@ -64,12 +66,15 @@ class SimUiPanel extends HTMLElement {
     return this._hass;
   }
 
-  // HA sets `narrow` whenever the layout is phone-width / the sidebar is docked.
-  // Reflect it onto the mount as `data-ha-narrow` so CSS can force the compact
-  // layout even when the viewport (what @media sees) is wider than the panel.
+  // Home Assistant's own sidebar is out of sight on a phone, and where somebody hid it for good.
+  // `data-ha-narrow` then shows the button that opens it.
   set narrow(value: boolean) {
     this._narrow = value;
-    this._mount?.setAttribute('data-ha-narrow', value ? 'true' : 'false');
+    this._menu();
+  }
+  private _menu(): void {
+    const on = this._narrow || this._hass?.dockedSidebar === 'always_hidden' ? 'true' : 'false';
+    if (this._mount && this._mount.getAttribute('data-ha-narrow') !== on) this._mount.setAttribute('data-ha-narrow', on);
   }
   // simUI owns its own in-panel routing via the location hash (see dashboard/store),
   // which survives reload + Back without depending on HA's path-based route prop.
@@ -103,7 +108,7 @@ class SimUiPanel extends HTMLElement {
       this.appendChild(style);
       this._mount = document.createElement('div');
       this._mount.className = 'simui-root';
-      this._mount.setAttribute('data-ha-narrow', this._narrow ? 'true' : 'false');
+      this._menu();
       this.appendChild(this._mount);
       this._root = createRoot(this._mount);
       // rendered ONCE; updates flow through the source's subscribers

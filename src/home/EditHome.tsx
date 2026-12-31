@@ -1,12 +1,16 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { ChevronDown, Eye, EyeOff, GripVertical, Undo2 } from 'lucide-react';
-import { Segment } from '../components/Controls';
+import { Choice, Segment } from '../components/Controls';
 import { useReorder, type Reorder } from '../editor/drag/useReorder';
 import type { HomeCameras } from '../dashboard/types';
 import { ArrangeLines, isArranged, useArranged } from './ArrangeLines';
 import type { ArrangedRoom } from './arranged';
 import { OTHER, type HomeFloor, type HomeModel, type HomeRoom } from './model';
 import { NameField } from './NameField';
+import { useScenes } from './GlanceScenes';
+import { isSmall, mainCamera, pickScenes, SCENES_ON_HOME } from './now';
+import { Toggle } from './Row';
+import { useHassSource } from '../hass/context';
 import { useArrange, type Arrange } from './useArrange';
 import './arrange.css';
 
@@ -19,16 +23,16 @@ export function EditHome({ model, onDone }: { model: HomeModel; onDone: () => vo
   const arrange = useArrange();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = useCallback((id: string) => setOpen((o) => (o === id ? null : id)), []);
-  const all = useMemo(() => model.floors.flatMap((f) => f.rooms).filter((r) => r.lines.length), [model]);
+  const all = useMemo(() => model.floors.flatMap((f) => f.rooms).filter((r) => r.lines.length || r.sensors.length), [model]);
   const hidden = all.filter((r) => r.hidden);
   return (
     <div className="sh-edit">
       <ArrangeTop title="Arrange Home" arrange={arrange} onDone={onDone} />
       <p className="sh-arrhint">Drag to change the order. The eye hides a room from Home. Open a room to do the same with its devices.</p>
-      {model.cameras.length > 0 && (
+      {!isSmall(model) ? <OnHome model={model} arrange={arrange} /> : model.cameras.length > 0 && (
         <div className="sh-arrcams">
           <b>Cameras</b>
-          <Segment label="Cameras on Home" value={arrange.cameras} options={CAMERAS} onPick={async (v) => { arrange.setCameras(v as HomeCameras); return true; }} />
+          <Segment label="Cameras on Home" value={arrange.look.homeCameras ?? 'row'} options={CAMERAS} onPick={async (v) => { arrange.setLook({ homeCameras: v as HomeCameras }); return true; }} />
         </div>
       )}
       {model.floors.map((f) => <Floor key={f.id ?? 'none'} floor={f} arrange={arrange} open={open} onOpen={toggle} name={f.name ?? (model.floors.length > 1 ? 'Elsewhere' : null)} />)}
@@ -45,6 +49,41 @@ export function EditHome({ model, onDone }: { model: HomeModel; onDone: () => vo
   );
 }
 
+/** The camera and the scenes on Home, in a home with a list of rooms. */
+function OnHome({ model, arrange }: { model: HomeModel; arrange: Arrange }) {
+  const source = useHassSource();
+  const scenes = useScenes();
+  const cams = model.cameras.filter((c) => !c.hidden);
+  const { homeCameras, homeCamera, homeScenes } = arrange.look;
+  const seen = homeCameras !== 'off';
+  const chosen = pickScenes(scenes, homeScenes).map((x) => x.id);
+  const flip = (id: string) => arrange.setLook({ homeScenes: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] });
+  return (
+    <>
+      {cams.length > 0 && (
+        <div className="sh-arrcams">
+          <b>Camera on Home</b>
+          {seen && cams.length > 1 && (
+            <Choice label="Which camera" value={mainCamera(cams, homeCamera, source.getStates())?.id} options={cams.map((c) => ({ value: c.id, label: c.name }))} onPick={async (v) => { arrange.setLook({ homeCamera: v }); return true; }} />
+          )}
+          <Toggle on={seen} label="Show a camera on Home" onToggle={() => arrange.setLook({ homeCameras: seen ? 'off' : 'row' })} />
+        </div>
+      )}
+      {scenes.length > 0 && (
+        <div className="sh-arrcams">
+          <b>Scenes on Home</b><span className="sh-arrnote">{chosen.length} of {SCENES_ON_HOME}</span>
+          <div className="sh-arrchips" role="group" aria-label="Scenes on Home">
+            {scenes.map((x) => {
+              const on = chosen.includes(x.id);
+              return <button key={x.id} type="button" className="sh-pill" aria-pressed={on} disabled={!on && chosen.length >= SCENES_ON_HOME} onClick={() => flip(x.id)}>{x.name}</button>;
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Title, Undo and Done. It stays in view: Done is never more than a glance away. */
 export function ArrangeTop({ title, arrange, onDone }: { title: string; arrange: Arrange; onDone: () => void }) {
   return (
@@ -57,7 +96,7 @@ export function ArrangeTop({ title, arrange, onDone }: { title: string; arrange:
 }
 
 function Floor({ floor, name, arrange, open, onOpen }: { floor: HomeFloor; name: string | null; arrange: Arrange; open: string | null; onOpen: (id: string) => void }) {
-  const rooms = floor.rooms.filter((r) => r.lines.length && !r.hidden);
+  const rooms = floor.rooms.filter((r) => (r.lines.length || r.sensors.length) && !r.hidden);
   const drag = useReorder({
     mode: 'list',
     nameOf: (id) => arrange.roomOf(id)?.label ?? rooms.find((r) => r.id === id)?.name ?? '',
@@ -98,7 +137,7 @@ const EditRoom = memo(function EditRoom({ room: plain, saved, open, arrange, gri
         {/* Devices without a room always come last. */}
         {room.id === OTHER ? <span className="sh-arrgrip" /> : <button type="button" className="sh-arrgrip" aria-label={`Move ${room.name}`} title="Drag, or use the arrow keys" {...grip}><GripVertical size={18} /></button>}
         <button type="button" className="sh-arropen" aria-expanded={open} onClick={() => onOpen(room.id)}>
-          <span><b>{room.name}</b><small>{words || 'Nothing to show'}</small></span>
+          <span><b>{room.name}</b><small>{words || (room.sensors.length ? 'Readings' : 'Nothing to show')}</small></span>
           <ChevronDown size={18} aria-hidden />
         </button>
         <button type="button" className="sh-arrbtn is-eye" aria-label={`Hide ${room.name}`} onClick={() => arrange.patch(room.id, { hidden: true })}><Eye size={18} /></button>

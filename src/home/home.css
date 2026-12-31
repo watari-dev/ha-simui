@@ -2,28 +2,46 @@
    One open card per room; every device is the same 58px line: picture, name, control. */
 
 .sh { container: home / inline-size; font: 500 13.5px/1.3 var(--font); letter-spacing: -0.005em; color: var(--text); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
-.sh-in { max-width: 1680px; margin: 0 auto; padding: 26px 24px 48px; }
+.sh-in { max-width: 1680px; margin: 0 auto; padding: 0 24px 48px; }
 :where(.sh, .sh-card) button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :where(.sh, .sh-card) :is(button, [role='slider'], [role='switch']):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 :where(.sh, .sh-card) :is(.sh-tabs > div button, .sh-floorpick button, .sh-tt, .sh-reading, .sh-quiet):focus-visible { outline-offset: -2px; }
 :where(.sh) :is(h1, h2, h3, p) { margin: 0; }
 
 /* ── top ─────────────────────────────────────────────────────────────────── */
-.sh-top { position: relative; padding: 0 6px; }
-.sh-bar { position: absolute; right: 6px; top: 3px; display: flex; align-items: center; gap: 14px; }
-.sh-wx { display: flex; align-items: center; gap: 8px; font-size: 15px; white-space: nowrap; }
+/* The strip with the pages stays in view. Its background reaches past the text, so nothing shows beside it. */
+.sh-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 66px; margin: 0 -12px 0 -13px; padding: calc(14px + var(--safe-top)) 12px 12px 0; background: linear-gradient(var(--bg) 84%, transparent); }
+.sh-gap { flex: 1; }
+.sh-tabs { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sh-wx, .sh-people { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.sh-wx { margin-left: 12px; }
 .sh-wx svg { color: var(--muted); }
-.sh-say { font-size: 30px; line-height: 1.14; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; padding-right: 260px; }
-.sh-say.is-hot { color: var(--hot); }
-.sh-say span { display: block; color: var(--muted); font-weight: 500; }
-.sh .sh-mode { width: 44px; height: 26px; border-radius: 13px; background: var(--btn); position: relative; flex: none; }
-.sh-mode::before { content: ''; position: absolute; inset: -9px 0; }
-.sh-mode::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text); transition: transform 0.2s; }
-.sh-mode[aria-checked='true']::after { transform: translateX(18px); background: radial-gradient(circle at 28% 34%, transparent 0 7.5px, var(--text) 8px); }
-.sh .sh-rb.sh-ha { display: none; }
-.simui-root[data-ha-narrow='true'] .sh .sh-rb.sh-ha { display: grid; }
+.sh-people b { font-weight: 500; }
+.sh-people { flex: none; }
+.sh-people > span { display: flex; flex: none; }
+.sh-people i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #dfe2e6; color: #17191c; font-size: 12.5px; font-style: normal; font-weight: 600; box-shadow: 0 0 0 3px var(--bg); }
+.sh-people i + i { margin-left: -5px; }
+.sh-people i.is-out { background: var(--here); color: var(--muted); }
+.simui-root[data-theme='light'] .sh-people i:not(.is-out) { background: #33383e; color: #fff; }
 
-.sh-tabs { display: flex; align-items: center; gap: 6px; margin: 20px -6px 20px; }
+.sh-head { display: flex; align-items: flex-start; gap: 14px; margin: 8px 6px 22px; }
+.sh-head > .sh-say { flex: 1; min-width: 0; }
+.sh-head > .sh-act { margin-top: 3px; }
+.sh .sh-head > .sh-rb { margin: -1px 0 0 -6px; }
+.sh-say { font-size: 30px; line-height: 1.16; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: break-word; }
+.sh-say.is-hot { color: var(--hot); }
+.sh-say span { display: block; margin-top: 3px; color: var(--muted); font-size: 16px; line-height: 1.4; font-weight: 500; letter-spacing: -0.01em; }
+/* What a whole page or card can do at once. 28px to look at, 44px to hit. */
+.sh .sh-act { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 13px; border-radius: 14px; background: var(--btn); color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
+.sh-act::before { content: ''; position: absolute; inset: -8px 0; }
+.sh .sh-act:hover { background: var(--btnh); }
+.sh-head > .sh-act { height: 34px !important; padding: 0 16px !important; border-radius: 17px !important; }
+.sh .sh-rb.sh-ha { display: none; }
+.simui-root[data-ha-narrow='true'] .sh .sh-rb.sh-ha { display: grid; margin-left: 13px; }
+.has-bar .sh-bar .sh-rb.sh-ha.sh-ha { margin-left: -2px; }
+.sh .sh-leave { color: var(--muted); opacity: 0.6; }
+.sh .sh-leave:is(:hover, :focus-visible) { opacity: 1; }
+
 .sh-side { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .sh-side::-webkit-scrollbar { display: none; }
 .sh-side.more-right { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
@@ -31,10 +49,10 @@
 .sh-side.more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); }
 .sh-tabs > div button, .sh-floorpick button { flex: none; height: 36px; padding: 0 13px; border-radius: 18px; color: var(--muted); white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .sh-tabs > div button:hover, .sh-floorpick button:hover { color: var(--text); }
-.sh-tabs [aria-current='page'] { background: var(--pill); color: var(--text) !important; font-weight: 600; }
+.sh-tabs [aria-current='page'] { background: var(--here); color: var(--text) !important; font-weight: 600; }
 .sh .sh-tabs > .sh-rb { background: none; color: var(--muted); }
 .sh .sh-tabs > .sh-rb:hover { background: var(--btn); color: var(--text); }
-.sh-floorpick { gap: 0; margin: -11px 0 17px; }
+.sh-floorpick { gap: 0; margin: -10px -7px 14px; }
 .sh-floorpick button { height: 36px; font-size: 13px; }
 .sh-floorpick [aria-pressed='true'] { color: var(--text); font-weight: 600; }
 
@@ -51,11 +69,11 @@
 .sh-cols { display: flex; align-items: flex-start; gap: 16px; }
 .sh-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .sh-room { display: flex; flex-direction: column; min-width: 0; height: 100%; }
-.sh-room h3 { margin: 0 6px 9px; font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.sh-room :is(h2, h3) { margin: 0 6px 9px; font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .sh-room h3 > span { font-weight: 500; color: var(--muted); }
 .sh-room h3 button { display: flex; align-items: center; gap: 2px; min-width: 0; position: relative; }
 .sh-room h3 button::after { content: ''; position: absolute; inset: -10px -8px; }
-.sh-room h3 b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.sh-room :is(h2, h3) b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .sh-room h3 svg { flex: none; color: var(--muted); opacity: 0; transition: opacity 0.15s; }
 @media (hover: hover) {
   .sh-room h3 button:hover svg { opacity: 1; }
@@ -80,6 +98,8 @@
 .sh .sh-aside { display: flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 14px; padding: 0 6px; color: var(--muted); font-size: 14px; }
 .sh-aside + .sh-aside { margin-top: 0; }
 .sh button.sh-aside:hover, .sh-quiet button:hover { color: var(--text); }
+.sh-quiet button, .sh-inline .sh-tt { position: relative; }
+:is(.sh-quiet button, .sh-inline .sh-tt)::before { content: ''; position: absolute; inset: -11px -3px; }
 .sh .sh-quiet button { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 
 /* ── one line ────────────────────────────────────────────────────────────── */
@@ -200,11 +220,6 @@
 .sh-row:has(.sh-ticks) { padding-bottom: 24px; min-height: 75px; }
 
 /* ── a room's own page ──────────────────────────────────────────────────── */
-.sh-roomtop { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
-.sh-roomtop .sh-say { flex: 1; min-width: 0; padding: 0; }
-.sh-roomtop .sh-say span { display: inline; margin-left: 12px; }
-.sh-roomcols { columns: 380px 3; column-gap: 16px; }
-.sh-roomcols .sh-room { height: auto; break-inside: avoid; padding-bottom: 24px; }
 .sh .sh-reading { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px 4px 18px; width: 100%; }
 .sh-reading span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-reading b { font-weight: 600; font-size: 15px; }
@@ -213,20 +228,24 @@
 .sh-cards { margin-top: 34px; }
 .sh-cards .sh-floor-name { margin-bottom: 12px !important; }
 
-/* ── arrange ─────────────────────────────────────────────────────────────── */
-
-.simui-root[data-kiosk='true'] :is(.sh-tabs, .sh-mode, .sh-ha, .sh-floorpick) { display: none; }
-.simui-root[data-kiosk='true'] .sh-top { margin-bottom: 22px; }
+@media (pointer: coarse) { .sh-tabs > div button, .sh-floorpick button { height: 42px; border-radius: 21px; } }
+/* On a wall, the pages are a bigger target. */
+.simui-root[data-kiosk='true'] .sh-tabs > div button { height: 46px; padding: 0 18px; border-radius: 23px; font-size: 16px; }
 
 @container home (min-width: 760px) { .sh-house.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container home (min-width: 1560px) { .sh-house.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* On a phone there are no pages in the strip. */
+.has-bar .sh-bar { min-height: 58px; margin: 0 -12px; padding: calc(10px + var(--safe-top)) 12px 8px 14px; gap: 10px; }
+.has-bar .sh-people { flex: 1; min-width: 0; }
+.has-bar .sh-people b { overflow: hidden; text-overflow: ellipsis; }
+.has-bar .sh-gap:has(+ .sh-people) { display: none; }
+/* Elsewhere the pages need the room more than the words do. */
+@container home (max-width: 859px) { .sh-frame:not(.has-bar) .sh-bar .sh-people b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @container home (max-width: 640px) {
-  .sh-in { padding: 16px 12px 32px; }
-  .sh-bar { position: static; justify-content: space-between; margin-bottom: 14px; min-height: 38px; }
-  .sh-bar .sh-wx { flex: 1; }
-  .sh-say { font-size: 27px; padding-right: 0; }
-  .sh-tabs { margin: 16px -6px 16px; }
-  .sh-tabs > div button { padding: 0 11px; }
+  .sh-in { padding: 0 12px 28px; }
+  .sh-head { gap: 10px; margin: 6px 6px 18px; }
+  .sh-say { font-size: 27px; }
+  .sh-say:not(.is-title) span { font-size: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; }
   .sh-floors { row-gap: 28px; }
   .sh-house { margin-bottom: 22px; }
   .sh-rail { flex-basis: calc(42% - 10px); }

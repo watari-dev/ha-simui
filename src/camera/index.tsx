@@ -13,6 +13,7 @@ const sheet = () => import('./CameraSheet');
 const Strip = lazyPart(wall, 'CameraStrip');
 const Wall = lazyPart(wall, 'CameraWall');
 const Room = lazyPart(wall, 'RoomCameras');
+const Big = lazyPart(wall, 'BigCamera');
 const Live = lazyPart(sheet, 'CameraSheet');
 
 /** Fetch the live view ahead of the first tap. */
@@ -24,6 +25,8 @@ const Holder = ({ row }: { row?: boolean }) => (
 
 export const CameraStrip = (p: ComponentProps<typeof Strip>) =>
   p.cameras.some((c) => !c.hidden) ? <Suspense fallback={<Holder row />}><Strip {...p} /></Suspense> : null;
+/** The one large picture on Home. Its place is kept while it loads. */
+export const BigCamera = (p: ComponentProps<typeof Big>) => <Suspense fallback={<i className="sh-cam is-big" />}><Big {...p} /></Suspense>;
 export const CameraWall = (p: ComponentProps<typeof Wall>) =>
   p.cameras.length ? <Suspense fallback={<Holder />}><Wall {...p} /></Suspense> : null;
 export const RoomCameras = (p: ComponentProps<typeof Room>) =>

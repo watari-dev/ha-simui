@@ -12,6 +12,11 @@
 .sh-arrcams { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 10px 10px 16px; border-radius: 22px; background: var(--cell); }
 .sh-arrcams b { flex: 1 0 auto; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .sh-arrcams .simui-seg { flex: 0 1 340px; }
+.sh-arrcams .sh-tog { margin-left: auto; }
+.sh-arrnote { color: var(--muted); font-size: 13px; padding-right: 6px; }
+.sh-arrchips { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 2px; }
+.sh .sh-arrchips [aria-pressed='true'] { background: var(--text); color: var(--bg); }
+.sh .sh-arrchips :disabled { opacity: 0.4; }
 
 .sh-arrlist { position: relative; display: grid; gap: 8px; }
 .sh-arrhead, .sh-arrline { display: flex; align-items: center; gap: 4px; min-height: 58px; padding: 0 10px 0 4px; }

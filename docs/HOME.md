@@ -18,21 +18,71 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 - `status.ts` decides what shows (`pickLines`) and writes the headline.
 - Two sensors on one door are one line. A sensor on a door that also has a lock is called "Front Door sensor".
 - `pack.ts` puts rooms into columns. It ignores current state, so cards do not jump about.
-- A climate named after a floor sits beside the floor's name. The alarm, energy, whole-home heating and a running
-  dryer go in the card at the top.
-- Devices in no room are behind one link at the bottom, if the home uses rooms. If it does not, they are a card.
+- A climate named after a floor sits beside the floor's name on the Climate page.
+- A lock whose device also has a GPS tracker is a car. It does not count as a door of the house.
+
+## Getting around
+
+`Frame.tsx` stands around every page and decides by the panel's own width:
+
+| Width | What is there |
+|---|---|
+| From 860px | The list of rooms at the left (`RoomList.tsx`), kinds of device as tabs at the top |
+| 641 to 859px | The tabs, and the rooms as tiles on Home |
+| Up to 640px | A bar at the bottom: Home, three kinds, More (`BottomBar.tsx`), and the rooms as tiles |
+
+- The list and the tiles keep Home Assistant's floors and the owner's order. **What is on never moves a room.**
+- `Find.tsx` finds rooms, pages and devices (`search.ts` has the rules). `/` goes to it from any page, except on a wall
+  tablet.
+- `useNavigation.ts` keeps the place in the address. A sheet, More, Find and editing are each one step, so Back
+  closes them. Home comes back at the height it was left.
+- While somebody arranges or edits, the list and the bar are out of sight.
+
+## What Home shows
+
+- **A small home** (up to six rooms and 24 lines, `isSmall` in `now.ts`): every device in its room's card. No list. The alarm,
+  energy, whole-home heating and a running dryer go in the card at the top.
+- **Any other home** (`Glance.tsx`): doors, one camera, what is running and up to four scenes; lights by room, climate, sound, and
+  energy when there is space. It is meant to fit one laptop screen, so the camera takes what is left and a low window gets a
+  line less of everything, and two scenes.
+- A door that was just shut, and a room that just went dark, stay for a minute (`useLinger.ts`). A line must not
+  vanish from under a finger.
+- After **All off**, Undo brings back exactly the lights it turned off. It is there for eight seconds. A room's own switch brings back the last ones that shone
+  (`wasOn.ts`).
+- Scenes are picked by name, one for each occasion, from scenes for the whole home. Never a script: nobody can tell what one does.
+  Somebody can choose scripts in Arrange Home.
+- **On a wall** (More → Wall tablet mode, `Wall.tsx`): a clock, the sentence and doors at the left, every room at the right. It goes
+  back to the top of Home after 90 seconds without a touch, or five minutes with a sheet open.
+
+`now.ts` has all the rules and sentences for this, without React, so they can be tested as plain functions.
+
+A room's page has its sections always in the same order. Devices in no room are at the end of the list, or behind one link at the
+bottom.
 
 - Under the rooms, the Climate tab has "Rooms today" and the Security tab "Doors and windows, last 24 hours"
   (`src/graphs/HomeGraphs.tsx`, loaded when they come near the screen). They follow the chosen floor.
 
+## Speed
+
+A tap is answered in under 8 ms of work on a laptop, drawing included, in a home with over a thousand entities.
+
+- A page draws the rooms on the screen first and the rest a frame later (`useAllDrawn` in `HomeRooms.tsx`). When Back returns to
+  a place further down (`landing` in `useNavigation.ts`), all of it is drawn at once.
+- Graphs and cards near the screen are drawn one a frame (`Near.tsx`).
+- Do not ask for sizes (`offsetTop`, `clientWidth`) while a page opens: the browser then lays it out twice.
+
 ## What people can change
 
 - **More → Arrange Home**: move rooms, hide a room or a device. Right-click or hold a device to hide it too.
-- **More → Arrange Home → Cameras**: in one row, in their rooms, or off ([CAMERAS.md](CAMERAS.md)).
-- **More → Add your own cards**: cards from the editor, shown under the rooms ([EDITOR.md](EDITOR.md)).
+- **More → Arrange Home**, at its top: which camera is on Home, if any, and up to four scenes. In a small home the cameras are in one
+  row, in their rooms, or off ([CAMERAS.md](CAMERAS.md)).
+- **More → Arrange this room**, on a room's page.
+- **More → Add your own cards**: cards from the editor, shown at the bottom of Home ([EDITOR.md](EDITOR.md)).
 - Saved on the room in the dashboard config, all optional: `label` (its name here), `hidden`, `hiddenLines`,
-  `lineOrder` and `lineNames` (by line key), and `custom` (the room has cards of its own). `homeCameras` sits beside the
-  rooms.
+  `lineOrder` and `lineNames` (by line key), and `custom` (the room has cards of its own). `homeCameras`,
+  `homeCamera` and `homeScenes` sit beside the rooms.
+- A hidden room is not on Home or in the list. It still shows on the device pages, and its open or unlocked door is still
+  named on Home.
 - A change that Home Assistant did not take is tried again, and a notice says so until it is saved (`useSaving.ts`).
   If another device saved something in the meantime, both changes are kept (`merge.ts`).
 
@@ -44,9 +94,11 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 4. Add it to a section in `RoomPage.tsx`.
 
 If it can let someone in, its control is `Bolt`. A switch, button or script that works a door asks twice
-(`useGuarded`). The name decides, so a relay called "Relay 4" is not caught.
+(`useGuarded`), and so does the socket of a fridge, a washing machine, a router or a server. The name and the id decide, so a
+relay called "Relay 4" is not caught.
 
 ## Never say it is safe when nobody knows
 
 `unknown` reads "No report yet" and `unavailable` reads "Offline". The headline says "Everything is locked" only when
-every lock says locked and every door closed, hidden ones too.
+every lock says locked and every door closed, hidden ones too. "Every light is off" and "Every room is dark" follow the same
+rule.

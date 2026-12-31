@@ -3,7 +3,7 @@
 Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. How things work now is in
 [docs/](docs/README.md).
 
-**Status (31 December 2026):** the redesign is released, and 0.5.1 is the latest version.
+**Status (31 December 2026):** the redesign is released, and 0.7.0 is the latest version.
 
 ## Redesign
 
@@ -17,7 +17,7 @@ Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. H
 
 ## Needed to replace a Lovelace dashboard
 
-- [ ] **More than one dashboard or named view**, with a quiet switcher in the top bar (not a sidebar) and
+- [ ] **More than one dashboard or named view**, with a quiet switcher in the top bar and
       a default. Decide the shape first: `{ dashboards: [...] }`, or one dashboard with named views?
 - [~] **Missing widgets**: text and date-time helpers, calendar, markdown, picture-glance.
 - [ ] **Settings / options flow** and one reset for the whole layout. (Reset per surface exists.)
@@ -32,8 +32,7 @@ See [FRAMEWORK.md §9](docs/FRAMEWORK.md#9-designed-not-built).
 
 ## Reasons to switch
 
-- [ ] **Whole-home glance**: make the sentence on Home do things ("Lights on in three rooms" → turn them off).
-- [~] **Kiosk mode**, later parts: dim screensaver when idle, go back to Home by itself, per-device profile.
+- [~] **Kiosk mode**, later parts: dim screensaver when idle, per-device profile, the clock for a small home too.
 - [ ] **"Reality Doctor"**: which integrations are down, stale, or orphaned. (Low batteries show on Home.)
 
 ## Design polish

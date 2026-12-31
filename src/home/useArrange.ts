@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { OTHER_ROOM, useDashboard } from '../dashboard/store';
 import { OTHER } from './model';
-import type { HomeCameras } from '../dashboard/types';
+import type { HomeLook } from '../dashboard/types';
 import type { ArrangedRoom } from './arranged';
 
 export interface Arrange {
@@ -9,18 +9,18 @@ export interface Arrange {
   patch: (id: string, patch: Partial<ArrangedRoom>) => void;
   /** Put room `id` where room `overId` is. */
   move: (id: string, overId: string) => void;
-  cameras: HomeCameras;
-  setCameras: (where: HomeCameras) => void;
+  look: HomeLook;
+  setLook: (patch: HomeLook) => void;
   undo: () => void;
   canUndo: boolean;
 }
 
 /** Changes to rooms are saved at once, so each one leaves its opposite behind for Undo. */
 export function useArrange(): Arrange {
-  const { config, patchRoom, moveRoom, setHomeCameras } = useDashboard();
+  const { config, patchRoom, moveRoom, patchHome } = useDashboard();
   const [undos, setUndos] = useState<(() => void)[]>([]);
-  const now = useRef({ config, patchRoom, moveRoom, setHomeCameras, undos });
-  now.current = { config, patchRoom, moveRoom, setHomeCameras, undos };
+  const now = useRef({ config, patchRoom, moveRoom, patchHome, undos });
+  now.current = { config, patchRoom, moveRoom, patchHome, undos };
 
   return useMemo<Arrange>(() => {
     const roomOf = (id: string) => now.current.config?.rooms.find((r) => r.id === id) as ArrangedRoom | undefined;
@@ -44,12 +44,12 @@ export function useArrange(): Arrange {
         now.current.moveRoom(id, overId);
         keep(() => now.current.moveRoom(id, back));
       },
-      cameras: config?.homeCameras ?? 'row',
-      setCameras: (where) => {
-        const before = now.current.config?.homeCameras ?? 'row';
-        if (where === before) return;
-        now.current.setHomeCameras(where);
-        keep(() => now.current.setHomeCameras(before));
+      look: config ?? {},
+      setLook: (patch) => {
+        const was = now.current.config;
+        const before = Object.fromEntries(Object.keys(patch).map((k) => [k, was?.[k as keyof HomeLook]]));
+        now.current.patchHome(patch);
+        keep(() => now.current.patchHome(before));
       },
       undo: () => {
         const u = now.current.undos;

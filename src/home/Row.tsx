@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useContext, type CSSProperties, type ReactNode } from 'react';
 import type { Line } from './model';
-import { useHomeActions } from './homeContext';
+import { PlaceContext, useHomeActions } from './homeContext';
 import { useHold } from './useLine';
 
 /** Every device reads the same way: picture, name and state, control. */
@@ -17,6 +17,7 @@ export function Row({ line, lead, name, state, control, below, className = '', s
   onOpen?: () => void;
 }) {
   const { open, menu } = useHomeActions();
+  const place = useContext(PlaceContext);
   const hold = useHold((x, y) => menu(x, y, line));
   return (
     <div className={`sh-row ${className}`} style={style} {...hold.handlers}>
@@ -27,7 +28,7 @@ export function Row({ line, lead, name, state, control, below, className = '', s
         onClick={onOpen ?? (() => open(line))}
       >
         <b className={name ? undefined : 'is-name'}>{name ?? line.name}</b>
-        <span>{state}</span>
+        <span>{place && <>{place} · </>}{state}</span>
       </button>
       {control}
       {below}

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, RotateCcw, SquarePlus } from 'lucide-react';
+import { ChevronRight, RotateCcw, SquarePlus } from 'lucide-react';
 import { useAggregate } from '../hass/context';
 import { CardGrid } from '../editor/CardGrid';
 import { EditorToolbar, EmptyState } from '../editor/chrome';
@@ -7,9 +7,12 @@ import { useEditor } from '../editor/store';
 import { ArrangeLines, useArranged } from '../home/ArrangeLines';
 import { ArrangeTop, PutBack, RoomName } from '../home/EditHome';
 import type { ArrangedRoom } from '../home/arranged';
+import { Header } from '../home/Header';
 import { useArrange } from '../home/useArrange';
 import { useHomeModel } from '../home/useHomeModel';
 import type { HomeRoom } from '../home/model';
+import '../home/home.css';
+import { usePageTabs } from './pageTabs';
 import { useDashboard } from './store';
 import { useEditableSurface } from './useEditableSurface';
 import { BlockGrid } from './BlockGrid';
@@ -38,7 +41,7 @@ function RoomLines({ room: plain, saved }: { room: HomeRoom; saved: ArrangedRoom
         <div className="sh-edit">
           <ArrangeTop title={`Arrange ${room.name}`} arrange={arrange} onDone={() => editor.exit()} />
           <RoomName room={room} arrange={arrange} />
-          {room.lines.length > 0 && <p className="sh-arrhint">Drag to change the order. The eye hides a device here and on Home.</p>}
+          {room.lines.length > 0 && <p className="sh-arrhint">Drag to change the order within each kind. The eye hides a device here and on Home.</p>}
           <ArrangeLines room={room} arrange={arrange} everything />
           <PutBack room={room} saved={saved} arrange={arrange} />
           <button type="button" className="sh-arrmore" onClick={editor.openCards}>
@@ -53,18 +56,33 @@ function RoomLines({ room: plain, saved }: { room: HomeRoom; saved: ArrangedRoom
 }
 
 function RoomCards({ room }: { room: ArrangedRoom }) {
-  const { goHome, patchRoom } = useDashboard();
+  const { patchRoom } = useDashboard();
   const editor = useEditor();
-  const { blocks, active, onEditToggle, onBack, openGallery } = useEditableSurface({ surface: { kind: 'room' }, surfaceBlocks: room.blocks });
+  const model = useHomeModel();
+  const { blocks, active, onEditToggle, openGallery } = useEditableSurface({ surface: { kind: 'room' }, surfaceBlocks: room.blocks });
+  const { tabs, more } = usePageTabs(model, null, [{ label: 'Edit this room', onClick: onEditToggle }]);
+  const lights = useMemo(() => lightIdsOf(room), [room]);
+  const ids = useMemo(() => room.blocks.flatMap((b) => b.entityIds), [room]);
+  const say = useAggregate((states) => summarizeRoom(room, lights, states), ids);
   const name = room.label || room.name;
+
+  if (!active) {
+    if (!model) return <div className="simui-msg is-wait">Loading your home…</div>;
+    return (
+      <div className="sh">
+        <div className="sh-in">
+          <Header model={model} title={name} say={say} back tabs={tabs} tab={null} more={more} />
+          {blocks.length > 0 ? <BlockGrid blocks={blocks} /> : <p className="sh-empty">Nothing in {name} yet.</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="simui-app">
-      <header className={`simui-head${active ? ' is-editing' : ''}`}>
-        {!active && <button type="button" className="simui-back" onClick={() => onBack(goHome)} aria-label="Back to Home"><ChevronLeft size={18} /></button>}
+      <header className="simui-head is-editing">
         <h1 className="simui-head-title">{name}</h1>
-        {!active && <RoomGlance room={room} />}
         <span className="simui-spacer" />
-        {active && room.custom && (
+        {room.custom && (
           <button
             type="button"
             className="simui-iconbtn-h"
@@ -73,23 +91,11 @@ function RoomCards({ room }: { room: ArrangedRoom }) {
             onClick={() => { editor.exit({ discard: true }); patchRoom(room.id, { custom: false }); }}
           ><RotateCcw size={16} /></button>
         )}
-        {active ? <EditorToolbar /> : (
-          <button type="button" className="simui-iconbtn-h" onClick={onEditToggle} aria-label="Edit this room"><Pencil size={16} /></button>
-        )}
+        <EditorToolbar />
       </header>
       <div className="simui-content simui-room">
-        {active && blocks.length > 0 && <CardGrid blocks={blocks} />}
-        {active && !blocks.length && <EmptyState title={`Nothing in ${name} yet`} onAddCard={openGallery} />}
-        {!active && blocks.length > 0 && <BlockGrid blocks={blocks} />}
-        {!active && !blocks.length && <div className="simui-msg">Nothing in {name} yet.</div>}
+        {blocks.length > 0 ? <CardGrid blocks={blocks} /> : <EmptyState title={`Nothing in ${name} yet`} onAddCard={openGallery} />}
       </div>
     </div>
   );
-}
-
-function RoomGlance({ room }: { room: Room }) {
-  const lights = useMemo(() => lightIdsOf(room), [room]);
-  const ids = useMemo(() => room.blocks.flatMap((b) => b.entityIds), [room]);
-  const summary = useAggregate((states) => summarizeRoom(room, lights, states), ids);
-  return summary ? <span className="simui-head-glance num">{summary}</span> : null;
 }

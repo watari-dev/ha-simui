@@ -26,14 +26,18 @@ disclosure, graceful degradation), and adaptive across phone, tablet, and deskto
 
 ## What it looks like
 
-![Home: one sentence on top, then cameras, floors and rooms with one line per device](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/home.webp)
+![Home on a laptop: the rooms at the left, one sentence on top, then doors, a camera, scenes, lights and climate](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/home.webp)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-home.webp" width="24%" alt="Home on a phone, light">
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-lights.webp" width="24%" alt="Lights in every room, dark">
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-lamp.webp" width="24%" alt="A lamp's sheet: brightness, colour and strength of colour">
-  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-security.webp" width="24%" alt="Security: the alarm, then every camera">
+  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-security.webp" width="24%" alt="Security: what is open, the alarm, then every camera">
 </p>
+
+![A room's page, light: lights and blinds at the left, climate and media at the right](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/room.webp)
+
+![A tablet on the wall: a clock, what needs you and the doors at the left, every room at the right](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/wall.webp)
 
 ![The Energy page: what makes and uses power right now, the day as a graph, where the power came from and what used the most](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/energy.webp)
 
@@ -57,8 +61,11 @@ frontend. No manual file copy, no YAML, no token (it inherits HA auth).
 
 ## What it does
 
-- **Lands on Home** — one sentence that says what needs you ("Kitchen door is unlocked."), then your floors and
-  rooms. Each room is one card with a line per device: a picture of its state, its name, one control.
+- **Lands on Home** — one sentence that says what needs you ("Kitchen door is unlocked."), then your doors, a camera, the
+  lights that are on, climate and sound. On a laptop it is one screen.
+- **Every room, one click away** — a list at the left on a wide screen, tiles and a bar at the bottom on a phone, always in the
+  same order. Press `/` to find any room or device. A small home shows all its rooms on Home instead.
+- **A wall tablet mode** — a big clock, the doors and every room, readable from across the room.
 - **Device tabs** — Lights, Climate, Blinds, Media and Security across all rooms. Energy, Sensors, Scenes and
   System have their own pages.
 - **Safe by design** — locks, garage doors, gates and valves open with a slide, never with a tap.
@@ -91,7 +98,7 @@ Calm, exact and warm. Colour means state and nothing else. Every device reads th
 - **Live + real-time** via [`home-assistant-js-websocket`](https://github.com/home-assistant/home-assistant-js-websocket):
   state subscriptions, service calls, and the area / device / entity registries (the
   registries drive auto-grouping and keep surfaces from reading as an entity dump).
-- **Light and dark** — follows Home Assistant, with a switch at the top for this device.
+- **Light and dark** — follows Home Assistant, with a switch under More for this device.
 - **Surgical updates** — per-entity subscriptions (`useEntity` / `useAggregate`) so a
   single state change doesn't re-render the whole surface.
 

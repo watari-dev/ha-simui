@@ -76,7 +76,11 @@ export function generateDefault(states: HassEntities, areas?: AreaMap, registry?
     add('group', switches.map((e) => e.entity_id), 1, 'Switches & fans');
     add('list', sensors.map((e) => e.entity_id), 1, 'Sensors');
 
-    if (blocks.length || ents.some((e) => LONE.has(domainOf(e.entity_id)))) rooms.push({ id: uid(), name, areaId: areaIdOf.get(name) ?? null, blocks });
+    if (blocks.length || ents.some((e) => LONE.has(domainOf(e.entity_id)))) {
+      const areaId = areaIdOf.get(name);
+      // The area's own id, so an address still works after a reload. `other` is taken: devices without a room.
+      rooms.push({ id: areaId && areaId !== 'other' ? areaId : uid(), name, areaId: areaId ?? null, blocks });
+    }
   }
 
   rooms.sort((a, b) => {

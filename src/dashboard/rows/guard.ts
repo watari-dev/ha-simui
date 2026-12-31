@@ -1,5 +1,6 @@
 // What must never move or make a noise from one stray tap: locks, alarms, sirens, valves,
-// garages, gates and doors, and the switches, buttons and scripts that work them.
+// garages, gates and doors, and the switches, buttons and scripts that work them. Nor may one
+// tap cut the power to a fridge or a server.
 
 import type { HassEntities, HassEntity } from '../../types';
 import type { HassAction } from '../../widgets/tileContract';
@@ -33,9 +34,11 @@ function holds(e: HassEntity, states: HassEntities, test: (id: string, e: HassEn
 
 /** "Garage Door", "Front Gate Relay", "Door strike": a switch that lets someone in. Not "Garage Door Light". */
 const OPENER = /\b((garage ?)?doors?|gates?|garage|opener|strike)( (switch|relay|control|opener|button|toggle|trigger|strike|release|latch|unlatch|open|lock|buzzer|\d+))*$/i;
-const OPENS = /\b(open|unlock|release|toggle)\b.*\b(garage|gates?|doors?|locks?)\b|\b(disarm|unlock|unlatch)\b/i;
+const OPENS = /\b(open|unlock|release|toggle)\b.*\b(garage|gates?|doors?|locks?)\b|\b(disarm|unlock|unlatch)\b|öffnen|aufschlie|ouvrir|déverrouill|\b(abrir|aprire|apri|openen|ontgrendel\w*)\b/i;
 const PRESSED = new Set(['switch', 'input_boolean', 'button', 'input_button', 'script', 'automation']);
-const soundsLike = (n: string) => !/fridge|freezer|oven|\bpet\b|doorbell/i.test(n) && (OPENER.test(n) || OPENS.test(n));
+/** Blinds open too, and let nobody in. */
+const HARMLESS = /fridge|freezer|oven|\bpet\b|doorbell|roll(o|laden|läden)|jalousie|vorh[aä]ng|volets?|stores?\b|rideau|persiana|cortina|tapparell|tend[ae]\b|gordijn/i;
+const soundsLike = (n: string) => !HARMLESS.test(n) && (OPENER.test(n) || OPENS.test(n));
 
 function worksADoor(id: string, e: HassEntity | undefined): boolean {
   if (!PRESSED.has(domainOf(id))) return false;
@@ -43,9 +46,31 @@ function worksADoor(id: string, e: HassEntity | undefined): boolean {
   return names.some(soundsLike);
 }
 
+/** Cutting power to these does harm. The last lines are the same in other languages. */
+const LEAVE_ALONE = new RegExp([
+  /fridge|refrigerat|freezer|\bservers?\b|router|modem|\bnas\b|synology|\b(server|network) ?rack\b|\bbridge\b|\bups\b|homepod|\balarm(?! ?clock)|dish ?washer|washer|washing ?machine|(?<!hair ?)dryer/,
+  /batter|\bpoe\b|gateway|\bhub\b|\bnetwork\b|\bwi-?fi\b|\baccess ?point\b|\binternet\b|\bnvr\b|raspberry ?pi|home ?assistant|\bsump\b|heat ?pump|boiler/,
+  /aquarium|medical|cpap/,
+  /kühl|gefrier|waschm|trockner|spülm|spüler|frigo|réfrig|congél|congel|nevera|lavadora|lavavajil|lavatrice|lavastovig|koelkast|vriezer|vaatwas|wasmachine/,
+  /kylskåp|frys|diskmaskin|tvättmaskin|lodówk|zmywark|pralk|lave-/,
+].map((r) => r.source).join('|'), 'i');
+/** "Fridge light", "Server LED 2": only a light. Not "Fridge and lights". */
+const ONLY_A_LIGHT = /\b(lights?|lamps?|leds?)( \d+)?$/i;
+
+/** The socket a fridge, a server or a dishwasher hangs on, by its name or by its id. */
+export const feedsSomething = (e: HassEntity): boolean => {
+  if (domainOf(e.entity_id) !== 'switch') return false;
+  const name = friendly(e);
+  if (ONLY_A_LIGHT.test(name) && !/\band\b|&|\+/i.test(name)) return false;
+  // "Smart Wi-Fi Plug" is what the plug is, not what hangs on it.
+  const what = (s: string) => (/plug|socket|outlet/i.test(s) ? s.replace(/wi-?fi/gi, '') : s);
+  return LEAVE_ALONE.test(what(name)) || LEAVE_ALONE.test(what(e.entity_id.slice(7).replace(/_/g, ' ')));
+};
+
 export function isGuarded(id: string, states: HassEntities): boolean {
   const own = (x: string, e: HassEntity | undefined): boolean => {
     const d = domainOf(x);
+    if (e && feedsSomething(e)) return true;
     return d === 'lock' || d === 'alarm_control_panel' || d === 'valve' || d === 'siren'
       || (d === 'cover' && (!e || isWayIn(e))) || worksADoor(x, e);
   };

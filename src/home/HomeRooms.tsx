@@ -1,29 +1,50 @@
-import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, memo, startTransition, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAggregate } from '../hass/context';
 import type { HomeFloor, HomeModel, HomeRoom, Line } from './model';
-import { toColumns } from './pack';
+import { landing } from '../dashboard/useNavigation';
+import { aboveFold, toColumns } from './pack';
 import { LineRow } from './rows';
 import { RoomCard } from './RoomCard';
 import { markOf, offlineText, pickLines } from './status';
 
 /** The last answer, so a page that opens again is right at once. */
-let lastCount = 0;
+const lastCounts = new Map<number, number>();
 
-/** How many card columns fit: the panel's own width, not the window's. 0 until it has been measured. */
-export function useColumns() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [count, setCount] = useState(lastCount);
+/**
+ * How many columns of at least `min` fit: the panel's own width, not the window's. 0 until it
+ * has been measured. A page of a few sections can take narrower ones than a page of rooms.
+ */
+export function useColumns(min = 360) {
+  // Kept as state, not as a ref: the element can come later, or be another one after Arrange.
+  const [el, ref] = useState<HTMLDivElement | null>(null);
+  const [count, setCount] = useState(() => lastCounts.get(min) ?? 0);
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
-    const fit = (width: number) => { if (width) setCount((lastCount = Math.max(1, Math.min(4, Math.floor((width + 16) / 376))))); };
+    const take = (width: number) => {
+      if (!width) return;
+      const n = Math.max(1, Math.min(4, Math.floor((width + 16) / (min + 16))));
+      lastCounts.set(min, n);
+      setCount(n);
+    };
     // Asking makes the browser lay out the page there and then: only when there is nothing to go by.
-    if (!lastCount) fit(el.clientWidth);
-    const ro = new ResizeObserver(([e]) => fit(e.contentRect.width));
+    if (!lastCounts.has(min)) take(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => take(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [el, min]);
   return [ref, count] as const;
+}
+
+/** The cards on the screen come first, the ones below it a frame later: a tap is answered at once in a home of any size. */
+function useAllDrawn(): boolean {
+  const [all, setAll] = useState(() => landing.y > 0);
+  useEffect(() => {
+    if (all) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => startTransition(() => setAll(true))); });
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [all]);
+  return all;
 }
 
 type Menu = (x: number, y: number, line: Line, room: HomeRoom) => void;
@@ -35,7 +56,7 @@ export const HomeRooms = memo(function HomeRooms({ model, tab, only, quiet, onOp
   onOpen: (roomId: string) => void; onMenu: Menu;
 }) {
   const [ref, count] = useColumns();
-  const all = useMemo(() => model.floors.flatMap((f) => f.rooms).filter((r) => !r.hidden && !r.aside && r.lines.length), [model]);
+  const all = useMemo(() => model.floors.flatMap((f) => f.rooms).filter((r) => (tab || !r.hidden) && !r.aside && r.lines.length), [model, tab]);
   const ids = useMemo(() => all.flatMap((r) => r.lines.flatMap((l) => l.ids)), [all]);
   // Which rooms have anything to say right now: one string, so a change of value alone does nothing.
   const visible = useAggregate((s) => all.map((r) => {
@@ -51,19 +72,23 @@ export const HomeRooms = memo(function HomeRooms({ model, tab, only, quiet, onOp
     .filter((f) => !only || f.id === only)
     .map((f) => {
       const rooms = f.rooms.filter((r) => show.has(r.id));
-      return { f, rooms, span: Math.max(1, Math.min(count, rooms.length)) };
+      const span = Math.max(1, Math.min(count, rooms.length));
+      return { f, rooms, span, columns: toColumns(rooms, span, tab) };
     })
     .filter((x) => x.rooms.length || (x.f.climate.length > 0 && (!tab || tab === 'climate')));
 
+  const drawn = useAllDrawn();
+  const some = drawn ? null : aboveFold(floors, count || 1, window.innerHeight, tab);
+
   return (
     <div ref={ref} className="sh-floors" style={{ '--n': count || 1 } as CSSProperties}>
-      {count > 0 && floors.map(({ f, rooms, span }) => (
+      {count > 0 && floors.map(({ f, span, columns }, at) => (!some || at < 1 || some[at].some((n) => n > 0) || !columns.flat().length) && (
         <section key={f.id ?? 'none'} className="sh-floor" style={{ gridColumn: `span ${span}` }}>
           {(f.name || model.floors.length > 1) && <FloorHead floor={f} climate={!tab || tab === 'climate'} />}
           <div className="sh-cols">
-            {toColumns(rooms, span, tab).map((column, i) => (
+            {columns.map((column, i) => (
               <div key={i} className="sh-col">
-                {column.map((r) => <RoomCard key={r.id} room={r} tab={tab} onOpen={onOpen} onMenu={onMenu} />)}
+                {(some ? column.slice(0, some[at][i]) : column).map((r) => <RoomCard key={r.id} room={r} tab={tab} onOpen={onOpen} onMenu={onMenu} />)}
               </div>
             ))}
           </div>

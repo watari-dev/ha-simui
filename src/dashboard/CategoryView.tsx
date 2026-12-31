@@ -36,7 +36,7 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
   const areas = useAreas();
   const registry = useRegistry();
   const model = useHomeModel();
-  const { config, goHome, openCategory } = useDashboard();
+  const { config } = useDashboard();
   const ready = !!areas && !!registry && !!model;
 
   // Made again only when devices come or go. Every block follows its own values.
@@ -70,7 +70,7 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
     return (
       <div className="sh">
         <div className="sh-in">
-          <Header model={model} tabs={tabs} tab={categoryId} more={more} onTab={(id) => { if (id === 'home') goHome(); else openCategory(id); }} />
+          <Header model={model} title={name} tabs={tabs} tab={categoryId} more={more} />
           {surface.statusStrip && <SurfaceStrip pills={surface.statusStrip} />}
           {blocks.length > 0 ? <BlockGrid blocks={blocks} />
             : ready && <p className="sh-empty">{override ? 'This page is empty. Use More, then Customise this page, to add cards.' : EMPTY[categoryId] ?? `Nothing in ${name} yet.`}</p>}
