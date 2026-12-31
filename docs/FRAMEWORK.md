@@ -151,9 +151,33 @@ interface Matcher {            // fields AND within one matcher
 
 ---
 
-## 5. ChartBlock — TradingView-grade history
+## 5. Graphs and charts
 
-Drawn with `lightweight-charts`. The header value-readout is **required — it is the
+### Ready-made graphs (`src/graphs/`)
+
+A card with `options.graph` is one of these. They are SVG and HTML of our own, with no library.
+
+| `graph` | What it says | Reads |
+|---|---|---|
+| `energy` | Made and used today, or where each day's power came from | `options.solar`, `load`, `grid`, `battery` |
+| `sources` | How much of today was your own | the same |
+| `used` | What used the most today | `entityIds`, and the meters for "a third of today's power" |
+| `rooms` | How warm each room has been and is | `entityIds` |
+| `doors` | When each door stood open in the last 24 hours | `entityIds` |
+
+The sheet of a sensor has `SensorGraph` (day, week, month, against the one before). The sheet of anything that is on or
+off has `DayStrip`.
+
+- `record.ts` asks Home Assistant. Statistics come first (every 5 minutes for a day, hourly for longer), then the
+  full history for what has none. A missing row becomes a `null`, which breaks the line.
+- `power.ts` splits what the home used: the sun first, then the battery, and the grid is the rest.
+- `openings.ts` turns states into stretches. A silence under 15 minutes, such as a restart, is forgiven.
+- `Plot.tsx` is the part that people point at. A new graph gives it stops, a drawing and words for each stop.
+- The sample home has a made-up past (`src/hass/samplePast.ts`). A real home never uses it.
+
+### ChartBlock
+
+A chart of any reading, that people add themselves. Drawn with `lightweight-charts`. The header value-readout is **required — it is the
 glance layer, not decoration.**
 
 ```ts

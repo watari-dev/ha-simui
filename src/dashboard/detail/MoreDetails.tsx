@@ -10,8 +10,8 @@ export interface MoreProps {
   e: HassEntity;
   /** Attributes the sheet already shows. */
   omit?: readonly string[];
-  /** Draw this number over the day instead of on and off. */
-  attr?: string;
+  /** What the device measures now: its line is drawn instead of on and off. */
+  now?: number | null;
   unit?: string;
   title?: string;
   /** The sheet has its own chart, or a history makes no sense. */
@@ -33,7 +33,7 @@ export function MoreDetails(props: MoreProps) {
   );
 }
 
-function Inside({ e, omit = [], attr, unit, title, noHistory, noChanges }: MoreProps) {
+function Inside({ e, omit = [], now, unit, title, noHistory, noChanges }: MoreProps) {
   const device = useDeviceFacts(e.entity_id);
   const changed = Date.parse(e.last_changed);
   const facts: [string, string][] = [
@@ -43,7 +43,7 @@ function Inside({ e, omit = [], attr, unit, title, noHistory, noChanges }: MoreP
   ];
   return (
     <div className="sd-inside">
-      {!noHistory && <HistoryPane e={e} attr={attr} unit={unit} title={title} />}
+      {!noHistory && <HistoryPane e={e} now={now} unit={unit} title={title} />}
       {!noChanges && <LogbookPane e={e} />}
       <section className="sd-part">
         <dl className="sd-facts">

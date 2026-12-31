@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { HassEntity } from '../../types';
 import { useHassSource } from '../../hass/context';
 import { relativeTime } from '../../util';
-import { toMs } from './past';
+import { toMs } from '../../graphs/record';
 import { stateWords } from './words';
 
 interface Entry { when: number; text: string; by?: string }

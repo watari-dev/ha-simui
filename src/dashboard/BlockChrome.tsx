@@ -6,6 +6,7 @@ import { CardBlock } from './blocks/CardBlock';
 import { ChartBlock } from './blocks/ChartBlock';
 import { StatBlock } from './blocks/StatBlock';
 import { EnergyFlow } from '../components/EnergyFlow';
+import { GraphBlock } from '../graphs/GraphBlock';
 import { Attention } from './Attention';
 import type { Block, BlockSpan, Condition } from './types';
 import { Near } from '../components/Near';
@@ -20,8 +21,9 @@ export function BlockBody({ block }: { block: Block }) {
     case 'chart': return <ChartBlock block={block} />;
     case 'card': {
       // The energy picture and the small display pieces are saved as cards with a mark in their options.
-      const opts = (block as { options?: { statVariant?: string; energyFlow?: unknown } }).options;
+      const opts = (block as { options?: { statVariant?: string; energyFlow?: unknown; graph?: string } }).options;
       if (opts?.energyFlow) return <EnergyFlow block={block} />;
+      if (opts?.graph) return <GraphBlock block={block} />;
       return opts?.statVariant ? <StatBlock block={block} /> : <CardBlock block={block} />;
     }
     case 'attention': return <Attention block={block} />;
@@ -31,10 +33,11 @@ export function BlockBody({ block }: { block: Block }) {
 
 /** About how tall a block will be, to keep its place and to balance columns. */
 export function heightOf(block: Block): number {
-  const o = (block as { options?: { limit?: number; energyFlow?: unknown; statVariant?: string } }).options;
+  const o = (block as { options?: { limit?: number; energyFlow?: unknown; statVariant?: string; graph?: string } }).options;
   const head = block.title ? 30 : 0;
   if (block.type === 'chart') return head + 300;
   if (o?.energyFlow) return 340;
+  if (o?.graph) return head + (o.graph === 'energy' ? 340 : o.graph === 'sources' ? 200 : 110 + Math.min(block.entityIds.length, 6) * 44);
   if (o?.statVariant || block.type === 'hero') return 140;
   const n = block.entityIds.length;
   const rows = Math.min(n, o?.limit ?? 20);

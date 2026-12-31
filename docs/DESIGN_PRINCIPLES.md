@@ -39,7 +39,7 @@ The page is grey. Colour appears only when something is happening:
 | `--hot` | Look at this: unlocked, open garage, alarm, water, smoke |
 | `--plain` grey | On, but not a lamp: a fan, a blind, a socket |
 
-The chosen tab or option is lighter, never coloured. No colour per category, no tinted cards, no gradients,
+The chosen tab or option is lighter, never coloured. Graphs may colour where power came from, and nothing else (section 12). No colour per category, no tinted cards, no gradients,
 no glow, no tinted page background.
 
 ## 4. Safe hands
@@ -93,6 +93,18 @@ Nothing else moves by itself. `prefers-reduced-motion` turns all of it off.
 
 It has to look right with 3 lights or 280, long names, no rooms set up, Fahrenheit, and half the devices offline.
 Never list every entity. A page that needs a big home to look good is a bug.
+
+## 12. Graphs
+
+- A sentence first, then the picture: "79% was your own.", "Garage Door opened twice." The sentence is true for the data
+  that is there, and says less when less is known.
+- Lines and bars are the text colour or grey. Only power has colours: `--sun`, `--store` and `--mains`. They keep their
+  meaning in every graph, and have a name beside them.
+- The past is a thinner grey line behind today. Yesterday is what makes a number mean something.
+- Silence is a gap, never a line drawn across it.
+- Pointing, touching or the arrow keys read any moment. After a touch the reading stays for four seconds.
+- At most five lines of scale, in round numbers. High and low are written on the line itself.
+- A list shows the first five or six. A graph with nothing to show is not on the page.
 
 ## Turned down. Do not bring these back.
 

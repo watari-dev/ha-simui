@@ -142,8 +142,6 @@
 .sd .sd-link { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none; }
 .sd-link svg { color: var(--muted); }
 .sd-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.sd-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.sd-canvas { min-height: 220px; }
 
 /* ---- more details ---- */
 .sd-more { margin-bottom: -8px; }
@@ -159,12 +157,6 @@
 .sd-facts dt small { display: block; font-size: 12.5px; }
 .sd-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 .sd-id { user-select: all; -webkit-user-select: all; }
-.sd-strip { position: relative; height: 22px; overflow: hidden; border-radius: 8px; background: var(--btn); }
-.sd-strip i { position: absolute; top: 0; bottom: 0; background: var(--plain); }
-.sd-strip i.is-hot { background: var(--hot); }
-.sd-strip i.is-gone { background: repeating-linear-gradient(115deg, var(--faint) 0 2px, transparent 2px 6px); }
-.sd-day { display: block; width: 100%; height: 64px; overflow: visible; }
-.sd-day path { fill: none; stroke: var(--text); stroke-width: 1.75; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 
 /* ---- the devices behind a group ---- */
 .sd-members { margin: 0 -14px; }

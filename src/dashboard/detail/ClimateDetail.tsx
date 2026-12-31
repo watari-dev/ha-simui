@@ -44,7 +44,7 @@ export function ClimateDetail({ e }: { e: HassEntity }) {
   };
 
   return (
-    <Body e={e} problem={problem} more={{ omit: OMIT, attr: now !== null ? 'current_temperature' : undefined, unit: '°', title: 'Temperature, last 24 hours' }}>
+    <Body e={e} problem={problem} more={{ omit: OMIT, now, unit: '°', title: 'Temperature today' }}>
       <Headline
         e={e}
         words={isGone(e) ? undefined : e.state === 'unknown' ? undefined : doing}

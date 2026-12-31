@@ -6,18 +6,12 @@ import type { HomeRoom, Line } from './model';
 import { HomeActionsProvider, useHomeActions } from './homeContext';
 import { LineRow } from './rows';
 import { markOf, offlineText, pickLines } from './status';
+import { warmthOf } from './warmth';
 
-/** The first believable temperature. A flat or freezing "reading" is a broken sensor. */
 export function RoomTemp({ ids }: { ids: string[] }) {
   const t = useAggregate((states) => {
-    for (const id of ids) {
-      const e = states[id];
-      const v = Number(id.startsWith('climate.') ? e?.attributes.current_temperature : e?.state);
-      if (!e || e.state === '' || !Number.isFinite(v)) continue;
-      const f = e.attributes.unit_of_measurement === '°F' || Number(e.attributes.max_temp) > 50;
-      if (f ? v !== 32 && v > -40 && v < 122 : v !== 0 && v > -40 && v < 50) return Math.round(v);
-    }
-    return '';
+    const w = warmthOf(ids, states);
+    return w ? Math.round(w.v) : '';
   }, ids);
   return t === '' ? null : <span>{t}°</span>;
 }

@@ -34,14 +34,15 @@ const ENERGY = [
 export function CardSettings({ block, states, onChange, ...members }: CardProps & MemberProps) {
   const variant = block.options?.statVariant;
   const setOption = (patch: NonNullable<BlockConfig['options']>) => onChange({ options: { ...block.options, ...patch } });
-  const many = block.type === 'group' || block.type === 'list' || block.type === 'attention';
-  const energy = !!block.options?.energyFlow;
+  const graph = block.options?.graph;
+  const energy = !!block.options?.energyFlow || graph === 'energy' || graph === 'sources';
+  const many = block.type === 'group' || block.type === 'list' || block.type === 'attention' || (!!graph && !energy);
   const one = !many && !energy && block.type !== 'chart' && variant !== 'label' && variant !== 'divider';
   const id = block.entityIds[0];
 
   return (
     <>
-      {(block.type === 'group' || block.type === 'list' || energy) && <Field label="Name"><Text value={block.title ?? ''} placeholder="No name" onChange={(v) => onChange({ title: v || undefined })} /></Field>}
+      {(block.type === 'group' || block.type === 'list' || energy || graph) && <Field label="Name"><Text value={block.title ?? ''} placeholder="No name" onChange={(v) => onChange({ title: v || undefined })} /></Field>}
       {block.type === 'chart' && <Field label="Name"><Text value={block.chart?.title ?? ''} placeholder="No name" onChange={(v) => { if (block.chart) onChange({ chart: { ...block.chart, title: v || undefined } }); }} /></Field>}
       {(variant === 'label' || variant === 'stat' || variant === 'gauge') && <Field label="Name"><Text value={block.options?.label ?? block.title ?? ''} placeholder={variant === 'label' ? 'Heading' : 'The device’s own name'} onChange={(v) => setOption({ label: v || undefined })} /></Field>}
       {one && !variant && id && <Field label="Name"><Text value={block.tiles?.[id]?.name ?? ''} placeholder={block.title ?? String(states[id]?.attributes.friendly_name ?? id)} onChange={(v) => rename(block, id, v, onChange)} /></Field>}
@@ -59,7 +60,7 @@ export function CardSettings({ block, states, onChange, ...members }: CardProps 
           onPick={(x) => onChange({ entityIds: [x], ...(variant ? {} : { tiles: undefined }) })}
         />
       )}
-      {energy && ENERGY.map(({ key, label, clear }) => {
+      {energy && ENERGY.filter((r) => !graph || r.key !== 'batterySoc').map(({ key, label, clear }) => {
         const now = block.options?.[key];
         const put = (x: string | undefined) => {
           const options = { ...block.options, [key]: x };

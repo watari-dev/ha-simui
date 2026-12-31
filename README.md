@@ -35,7 +35,7 @@ disclosure, graceful degradation), and adaptive across phone, tablet, and deskto
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-security.webp" width="24%" alt="Security: the alarm, then every camera">
 </p>
 
-![The Energy page: what makes and uses power right now, and over the day](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/energy.webp)
+![The Energy page: what makes and uses power right now, the day as a graph, where the power came from and what used the most](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/energy.webp)
 
 ![Adding a card in the editor: every card shows a live preview of your own devices](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/editor.webp)
 
@@ -73,9 +73,9 @@ frontend. No manual file copy, no YAML, no token (it inherits HA auth).
   gauge, fan, vacuum, valve, water heater, alarm, person, number and select helpers,
   scene/script/button actions, and a generic fallback. Unavailable and
   unknown states degrade gracefully (said in words, no controls, no invented history).
-- **TradingView-grade history** — `lightweight-charts` history cards with a colorized
-  header readout, area/line fills, and dual-axis (e.g. merged generation + consumption on
-  the Power surface).
+- **Graphs that say it in words** — power made and used, where it came from, what used the most, how warm each room
+  has been, when each door stood open, and any sensor against yesterday. Point at one to read any moment. Charts of any
+  other reading can be added too.
 
 ## Design language
 

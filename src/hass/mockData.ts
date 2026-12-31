@@ -1,5 +1,6 @@
 import type { RawRegistry } from '../dashboard/areas';
 import { SCENES } from './sampleCameras';
+import { samplePast, wattsAt } from './samplePast';
 import type { CallService, HassEntities, HassEntity, HassSource } from '../types';
 
 // Faithful local snapshot: real entity IDs/states from the connected HA demo
@@ -8,6 +9,9 @@ import type { CallService, HassEntities, HassEntity, HassSource } from '../types
 // mutates state optimistically (preserving per-entity identity) so the UI is
 // genuinely interactive — and the per-entity subscriptions stay surgical.
 const T = new Date(Date.now() - 5 * 3_600_000).toISOString();
+/** Power right now, from the same made-up day the graphs draw. */
+const W = wattsAt(Date.now());
+const w = (n: number) => String(Math.round(n));
 
 function ent(entity_id: string, state: string, attributes: Record<string, unknown>): HassEntity {
   return {
@@ -38,6 +42,9 @@ const ENTITIES: HassEntity[] = [
   ent('media_player.kitchen', 'playing', { friendly_name: 'Kitchen', media_title: 'Redbone', media_artist: 'Childish Gambino', media_duration: 327, media_position: 210, volume_level: 0.3, supported_features: 64445 }),
   ent('cover.kitchen_window', 'closed', { friendly_name: 'Kitchen Blinds', device_class: 'blind', current_position: 0, supported_features: 15 }),
   ent('lock.kitchen_door', 'unlocked', { friendly_name: 'Kitchen Door' }),
+  ent('binary_sensor.kitchen_window', 'off', { friendly_name: 'Kitchen Window', device_class: 'window' }),
+  ent('binary_sensor.pantry_door', 'off', { friendly_name: 'Pantry Door', device_class: 'door' }),
+  ent('sensor.kitchen_temperature', '24.3', { friendly_name: 'Kitchen Temperature', unit_of_measurement: '°C', device_class: 'temperature' }),
 
   // Bedroom
   ent('light.bed_light', 'off', { friendly_name: 'Bed Light', supported_color_modes: ['color_temp'] }),
@@ -81,15 +88,13 @@ const ENTITIES: HassEntity[] = [
   ent('switch.ac', 'off', { friendly_name: 'AC' }),
   ent('sensor.energy_consumption', '4.2', { friendly_name: 'Total Energy', unit_of_measurement: 'kWh', device_class: 'energy' }),
 
-  // Power — a Powerwall-style system (sunny-day scenario: solar covers the home,
-  // charges the battery, and exports the surplus) + per-circuit metering. Drives the
-  // Power category: the energy-flow object, the dual-axis flow chart, and the wall.
+  // Power: panels, a battery and the grid, by the time of day, and a few circuits.
   // Tesla sign idiom: +grid = import, -grid = export; +battery = discharge, - = charge.
-  ent('sensor.solar_power', '3200', { friendly_name: 'Solar Power', unit_of_measurement: 'W', device_class: 'power' }),
-  ent('sensor.home_power', '1850', { friendly_name: 'Home Power', unit_of_measurement: 'W', device_class: 'power' }),
-  ent('sensor.grid_power', '-1100', { friendly_name: 'Grid Power', unit_of_measurement: 'W', device_class: 'power' }),
-  ent('sensor.battery_power', '-250', { friendly_name: 'Battery Power', unit_of_measurement: 'W', device_class: 'power' }),
-  ent('sensor.battery_charge', '78', { friendly_name: 'Battery Charge', unit_of_measurement: '%', device_class: 'battery' }),
+  ent('sensor.solar_power', w(W.solar), { friendly_name: 'Solar Power', unit_of_measurement: 'W', device_class: 'power' }),
+  ent('sensor.home_power', w(W.home), { friendly_name: 'Home Power', unit_of_measurement: 'W', device_class: 'power' }),
+  ent('sensor.grid_power', w(W.grid), { friendly_name: 'Grid Power', unit_of_measurement: 'W', device_class: 'power' }),
+  ent('sensor.battery_power', w(W.battery), { friendly_name: 'Battery Power', unit_of_measurement: 'W', device_class: 'power' }),
+  ent('sensor.battery_charge', w(W.soc), { friendly_name: 'Battery Charge', unit_of_measurement: '%', device_class: 'battery' }),
   ent('sensor.kitchen_power', '420', { friendly_name: 'Kitchen Circuit', unit_of_measurement: 'W', device_class: 'power' }),
   ent('sensor.garage_power', '180', { friendly_name: 'Garage Circuit', unit_of_measurement: 'W', device_class: 'power' }),
   ent('sensor.office_power', '95', { friendly_name: 'Office Circuit', unit_of_measurement: 'W', device_class: 'power' }),
@@ -99,7 +104,7 @@ const ENTITIES: HassEntity[] = [
 /** Where things are. The sample home has two floors, like many real ones. */
 const AREAS: [id: string, name: string, floor: string | null, entities: string[]][] = [
   ['living_room', 'Living Room', 'ground', ['climate.hvac', 'light.ceiling_lights', 'media_player.living_room', 'cover.living_room_window', 'fan.living_room_fan', 'light.living_room_downlights', 'light.living_room_hue_group', 'light.living_room_ap_led', ...[1, 2, 3, 4].map((n) => `light.living_room_downlight_${n}`)]],
-  ['kitchen', 'Kitchen', 'ground', ['light.kitchen_lights', 'media_player.kitchen', 'cover.kitchen_window', 'lock.kitchen_door', 'sensor.kitchen_power']],
+  ['kitchen', 'Kitchen', 'ground', ['light.kitchen_lights', 'media_player.kitchen', 'cover.kitchen_window', 'lock.kitchen_door', 'binary_sensor.kitchen_window', 'binary_sensor.pantry_door', 'sensor.kitchen_temperature', 'sensor.kitchen_power']],
   ['hallway', 'Hallway', 'ground', ['cover.hall_window', 'lock.front_door', 'camera.front_doorbell']],
   ['garage', 'Garage', 'ground', ['cover.garage_door', 'light.garage_strip', 'sensor.garage_power', 'camera.driveway']],
   ['bedroom', 'Bedroom', 'upstairs', ['light.bed_light', 'light.bedside_lamp_left', 'light.bedside_lamp_right', 'media_player.bedroom', 'binary_sensor.bedroom_window', 'sensor.bedroom_temperature']],
@@ -192,5 +197,6 @@ export function createMockSource(from?: { states: HassEntities; registry: RawReg
     getStates: () => states,
     callService,
     registry: from?.registry ?? REGISTRY,
+    past: (id, start, end) => samplePast(states, id, start, end),
   };
 }

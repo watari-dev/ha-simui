@@ -1,0 +1,89 @@
+/* Graphs. A sentence first, then the picture. Colour only for where power came from. */
+.sg { display: grid; grid-template-columns: minmax(0, 1fr); padding: 9px 4px 5px; }
+.sg > :is(.sg-say, .sg-sub, .sg-key, .sg-head, .sg-plot, .sg-split, .sg-sources, .sg-axis, .sg-wait) { margin-inline: 14px; }
+.sg p { margin-block: 0; }
+.sg-say { font-size: 21px; line-height: 1.22; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+.sg-sub { margin-top: 4px !important; color: var(--muted); font-size: 13px; }
+.sg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.sg-head > div:first-child { min-width: 0; }
+.sg-key { display: flex; flex-wrap: wrap; gap: 5px 18px; margin-top: 12px !important; color: var(--muted); font-size: 13px; }
+.sg-key b { margin-left: 5px; color: var(--text); font-weight: 600; }
+.sg-key i, .sg-tip i { display: inline-block; width: 14px; height: 3px; margin-right: 7px; border-radius: 2px; vertical-align: 3px; }
+.sg-key i.is-block { width: 9px; height: 9px; border-radius: 3px; vertical-align: 0; }
+.sg-key i.is-usual { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 9px); }
+.sg-wait { display: grid; place-items: center; color: var(--muted); }
+.sg-wait.is-slow { animation: sg-late 0.2s 0.4s both; }
+@keyframes sg-late { from { opacity: 0; } }
+
+.sg-plot { position: relative; margin-top: 12px; border-radius: 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.sg-plot:focus { outline: none; }
+.sg-plot:focus-visible { outline: 2px solid var(--text); outline-offset: 5px; }
+.sg-plot svg { display: block; overflow: visible; }
+.sg-plot text { fill: var(--muted); font: 500 12.5px var(--font); font-variant-numeric: tabular-nums; }
+.sg-plot text.is-strong { fill: var(--text); font-weight: 600; }
+.sg-grid { stroke: var(--hairline); }
+.sg-rule { stroke: var(--muted); opacity: 0.5; }
+.sg-rule.is-strong { stroke: var(--text); stroke-width: 2; opacity: 1; }
+.sg-day { fill: var(--btn); }
+.sg-run { fill: var(--plain); }
+.sg-run.is-hot { fill: var(--hot); }
+.sg-run.is-gone { fill: var(--faint); }
+.sg-usual { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.sg-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sg-line.is-sun { stroke: var(--sun); }
+.sg-line.is-past { stroke: var(--ghost); stroke-width: 1.5; }
+.sg-fade stop { stop-color: var(--sun); stop-opacity: 0.3; }
+.sg-fade stop:last-child { stop-opacity: 0.03; }
+.sg-band { fill: var(--text); opacity: 0.1; }
+.sg-dot { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+.sg-dot.is-sun { fill: var(--sun); }
+.sg-dot.is-past { fill: var(--ghost); }
+.sg-tip { position: absolute; top: 0; z-index: 2; padding: 9px 12px; border-radius: 14px; background: var(--surface-2); color: var(--muted); font-size: 13px; line-height: 1.4; white-space: nowrap; box-shadow: 0 8px 26px #0005; pointer-events: none; }
+.sg-tip span { display: block; }
+.sg-tip :is(b, span:first-child:last-child) { color: var(--text); font-weight: 600; }
+.simui-root[data-theme='light'] .sg-tip { background: #fff; box-shadow: 0 6px 24px #15171a29; }
+
+.sg-split { display: flex; gap: 2px; height: 8px; margin-top: 14px; }
+.sg-split i { flex-basis: 0; min-width: 4px; border-radius: 2px; }
+.sg-split i:first-child { border-radius: 4px 2px 2px 4px; }
+.sg-split i:last-child { border-radius: 2px 4px 4px 2px; }
+.sg-split i:only-child { border-radius: 4px; }
+.sg-sources { margin-block: 10px 2px; }
+.sg-sources > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.sg-sources :is(dt, dd) { margin: 0; font-weight: 600; }
+.sg-sources i { display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 3px; }
+.sg small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+
+/* ---- lists that are graphs: name, picture, number ---- */
+.sg-rows { margin-top: 8px; }
+.sh-card .sg-row, .sg-axis { display: grid; grid-template-columns: min(34%, 170px) minmax(0, 1fr) 46px; align-items: center; gap: 12px; }
+.sh-card .sg-row { position: relative; width: 100%; min-height: 44px; padding: 4px 14px; border-radius: 16px; }
+.sg-rows.is-used .sg-row { grid-template-columns: min(34%, 170px) minmax(0, 1fr) 64px; }
+.sg-row:focus-visible { outline-offset: -2px !important; }
+@media (hover: hover) { .sg-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent) !important; } }
+.sg-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; }
+.sg-row > b { font-weight: 600; text-align: right; white-space: nowrap; }
+.sg-range, .sg-lane, .sg-bar { position: relative; display: block; height: 12px; }
+.sg-range::before { content: ''; position: absolute; inset: 4px 0; border-radius: 2px; background: var(--btn); }
+.sg-range i { position: absolute; top: 4px; height: 4px; border-radius: 2px; background: var(--plain); }
+.sg-range u { position: absolute; top: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.sg-lane { overflow: hidden; border-radius: 4px; background: var(--btn); }
+.sg-lane i { position: absolute; inset-block: 0; min-width: 3px; border-radius: 2px; background: var(--plain); }
+.sg-bar i { position: absolute; inset: 1px auto 1px 0; min-width: 3px; border-radius: 2px 4px 4px 2px; background: var(--plain); }
+.sg-axis { padding: 0 0 4px; font-size: 12.5px; color: var(--muted); }
+.sg-axis > div { display: flex; justify-content: space-between; white-space: nowrap; }
+.sg-axis > .is-placed { position: relative; justify-content: flex-end; }
+.is-placed > [style] { position: absolute; transform: translateX(-50%); }
+@media (max-width: 359px) { .is-placed > :is(.is-late, [style]:nth-child(odd)) { display: none; } }
+.sg > .sh-quiet { padding-inline: 14px !important; }
+
+/* Under the rooms of a page: as wide as two of its columns. */
+.sg-below { margin-top: 34px; }
+@container home (min-width: 1160px) { .sg-below { width: calc((100% - 32px) * 2 / 3 + 16px); } }
+@container home (min-width: 1536px) { .sg-below { width: calc(50% - 8px); } }
+.sg-sensor .sg-plot { margin-top: 14px; }
+.sg-sensor .sg-head { align-items: center; min-height: 38px; }
+.sg-sensor .sg-sub { margin-top: 0 !important; }
+.sg-strip .sg-plot { margin-top: 10px; }
+.sd-part.sg-strip h3 { margin-bottom: 0; }
+.sg-strip .sg-tip { top: 27px; }

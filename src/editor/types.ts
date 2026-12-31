@@ -1,5 +1,5 @@
 // What the editor saves on a card, and the editor's own state and actions.
-import type { Block, BlockSpan, BlockType, ChartAxis, ChartSeries, ChartSpec, Condition, GroupAxis, LeafTile, ListSource } from '../dashboard/types';
+import type { Block, BlockSpan, BlockType, ChartAxis, ChartSeries, ChartSpec, Condition, GraphKind, GroupAxis, LeafTile, ListSource } from '../dashboard/types';
 import type { HassEntities } from '../types';
 
 export type { Block, BlockSpan, BlockType, ChartAxis, ChartSeries, ChartSpec, Condition, GroupAxis, LeafTile, ListSource };
@@ -71,6 +71,8 @@ export interface BlockOptions {
   noRule?: boolean;
   /** The energy picture, and the reading behind each part of it. */
   energyFlow?: boolean;
+  /** A ready-made graph. The energy ones use the readings below too. */
+  graph?: GraphKind;
   solar?: string;
   load?: string;
   grid?: string;
@@ -93,7 +95,9 @@ export interface CardKind {
   domains?: string[];
   /** Needs readings that are numbers. */
   numeric?: boolean;
-  make: (seed: string[]) => BlockConfig;
+  /** Only these kinds of sensor. */
+  classes?: string[];
+  make: (seed: string[], states: HassEntities) => BlockConfig;
 }
 
 export type Selection =

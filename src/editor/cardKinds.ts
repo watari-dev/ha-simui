@@ -1,6 +1,9 @@
 // Every card in the gallery, in everyday words. `make` gives a finished card that draws at once.
 
-import { uid } from '../util';
+import { energyRoles, powerUsers } from '../dashboard/presets/power';
+import { OUTSIDE } from '../graphs/things';
+import type { HassEntities } from '../types';
+import { friendly, uid } from '../util';
 import type { BlockConfig, BlockOptions, CardKind, ChartSpec, PreviewContext } from './types';
 
 const card = (over: Partial<BlockConfig> & Pick<BlockConfig, 'type' | 'entityIds'>): BlockConfig => ({ id: uid(), span: 'full', ...over });
@@ -21,6 +24,12 @@ const chart = (seed: string[], over: Partial<ChartSpec> = {}): BlockConfig =>
       ...over,
     },
   });
+
+/** The home's own meters among a few power readings. */
+function metersOf(ids: string[], states: HassEntities) {
+  const r = energyRoles(ids.map((id) => states[id]));
+  return { solar: r.solar?.entity_id, load: r.load?.entity_id, grid: r.grid?.entity_id, battery: r.battery?.entity_id };
+}
 
 const DEVICES = 'Devices';
 const HOUSE = 'Around the house';
@@ -60,6 +69,21 @@ export const CARD_KINDS: CardKind[] = [
     make: (seed) => plain('stat', 1, seed) },
   { id: 'gauge', group: NUMBERS, type: 'card', label: 'Dial', icon: 'gauge', seeds: 1, domains: ['sensor', 'number', 'input_number'], numeric: true, description: 'One reading on a round scale',
     make: (seed) => plain('gauge', 1, seed) },
+  { id: 'graph-energy', group: NUMBERS, type: 'card', label: 'Made and used', icon: 'zap', seeds: 200, domains: ['sensor'], classes: ['power'], numeric: true, description: 'Your power today, or day by day',
+    make: (seed, states) => {
+      const parts = metersOf(seed, states);
+      return card({ type: 'card', title: 'Made and used', entityIds: Object.values(parts).filter((x) => x !== undefined), options: { graph: 'energy', ...parts } });
+    } },
+  { id: 'graph-used', group: NUMBERS, type: 'card', label: 'Using the most today', icon: 'zap', seeds: 200, domains: ['sensor'], classes: ['power'], numeric: true, description: 'Longest bar first',
+    make: (seed, states) => {
+      const sensors = seed.map((id) => states[id]);
+      const users = powerUsers(sensors, energyRoles(sensors)).slice(0, 12);
+      return card({ type: 'card', title: 'Using the most today', entityIds: users.map((e) => e.entity_id), span: 1, options: { graph: 'used', ...metersOf(seed, states) } });
+    } },
+  { id: 'graph-rooms', group: NUMBERS, type: 'card', label: 'Rooms today', icon: 'thermometer', seeds: 200, domains: ['sensor'], classes: ['temperature'], numeric: true, description: 'How warm each one is, and has been',
+    make: (seed, states) => card({ type: 'card', title: 'Rooms today', entityIds: seed.filter((id) => !OUTSIDE.test(friendly(states[id]))).slice(0, 6), span: 1, options: { graph: 'rooms' } }) },
+  { id: 'graph-doors', group: NUMBERS, type: 'card', label: 'Doors, last 24 hours', icon: 'lock-open', seeds: 6, domains: ['binary_sensor', 'cover'], classes: ['door', 'window', 'garage_door', 'opening', 'garage'], description: 'When each one stood open',
+    make: (seed) => card({ type: 'card', title: 'Doors, last 24 hours', entityIds: seed, span: 1, options: { graph: 'doors' } }) },
   { id: 'chart', group: NUMBERS, type: 'chart', label: 'Chart', icon: 'activity', seeds: 1, domains: ['sensor'], numeric: true, description: 'The last day, week or month',
     make: (seed) => chart(seed) },
   { id: 'energy-power', group: NUMBERS, type: 'chart', label: 'Chart of two', icon: 'zap', seeds: 2, domains: ['sensor'], numeric: true, description: 'Two readings, one above the other',
@@ -76,4 +100,8 @@ export const CARD_KINDS: CardKind[] = [
 ];
 
 /** The kinds this home has something for: no camera card without a camera. */
-export const kindsFor = (preview: PreviewContext) => CARD_KINDS.filter((k) => !k.seeds || preview.sample(k).length > 0);
+export const kindsFor = (preview: PreviewContext) => CARD_KINDS.filter((k) => {
+  const ids = k.seeds ? preview.sample(k) : [];
+  // A graph may drop some: a home with only a grid meter has nothing to rank.
+  return !k.seeds || (ids.length > 0 && (!k.id.startsWith('graph-') || k.make(ids, preview.states).entityIds.length > 0));
+});

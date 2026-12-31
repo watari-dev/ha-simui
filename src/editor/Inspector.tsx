@@ -11,7 +11,7 @@ import { Field, Text } from './inspectors/controls';
 import type { BlockConfig, TileConfig } from './types';
 
 /** A plain card has one device: what happens on a tap belongs to that device. */
-const single = (b: BlockConfig) => (b.type === 'card' || b.type === 'hero') && !b.options?.statVariant;
+const single = (b: BlockConfig) => (b.type === 'card' || b.type === 'hero') && !b.options?.statVariant && !b.options?.graph;
 
 /**
  * The settings of one card, or of one device on it. A sheet at the bottom of a phone, a card

@@ -1,4 +1,5 @@
 import type { CallService, HassEntities, HassEntity, HassSource } from '../types';
+import { samplePast } from './samplePast';
 import type { EntityRegistryEntry } from '../dashboard/areas';
 
 // More devices for the sample home: one of every kind that has its own sheet, and the
@@ -175,6 +176,7 @@ export function withExtraDevices(base: HassSource): HassSource {
   return {
     ...base,
     registry,
+    past: (id, from, to) => samplePast(getStates(), id, from, to),
     getStates,
     callService,
     subscribe(listener) {

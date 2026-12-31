@@ -10,7 +10,7 @@ import type { CardKind, PreviewContext } from './types';
 
 const DEAD = new Set(['unavailable', 'unknown', '']);
 /** Cards that only say open or shut. Every other new card starts without locks and garage doors. */
-const SAYS_ONLY = new Set(['security-board', 'status-strip']);
+const SAYS_ONLY = new Set(['security-board', 'status-strip', 'graph-doors']);
 const OPENS = new Set(['door', 'window', 'garage_door', 'opening', 'motion', 'occupancy', 'lock']);
 
 /** Devices that work and that a person would know by name. */
@@ -37,6 +37,7 @@ export function buildPreviewContext(
       const fits = (id: string) =>
         (!kind.domains || kind.domains.includes(domainOf(id)))
         && (SAYS_ONLY.has(kind.id) || !isGuarded(id, states))
+        && (!kind.classes || kind.classes.includes(String(states[id].attributes.device_class)))
         && (domainOf(id) !== 'binary_sensor' || OPENS.has(String(states[id].attributes.device_class)))
         && (!kind.numeric || (!!states[id].attributes.unit_of_measurement && Number.isFinite(Number(states[id].state))));
       // The kind's own order: a slider card starts with lamps before blinds.

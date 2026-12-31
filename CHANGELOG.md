@@ -7,6 +7,22 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+Graphs. Restart Home Assistant after the update.
+
+### Added
+- Energy has graphs: power made and used today, where each day of the week got its power, how much was your own, and
+  what used the most.
+- Climate shows how warm each room has been today. Security shows when each door and window stood open.
+- A sensor's sheet draws its day, week or month against the one before, with its high and low.
+- The sheet of a door, a lamp, a lock or a motion sensor says what it did in the last 24 hours ("Opened six times, 14
+  min in all").
+- Four of the graphs are in "Add a card".
+
+### Changed
+- Solar is gold, the battery green and the grid blue, in every energy graph.
+
 ## [0.5.1] - 2026-12-31
 
 Fixes for the redesign. Restart Home Assistant after the update.

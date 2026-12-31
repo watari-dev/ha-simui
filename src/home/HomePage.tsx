@@ -4,6 +4,7 @@ import { CameraStrip, CameraWall } from '../camera';
 import { useDashboard } from '../dashboard/store';
 import { useKioskOptional } from '../dashboard/kioskMode';
 import { useEditableSurface } from '../dashboard/useEditableSurface';
+import { Near } from '../components/Near';
 import { lazyPart } from '../lazyPart';
 import { usePageTabs } from '../dashboard/pageTabs';
 import type { Block } from '../dashboard/types';
@@ -17,6 +18,7 @@ import { type HomeModel, type HomeRoom, type Line, type LineKind } from './model
 import { useHomeModel } from './useHomeModel';
 import './home.css';
 
+const HomeGraphs = lazyPart(() => import('../graphs/HomeGraphs'), 'HomeGraphs');
 const EditHome = lazyPart(() => import('./EditHome'), 'EditHome');
 const CardsEditor = lazyPart(() => import('./CardsEditor'), 'CardsEditor');
 const Cards = lazyPart(() => import('./CardsEditor'), 'Cards');
@@ -119,6 +121,9 @@ function Page({ model, tab, onCustomise }: { model: HomeModel; tab: string | nul
           {!tab && where === 'row' && <CameraStrip cameras={cameras} onOpen={openSheet} onAll={() => openCategory('security')} onMenu={onCameraMenu} />}
           {tab === 'security' && <CameraWall cameras={cameras} onOpen={openSheet} onMenu={onCameraMenu} />}
           <HomeRooms model={shown} tab={tab} only={only} quiet={house.length > 0 || (tab === 'security' && cameras.length > 0)} onOpen={openRoom} onMenu={onMenu} />
+          {(tab === 'climate' || tab === 'security') && (
+            <Near key={`${tab}-graph`} height={300}><Suspense fallback={null}><HomeGraphs model={model} tab={tab} only={only} /></Suspense></Near>
+          )}
           {!tab && !only && !kiosk && aside && (
             <button type="button" className="sh-aside" onClick={() => openRoom(aside.id)}>
               {aside.lines.length === 1 ? 'One device is' : `${aside.lines.length} devices are`} not in a room<ChevronRight size={15} aria-hidden />

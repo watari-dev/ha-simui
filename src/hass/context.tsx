@@ -62,6 +62,7 @@ function withKeysVersion(inner: HassSource): HassSource {
     get connection() { return inner.connection; },
     getKeysVersion: () => version,
     get registry() { return inner.registry; },
+    past: inner.past,
     isDark: inner.isDark,
   };
 }

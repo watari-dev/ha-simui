@@ -22,6 +22,9 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
   dryer go in the card at the top.
 - Devices in no room are behind one link at the bottom, if the home uses rooms. If it does not, they are a card.
 
+- Under the rooms, the Climate tab has "Rooms today" and the Security tab "Doors and windows, last 24 hours"
+  (`src/graphs/HomeGraphs.tsx`, loaded when they come near the screen). They follow the chosen floor.
+
 ## What people can change
 
 - **More → Arrange Home**: move rooms, hide a room or a device. Right-click or hold a device to hide it too.

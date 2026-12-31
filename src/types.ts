@@ -31,6 +31,8 @@ export interface HassSource {
   getKeysVersion?: () => number;
   /** Areas, floors, devices and entities for a source without a connection (the sample home). */
   registry?: RawRegistry;
+  /** What a device did, for a source without a connection (the sample home). Never set in a real home. */
+  past?: (entityId: string, from: number, to: number) => { t: number; state: string }[];
   /** Whether Home Assistant is in dark mode. Absent ⇒ ask the browser. */
   isDark?: () => boolean;
 }

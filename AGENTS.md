@@ -17,7 +17,7 @@ one test case. So every surface has to:
   [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
-- The last stable release is 0.5.1.
+- The last stable release is 0.6.0.
 
 ## Fixed decisions
 
@@ -55,6 +55,7 @@ Numbers use tabular figures. Motion is short and rare.
 | `src/main-dev.tsx` | The local dev page. With no token it uses the sample home in `src/hass/mockData.ts` |
 | `src/hass/` | The live connection, `useEntity` / `useAggregate` / `useEntityKeys`, and history |
 | `src/home/` | Home, device tabs and room pages: one line per device ([`docs/HOME.md`](docs/HOME.md)) |
+| `src/graphs/` | The graphs, and what Home Assistant recorded ([`docs/FRAMEWORK.md`](docs/FRAMEWORK.md) §5) |
 | `src/camera/` | Live pictures and stills ([`docs/CAMERAS.md`](docs/CAMERAS.md)) |
 | `src/dashboard/` | Pages made of blocks, detail sheets, saved config |
 | `src/dashboard/presets/` | The builders that lay out block pages |

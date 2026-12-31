@@ -9,7 +9,7 @@ const DISPLAY: Record<string, string> = { stat: 'Number', gauge: 'Dial', label: 
 export function cardName(block: BlockConfig, states: HassEntities): string {
   const own = block.title || block.chart?.title || block.options?.label;
   if (own) return own;
-  const only = block.entityIds.length === 1 || block.type === 'chart' ? states[block.entityIds[0]] : undefined;
+  const only = (block.entityIds.length === 1 && !block.options?.graph) || block.type === 'chart' ? states[block.entityIds[0]] : undefined;
   if (only) return block.tiles?.[only.entity_id]?.name || friendly(only);
-  return DISPLAY[block.options?.statVariant ?? ''] ?? PLAIN[block.type] ?? 'Card';
+  return (block.options?.graph && 'Graph') || DISPLAY[block.options?.statVariant ?? ''] || PLAIN[block.type] || 'Card';
 }

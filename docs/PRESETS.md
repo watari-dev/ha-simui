@@ -18,7 +18,7 @@ builder is what it does now.
 |---|---|---|
 | **Home** | what needs attention → floors → rooms, a few lines each ([HOME.md](HOME.md)) | one column of rooms |
 | **Lights, Climate, Blinds, Media, Security, Switches** | Home's own lines for that kind of device, by floor and room | rooms without any are left out |
-| **Energy** (`power.ts`) | how power flows now → what uses the most → made and used today, over 7 or 30 days | no solar: one big number and one line. No meters per circuit: no list |
+| **Energy** (`power.ts`) | how power flows now → what uses the most now → made and used, today or this week → where it came from → what used the most today | no solar: one big number and one line. No meters per circuit: no lists |
 | **Sensors** (`sensors.ts`) | what needs a look → one card per room, six readings, then "N more" | one card |
 | **Scenes** (`scenes.ts`) | scenes and scripts, one tap to run | says how to make one |
 | **System** (`server.ts`) | what is down → updates → servers → virtual machines → containers → storage → backups | only the parts it finds |

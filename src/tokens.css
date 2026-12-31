@@ -26,6 +26,8 @@
   --heat: #f2b08a; --chill: #a9c4ee; /* what a thermostat is doing */
   --plain: #aeb5bd;  /* sliders that are not a lamp */
   --knob: #f1f2f3;
+  --sun: #c98f2b; --mains: #6a98e0; --store: #3f9f73; /* graphs only: where power came from */
+  --ghost: #7d848d; /* the day before */
   --frame: #3a3e44; --slat: #59616a; --slat2: #444b53; --skyb: #0b0c0e;
 }
 .simui-root[data-theme='light'] {
@@ -46,6 +48,8 @@
   --heat: #eda579; --chill: #92b5ec;
   --plain: #7c858f;
   --knob: #fff;
+  --sun: #b57600; --mains: #2f6fc4; --store: #2a8a5c;
+  --ghost: #9aa1aa;
   --frame: #d3d8de; --slat: #cfd4db; --slat2: #b9c0c9; --skyb: #d9dde2;
 }
 /* What the two palettes share. Same element, so the values above are the ones used. */

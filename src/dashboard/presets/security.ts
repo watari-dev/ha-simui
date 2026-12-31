@@ -94,6 +94,10 @@ export function buildSecurity(ctx: PresetContext): Surface {
   if (boardIds.length) {
     surface.blocks.push(board('Doors & locks', boardIds));
   }
+  const doors = [...binaries.filter((e) => DOOR_CLASSES.has(String(e.attributes.device_class))), ...covers].map((e) => e.entity_id);
+  if (doors.length) {
+    surface.blocks.push({ id: blockId('security-openings'), type: 'card', title: 'Doors and windows, last 24 hours', entityIds: doors, span: 'full', options: { graph: 'doors' } } as Block);
+  }
 
   return surface;
 }

@@ -1,11 +1,10 @@
-import type { HistoryPoint } from '../hass/history';
-
 /**
  * Even steps in time. Home Assistant records a value when it changes, and the chart gives
  * every sample the same width, so without this a busy minute is drawn wider than a quiet hour.
- * Each step is the average over its time; `null` means nothing was known yet.
+ * Each step is the average over its time; `null` means nothing was known. A point that is `null`
+ * is where the reading fell silent.
  */
-export function evenly(points: HistoryPoint[], from: number, to: number, step: number): { t: number; v: number | null }[] {
+export function evenly(points: { t: number; v: number | null }[], from: number, to: number, step: number): { t: number; v: number | null }[] {
   const sorted = points.every((p, i) => !i || points[i - 1].t <= p.t) ? points : [...points].sort((a, b) => a.t - b.t);
   const out: { t: number; v: number | null }[] = [];
   let i = 0;

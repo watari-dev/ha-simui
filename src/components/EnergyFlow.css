@@ -20,6 +20,8 @@ p.simui-flow-say { margin: 9px 18px 6px; color: var(--muted); font-size: 13.5px;
 .simui-flow-wire { position: relative; display: block; border-radius: 2px; background: var(--btn); color: var(--muted); }
 .simui-flow-wire.is-live { background: color-mix(in srgb, currentColor 45%, transparent); }
 .simui-flow-wire.is-own.is-live { color: var(--up); }
+.at-solar.is-on .simui-flow-disc { color: var(--sun); }
+.simui-flow-wire.is-own.is-live.at-solar { color: var(--sun); }
 .simui-flow-wire.at-solar { grid-area: 2 / 3; justify-self: center; width: 3px; height: 38px; margin: 6px 0; }
 .simui-flow-wire.at-grid { grid-area: 3 / 2; }
 .simui-flow-wire.at-battery { grid-area: 3 / 4; }

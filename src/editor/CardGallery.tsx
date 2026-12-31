@@ -37,11 +37,11 @@ export function CardGallery({ preview, onPick, onTemplates, onClose }: {
 
 function GalleryCard({ kind, preview, onPick }: { kind: CardKind; preview: PreviewContext; onPick: (block: BlockConfig) => void }) {
   // Made once: typing in the search field must not pick other devices or draw charts again.
-  const blocks = useMemo(() => [{ ...kind.make(preview.sample(kind)), title: undefined }], [kind, preview]);
+  const blocks = useMemo(() => [{ ...kind.make(preview.sample(kind), preview.states), title: undefined }], [kind, preview]);
   return (
     <div className="simui-gal-card">
       <CardPicture blocks={blocks} />
-      <button type="button" onClick={() => onPick(kind.make(preview.sample(kind)))}><b>{kind.label}</b><small>{kind.description}</small></button>
+      <button type="button" onClick={() => onPick(kind.make(preview.sample(kind), preview.states))}><b>{kind.label}</b><small>{kind.description}</small></button>
     </div>
   );
 }

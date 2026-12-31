@@ -105,6 +105,9 @@ export interface ChartSpec {
   thresholds?: { value: number; color: string }[]; // value-banded line coloring
 }
 
+/** A ready-made graph, saved on a `card` as `options.graph` (`src/graphs/GraphBlock.tsx`). */
+export type GraphKind = 'energy' | 'sources' | 'used' | 'rooms' | 'doors';
+
 export interface Block {
   id: string;
   type: BlockType;

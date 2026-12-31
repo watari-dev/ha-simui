@@ -18,7 +18,7 @@ export function HumidifierDetail({ e }: { e: HassEntity }) {
   return (
     <Body e={e} problem={problem} more={{
       omit: ['humidity', 'current_humidity', 'min_humidity', 'max_humidity', 'available_modes', 'mode', 'action'],
-      attr: now !== null ? 'current_humidity' : undefined, unit: '%', title: 'Humidity, last 24 hours',
+      now, unit: '%', title: 'Humidity today',
     }}>
       <Headline
         e={e}
@@ -52,7 +52,7 @@ export function WaterHeaterDetail({ e }: { e: HassEntity }) {
   return (
     <Body e={e} problem={problem} more={{
       omit: ['temperature', 'current_temperature', 'min_temp', 'max_temp', 'target_temp_high', 'target_temp_low', 'target_temp_step', 'operation_list', 'operation_mode', 'away_mode'],
-      attr: now !== null ? 'current_temperature' : undefined, unit: '°', title: 'Water, last 24 hours',
+      now, unit: '°', title: 'Water today',
     }}>
       <Headline
         e={e}

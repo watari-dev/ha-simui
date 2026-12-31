@@ -1,7 +1,7 @@
 // The Energy page, in the order people ask: what is happening now, what is using it, and
 // how the day went. No solar: the big number stands in for the picture. No single-circuit
 // meters: the list goes. Switching things is on the Switches page.
-import type { Block, ChartSeries } from '../types';
+import type { Block } from '../types';
 import type { HassEntity } from '../../types';
 import type { PresetContext, Surface } from './index';
 import { blockId, isHere, isPrimary, isSum } from './index';
@@ -48,6 +48,17 @@ export function energyRoles(entities: HassEntity[]): EnergyRoles {
   };
 }
 
+/** What uses power, the hungriest first: no source, no sum, no forecast. */
+export function powerUsers(sensors: HassEntity[], roles: EnergyRoles): HassEntity[] {
+  const taken = new Set([roles.load, roles.solar, roles.battery, roles.grid].map((e) => e?.entity_id));
+  const watts = (e: HassEntity) => Math.abs(Number(e.state) || 0) * (e.attributes.unit_of_measurement === 'kW' ? 1000 : 1);
+  // Totals in kWh only ever go up, so they say nothing at a glance.
+  return sensors
+    .filter((e) => inWatts(e) && !taken.has(e.entity_id) && !NOT_A_USER.test(`${e.entity_id} ${friendly(e)}`) && !/forecast|peak|average|estimate|max|limit|rated|capacity/i.test(`${e.entity_id} ${friendly(e)}`))
+    .filter((e, _, all) => !isSum(e) || all.every(isSum)) // a sum of circuits would count them twice
+    .sort((a, b) => watts(b) - watts(a));
+}
+
 export function buildPower(ctx: PresetContext): Surface {
   const { states, registry } = ctx;
   const primary = (e: HassEntity) => isPrimary(e.entity_id, e, registry);
@@ -57,14 +68,7 @@ export function buildPower(ctx: PresetContext): Surface {
   if (!powerSensors.length) return surface;
 
   const roles = energyRoles(powerSensors.concat(Object.values(states).filter((e) => e.attributes.device_class === 'battery' && primary(e))));
-  const taken = new Set([roles.load, roles.solar, roles.battery, roles.grid].map((e) => e?.entity_id));
-  const watts = (e: HassEntity) => Math.abs(Number(e.state) || 0) * (e.attributes.unit_of_measurement === 'kW' ? 1000 : 1);
-  // Totals in kWh only ever go up, so they say nothing at a glance.
-  const circuits = powerSensors
-    .filter((e) => inWatts(e) && !taken.has(e.entity_id) && !NOT_A_USER.test(e.entity_id) && !/forecast|peak|average|estimate|max|limit|rated|capacity/i.test(`${e.entity_id} ${friendly(e)}`))
-    .filter((e, _, all) => !isSum(e) || all.every(isSum)) // a sum of circuits would count them twice
-    .sort((a, b) => watts(b) - watts(a));
-
+  const circuits = powerUsers(powerSensors, roles);
   const { solar, load, grid, battery, soc } = roles;
   const flow = [solar, load, grid, battery, soc].filter((e) => !!e).map((e) => e.entity_id);
   if (solar && (battery || grid || soc)) {
@@ -81,21 +85,22 @@ export function buildPower(ctx: PresetContext): Surface {
 
   if (circuits.length) {
     surface.blocks.push({
-      id: blockId('power-circuits'), type: 'group', title: 'Using the most', entityIds: circuits.map((e) => e.entity_id), span: 1,
+      id: blockId('power-circuits'), type: 'group', title: 'Using the most now', entityIds: circuits.map((e) => e.entity_id), span: 1,
       options: { limit: 6, sort: 'value' },
     } as Block);
   }
 
-  const series: ChartSeries[] = [];
-  if (solar) series.push({ entity: solar.entity_id, name: 'Solar', fill: 'area', color: 'var(--warm)', opacity: 0.22, strokeWidth: 2 });
-  const home = load ?? grid;
-  if (home) series.push({ entity: home.entity_id, name: load ? 'Home' : 'Grid', fill: 'line', color: 'var(--cool)', strokeWidth: 2 });
-  if (series.length) {
-    surface.blocks.push({
-      id: blockId('power-flow'), type: 'chart', title: solar && home ? 'Made and used' : 'Used', entityIds: series.map((s) => s.entity), span: 'full',
-      chart: { window: { value: 24, unit: 'h' }, header: { showCurrent: true, colorize: false }, axes: [], series },
-      options: { totals: true },
-    } as Block);
+  // The day so far, then the week. A home without its own meter still has the grid's.
+  const parts = { solar: solar?.entity_id, load: load?.entity_id, grid: grid?.entity_id, battery: battery?.entity_id };
+  const meters = [solar, load, grid, battery].flatMap((e) => (e ? [e.entity_id] : []));
+  if (solar || load || grid) {
+    surface.blocks.push({ id: blockId('energy-graph'), type: 'card', title: solar ? 'Made and used' : 'Used', entityIds: meters, span: 'full', options: { graph: 'energy', ...parts } } as Block);
+  }
+  if (solar && (load || grid)) {
+    surface.blocks.push({ id: blockId('energy-sources'), type: 'card', title: 'Where today’s power came from', entityIds: meters, span: 1, options: { graph: 'sources', ...parts } } as Block);
+  }
+  if (circuits.length > 1) {
+    surface.blocks.push({ id: blockId('energy-used'), type: 'card', title: 'Using the most today', entityIds: circuits.map((e) => e.entity_id), span: 1, options: { graph: 'used', ...parts } } as Block);
   }
   return surface;
 }
