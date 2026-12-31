@@ -5,7 +5,7 @@ import { byText, domainOf, friendly } from '../../util';
 import { canMatter } from '../rows/words';
 import type { Block } from '../types';
 import type { PresetContext, Surface } from './index';
-import { blockId, isLive, isPrimary } from './index';
+import { blockId, isLive, isPrimary, isSum } from './index';
 
 const ORDER = ['temperature', 'humidity', 'carbon_dioxide', 'pm25', 'pm10', 'aqi', 'volatile_organic_compounds', 'illuminance', 'pressure', 'atmospheric_pressure'];
 
@@ -46,12 +46,12 @@ export function buildSensors({ states, areas, registry }: PresetContext): Surfac
     blocks: [
       {
         id: blockId('sensors-attention'), type: 'attention', title: 'Needs attention', span: 'full',
-        entityIds: [...shown.map((e) => e.entity_id), ...watched], options: { offline: true },
+        entityIds: [...shown.filter((e) => !isSum(e)).map((e) => e.entity_id), ...watched], options: { offline: true },
       } as Block,
       ...names.map((title): Block => {
         const list = rooms.get(title)!.map((e) => ({ id: e.entity_id, at: place(e), name: friendly(e) }));
         list.sort((a, b) => a.at - b.at || byText(a.name, b.name));
-        return { id: blockId('sensors-room', title), type: 'list', title, entityIds: list.map((x) => x.id), span: 1, options: { limit: 6 } } as Block;
+        return { id: blockId('sensors-room', title), type: 'list', title, entityIds: list.map((x) => x.id), span: 1, options: { limit: 6, lines: false } } as Block;
       }),
     ],
   };

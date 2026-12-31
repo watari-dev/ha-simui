@@ -22,7 +22,7 @@ import './home.css';
 const SECTIONS: [string, LineKind[]][] = [
   ['Lights', ['light']],
   ['Climate and blinds', ['climate', 'air', 'fan', 'cover']],
-  ['Doors', ['lock', 'garage', 'contact']],
+  ['Doors and windows', ['lock', 'garage', 'contact']],
   ['Media', ['media']],
   ['Switches', ['switch', 'valve', 'robot']],
 ];

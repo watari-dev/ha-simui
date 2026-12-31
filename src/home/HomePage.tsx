@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
-import { ChevronRight, LayoutGrid, Pencil, SquarePlus } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { CameraStrip, CameraWall } from '../camera';
 import { useDashboard } from '../dashboard/store';
 import { useKioskOptional } from '../dashboard/kioskMode';
@@ -12,6 +12,7 @@ import { HomeActionsProvider, type HomeActions } from './homeContext';
 import { HomeRooms, HouseStrip } from './HomeRooms';
 import { LineMenu, type MenuAt } from './LineMenu';
 import { LowBattery } from './LowBattery';
+import { SideScroll } from './SideScroll';
 import { type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
 import { useHomeModel } from './useHomeModel';
 import './home.css';
@@ -53,9 +54,9 @@ function Page({ model, tab, onCustomise }: { model: HomeModel; tab: string | nul
   const aside = useMemo(() => model.floors.flatMap((f) => f.rooms).find((r) => r.aside), [model]);
   const house = useMemo(() => (tab ? model.house.filter((l) => HOUSE[tab]?.includes(l.kind)) : model.house), [model, tab]);
   const { tabs, more } = usePageTabs(model, tab ?? 'home', [
-    { label: 'Arrange Home', icon: <LayoutGrid size={15} />, onClick: () => { goHome(); setArranging(true); } },
-    ...(!tab ? [{ label: override?.length ? 'Edit your cards' : 'Add your own cards', icon: <SquarePlus size={15} />, onClick: cards.onEditToggle }]
-      : CUSTOM.has(tab) ? [{ label: 'Customise this page', icon: <Pencil size={15} />, onClick: () => onCustomise(tab) }] : []),
+    { label: 'Arrange Home', onClick: () => { goHome(); setArranging(true); } },
+    ...(!tab ? [{ label: override?.length ? 'Edit your cards' : 'Add your own cards', onClick: cards.onEditToggle }]
+      : CUSTOM.has(tab) ? [{ label: 'Customise this page', onClick: () => onCustomise(tab) }] : []),
   ]);
 
   const onMenu = useCallback((x: number, y: number, line: Line, room: HomeRoom | null = null) => setMenu({ x, y, line, room }), []);
@@ -109,10 +110,10 @@ function Page({ model, tab, onCustomise }: { model: HomeModel; tab: string | nul
             onTab={(id) => { if (id === 'home') goHome(); else openCategory(id); }}
           />
           {floors.length > 1 && (
-            <div className="sh-floorpick" role="group" aria-label="Floor">
+            <SideScroll at={only ?? ''} className="sh-floorpick" role="group" aria-label="Floor">
               <button type="button" aria-pressed={!only} onClick={() => pickFloor(null)}>All floors</button>
               {floors.map((f) => <button key={f.id} type="button" aria-pressed={only === f.id} onClick={() => pickFloor(f.id)}>{f.name}</button>)}
-            </div>
+            </SideScroll>
           )}
           {house.length > 0 && <HouseStrip key={tab ?? 'home'} lines={house} tab={tab} />}
           {!tab && where === 'row' && <CameraStrip cameras={cameras} onOpen={openSheet} onAll={() => openCategory('security')} onMenu={onCameraMenu} />}

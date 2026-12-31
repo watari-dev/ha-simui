@@ -109,7 +109,8 @@ export function ContextMenu({ items, x, y, onClose, header, title }: ContextMenu
       // Inside Home Assistant's shadow tree `target` is only the outer page element.
       if (menuRef.current && !ev.composedPath().includes(menuRef.current)) onClose();
     };
-    const onScroll = () => onClose();
+    // A long menu on a short screen scrolls by itself: that must not close it.
+    const onScroll = (ev: Event) => { if (!menuRef.current || !ev.composedPath().includes(menuRef.current)) onClose(); };
     // capture phase so we win against stopPropagation inside tiles.
     window.addEventListener('mousedown', onPointer, true);
     window.addEventListener('touchstart', onPointer, true);

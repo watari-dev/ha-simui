@@ -154,6 +154,7 @@ export function roomLines(
   lines.push(...players(of('media_player'), room));
 
   // A garage door's own contact sensor says nothing its door line doesn't.
+  const contacts = new Map<string, Line>();
   const garageSensors = of('binary_sensor').filter((e) => e.attributes.device_class === 'garage_door').length;
   for (const e of of('binary_sensor')) {
     const dc = String(e.attributes.device_class ?? '');
@@ -161,8 +162,15 @@ export function roomLines(
     const d = deviceOf(e.entity_id);
     if (dc === 'garage_door' && ((d && garage.some((g) => deviceOf(g.entity_id) === d)) || (garage.length === 1 && garageSensors === 1))) continue;
     const l = single('contact', e, room, dc === 'window' ? 'Window' : 'Door');
-    lines.push({ ...l, name: l.name.replace(/\s*\b(contact|position|open(ing)?)?\s*sensor\b/i, '').replace(/\s+lock( door)?$/i, '') || 'Door' });
+    const name = l.name.replace(/\s*\b(contact|position|open(ing)?)?\s*sensor\b/i, '').replace(/\s+lock( door)?$/i, '') || 'Door';
+    // Two sensors on one door are one door: open if either says so.
+    const twin = contacts.get(name);
+    if (twin) { twin.ids.push(e.entity_id); continue; }
+    contacts.set(name, { ...l, name });
   }
+  // Beside a lock of the same name it would read as the same line twice.
+  const locks = new Set(lines.filter((l) => l.kind === 'lock').map((l) => l.name));
+  lines.push(...[...contacts.values()].map((l) => (locks.has(l.name) ? { ...l, name: `${l.name} sensor` } : l)));
 
   // A plug that powers something already listed is that thing's plumbing.
   const flat = (n: string) => stem(n, room).replace(/ /g, '');

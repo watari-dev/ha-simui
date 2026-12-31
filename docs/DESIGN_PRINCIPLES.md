@@ -11,6 +11,7 @@ The aim: calm, exact and warm, like a well-made object. Show the right informati
 Every device reads the same way, on Home, on a room's page and in lists:
 
 **picture (44px) → name, with its state under it → one control.** The line is 58px high.
+A name too long for its place takes a second line. A song title does not: the card would change height with every song.
 
 - The picture shows the state without words. A blind that is half down is drawn half down. A window, a
   garage door and a door are drawn in a frame. A light's round disc takes the light's own colour.
@@ -23,7 +24,8 @@ Every device reads the same way, on Home, on a room's page and in lists:
 - A floor name, then its rooms. The room's name and temperature sit above its card, outside it.
 - One open card per room, with no lines or gaps inside it.
 - Home shows at most seven or so lines per room, then "3 more". Things that are on stay; quiet things go first.
-- Two rooms with one or two devices share a row. Floors with few rooms share a row too.
+- Every room card is a full column, however few devices it has: half cards cut names short. Floors with few rooms
+  share a row.
 - Offline devices are one quiet line at the end of the card, by name. They never leave a hole.
 
 ## 3. Colour means state
@@ -82,6 +84,9 @@ Nothing else moves by itself. `prefers-reduced-motion` turns all of it off.
 
 - A line redraws only when its own entity changes. Lists and headlines read all their entities as one string.
 - Home loads first. The editor, sheets and charts load later, in their own files.
+- Never ask the page for a size while it is being drawn: it makes the browser lay everything out there and then. Read it
+  in a `ResizeObserver`, and remember the last answer for the next time the page opens.
+- Rows and cards have `contain`, so a new value in one does not lay out the others.
 - Camera pictures refresh only while they are on screen. Live video runs only while its view is open.
 
 ## 11. Works for every home

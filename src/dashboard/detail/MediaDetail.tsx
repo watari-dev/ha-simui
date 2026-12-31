@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, Power, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Speaker, Square, Tv, Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { HassEntity } from '../../types';
 import { useEntityKeys, useHassSource, useAggregate } from '../../hass/context';
-import { friendly, prettyState } from '../../util';
+import { byText, friendly, prettyState } from '../../util';
 import { useAct } from '../../components/useAct';
 import { fetchRawRegistry } from '../areas';
 import { Rail } from '../../home/Rail';
@@ -144,6 +144,9 @@ function Progress({ e, playing, onSeek }: { e: HassEntity; playing: boolean; onS
   );
 }
 
+/** "Bedroom HomePod mini (5) (MA)" is a name for the integration, not for people. */
+const speaker = (e: HassEntity) => friendly(e).replace(/(\s*\((\d+|ma)\))+$/i, '');
+
 /** Other speakers of the same make that can play along. */
 function PlayIn({ e }: { e: HassEntity }) {
   const source = useHassSource();
@@ -159,7 +162,8 @@ function PlayIn({ e }: { e: HassEntity }) {
   const others = useMemo(() => {
     if (!platform) return [];
     return Object.values(source.getStates()).filter((x) => x.entity_id.startsWith('media_player.') && x.entity_id !== e.entity_id && !isGone(x) && can(x, FEAT.GROUP)
-      && platform.get(x.entity_id) === platform.get(e.entity_id));
+      && platform.get(x.entity_id) === platform.get(e.entity_id) && speaker(x) !== speaker(e))
+      .sort((a, b) => byText(speaker(a), speaker(b)));
   }, [source, keys, platform, e.entity_id]);
   if (!others.length) return null;
   const with_ = (e.attributes.group_members as string[] | undefined) ?? [];
@@ -177,8 +181,8 @@ function Along({ lead, other, on }: { lead: string; other: HassEntity; on: boole
   const words = useAggregate((s) => (s[other.entity_id] ? stateWords(s[other.entity_id]) : ''), [other.entity_id]);
   const problem = joiner.problem ?? leaver.problem;
   return (
-    <Line name={friendly(other)} sub={problem ?? words}>
-      <Switch on={on} label={`Also play in ${friendly(other)}`}
+    <Line name={speaker(other)} sub={problem ?? words}>
+      <Switch on={on} label={`Also play in ${speaker(other)}`}
         onSet={(v) => (v ? joiner.act('media_player.join', { group_members: [other.entity_id] }) : leaver.act('media_player.unjoin'))} />
     </Line>
   );

@@ -21,6 +21,10 @@ const VITAL = /\b(cpu|processor|load|memory|mem|ram|swap|disk|uptime|temperature
 const CORE = /\b(cpu|processor|memory|mem|ram|load)\b/i;
 const MACHINE = /(server|nas|node|host|pve|proxmox)\b/i;
 
+/** "Load power" on a house battery is the house, not a computer working hard. */
+const ENERGY = new Set(['W', 'kW', 'Wh', 'kWh', 'MWh']);
+const PEOPLE = /^(motion|occupancy|presence|door|window|opening|garage_door|sound)$/;
+
 interface Seen { id: string; e: HassEntity; d: string; words: string; name: string }
 
 export function buildServer({ states, registry }: PresetContext): Surface {
@@ -59,6 +63,7 @@ export function buildServer({ states, registry }: PresetContext): Surface {
   const machines = new Map<string, Seen[]>();
   for (const x of all) {
     if (taken.has(x.id) || x.d === 'switch' || CONTAINER.test(x.words) || GUEST.test(x.words)) continue;
+    if (/\bload\b/i.test(x.name) && ENERGY.has(String(x.e.attributes.unit_of_measurement))) continue;
     const at = x.name.search(VITAL);
     const who = at > 0 ? x.name.slice(0, at).trim() : '';
     if (who) machines.set(who, [...(machines.get(who) ?? []), x]);
@@ -80,7 +85,7 @@ export function buildServer({ states, registry }: PresetContext): Surface {
   const services = take((x) => x.d === 'binary_sensor' && SERVICE.test(x.words));
   const hosts = take((x) => x.d === 'binary_sensor' && MACHINE.test(x.name) && ['connectivity', 'running', 'undefined'].includes(String(x.e.attributes.device_class)));
   if (!nodes.length && !vms.length && !containers.length && !storage.length && !hosts.length && !services.length) return { blocks: [] };
-  const network = take((x) => x.d !== 'switch' && NETWORK.test(x.words) && isLive(x.e));
+  const network = take((x) => x.d !== 'switch' && NETWORK.test(x.words) && isLive(x.e) && !PEOPLE.test(String(x.e.attributes.device_class)));
 
   const blocks: Block[] = [];
   const add = (key: string, title: string, ids: string[], options: GroupOptions = {}) => {

@@ -32,7 +32,7 @@ disclosure, graceful degradation), and adaptive across phone, tablet, and deskto
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-home.webp" width="24%" alt="Home on a phone, light">
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-lights.webp" width="24%" alt="Lights in every room, dark">
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-lamp.webp" width="24%" alt="A lamp's sheet: brightness, colour and strength of colour">
-  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-security.webp" width="24%" alt="Security, with locks that slide">
+  <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-security.webp" width="24%" alt="Security: the alarm, then every camera">
 </p>
 
 ![The Energy page: what makes and uses power right now, and over the day](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/energy.webp)

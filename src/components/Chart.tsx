@@ -138,7 +138,9 @@ function Canvas({ spec, lines, step, byDay, onAt }: { spec: ChartSpec; lines: Dr
       grid: { vertLines: { visible: false }, horzLines: { color: real('--hairline') } },
       rightPriceScale: { ...quiet, visible: true, scaleMargins: { top: 0.08, bottom: 0.04 } },
       leftPriceScale: { visible: false },
-      timeScale: { borderVisible: false, timeVisible: !byDay, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true },
+      timeScale: { borderVisible: false, timeVisible: !byDay, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true,
+        // Midnight is a time here, not the number of the day.
+        ...(!byDay && { tickMarkFormatter: (t: Time) => new Date(Number(t) * 1000).toISOString().slice(11, 16) }) },
       crosshair: {
         mode: CrosshairMode.Magnet,
         vertLine: { color: real('--muted'), width: 1, style: LineStyle.Dotted, labelBackgroundColor: real('--surface-2') },

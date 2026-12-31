@@ -24,15 +24,17 @@
 .simui-root[data-ha-narrow='true'] .sh .sh-rb.sh-ha { display: grid; }
 
 .sh-tabs { display: flex; align-items: center; gap: 6px; margin: 20px -6px 20px; }
-.sh-tabs > div { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.sh-tabs > div.has-more { mask-image: linear-gradient(90deg, #000 calc(100% - 36px), #0003); }
-.sh-tabs > div::-webkit-scrollbar { display: none; }
+.sh-side { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sh-side::-webkit-scrollbar { display: none; }
+.sh-side.more-right { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.sh-side.more-left { mask-image: linear-gradient(90deg, transparent, #000 40px); }
+.sh-side.more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); }
 .sh-tabs > div button, .sh-floorpick button { flex: none; height: 36px; padding: 0 13px; border-radius: 18px; color: var(--muted); white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .sh-tabs > div button:hover, .sh-floorpick button:hover { color: var(--text); }
 .sh-tabs [aria-current='page'] { background: var(--pill); color: var(--text) !important; font-weight: 600; }
 .sh .sh-tabs > .sh-rb { background: none; color: var(--muted); }
 .sh .sh-tabs > .sh-rb:hover { background: var(--btn); color: var(--text); }
-.sh-floorpick { display: flex; gap: 0; margin: -11px 0 17px; overflow-x: auto; scrollbar-width: none; }
+.sh-floorpick { gap: 0; margin: -11px 0 17px; }
 .sh-floorpick button { height: 36px; font-size: 13px; }
 .sh-floorpick [aria-pressed='true'] { color: var(--text); font-weight: 600; }
 
@@ -40,14 +42,14 @@
 /* The page is `--n` cards wide. A floor takes as many as it needs, so short floors share a row. */
 .sh-floors { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 34px 16px; align-items: start; }
 .sh-floors > .sh-empty, .sh-floors > .sh-quiet { grid-column: 1 / -1; }
+.sh .sh-floors > .sh-quiet { padding-inline: 6px; }
 .sh-floor-name { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; margin: 0 6px !important; }
-.sh-floor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: 44px; margin-bottom: 12px; }
+.sh-floor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 44px; margin-bottom: 8px; }
 .sh-inline .sh-row { padding: 0 6px; min-height: 44px; }
 .sh-inline .sh-disc { display: none; }
-.sh-inline .sh-row .sh-tt { flex-direction: row; align-items: center; gap: 7px; }
+.sh-inline .sh-row .sh-tt { flex-direction: row; justify-content: flex-start; align-items: baseline; align-self: center; gap: 7px; }
 .sh-cols { display: flex; align-items: flex-start; gap: 16px; }
 .sh-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.sh-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .sh-room { display: flex; flex-direction: column; min-width: 0; height: 100%; }
 .sh-room h3 { margin: 0 6px 9px; font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .sh-room h3 > span { font-weight: 500; color: var(--muted); }
@@ -57,16 +59,23 @@
 .sh-room h3 svg { flex: none; color: var(--muted); opacity: 0; transition: opacity 0.15s; }
 @media (hover: hover) {
   .sh-room h3 button:hover svg { opacity: 1; }
-  .sh-row:has(.sh-tt:hover) { background: color-mix(in srgb, var(--text) 3%, transparent); }
+  /* Its corners follow the card's. It stays behind the row because `contain` makes the row a layer. */
+  .sh-row:has(.sh-tt:hover)::before { content: ''; position: absolute; inset: 0 7px; z-index: -1; border-radius: 19px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .sh-inline .sh-row:has(.sh-tt:hover)::before { inset: 0 -6px; }
 }
 
-.sh-card { flex: 1; display: flex; flex-direction: column; padding: 7px 0; background: var(--cell); border-radius: 26px; min-width: 0; font: 500 13.5px/1.3 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
-.sh .sh-quiet { display: block; width: 100%; padding: 5px 16px 9px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.sh-card { contain: layout style; flex: 1; display: flex; flex-direction: column; padding: 7px 0; background: var(--cell); border-radius: 26px; min-width: 0; font: 500 13.5px/1.3 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+.sh .sh-quiet { display: block; width: 100%; padding: 5px 14px 9px; color: var(--muted); font-size: 13px; line-height: 1.35; }
 .sh-quiet:only-child { padding-top: 9px; }
+.sh .sh-reading ~ .sh-quiet { padding-inline: 18px; }
 .sh button.sh-quiet:hover { color: var(--text); }
 .sh .sh-empty { padding: 32px 6px; color: var(--muted); font-size: 15px; }
 .sh-house { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); margin-bottom: 26px; }
 .sh-house > .sh-quiet { grid-column: 1 / -1; }
+/* One line does not need the whole page: it is as wide as a column under it. */
+@container home (min-width: 784px) { .sh-house:has(> .sh-row:only-child) { width: calc(50% - 8px); } }
+@container home (min-width: 1160px) { .sh-house:has(> .sh-row:only-child) { width: calc((100% - 32px) / 3); } }
+@container home (min-width: 1536px) { .sh-house:has(> .sh-row:only-child) { width: calc((100% - 48px) / 4); } }
 /* A line at the end of the page: devices without a room, low batteries. */
 .sh .sh-aside { display: flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 14px; padding: 0 6px; color: var(--muted); font-size: 14px; }
 .sh-aside + .sh-aside { margin-top: 0; }
@@ -74,11 +83,13 @@
 .sh .sh-quiet button { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 
 /* ── one line ────────────────────────────────────────────────────────────── */
-.sh-row { display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 7px 14px; position: relative; min-width: 0; --lamp: oklch(0.89 0.085 84); -webkit-touch-callout: none; }
+.sh-row { contain: layout style; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 7px 14px; position: relative; min-width: 0; --lamp: oklch(0.89 0.085 84); -webkit-touch-callout: none; }
 .sh-row.is-plain { --lamp: var(--plain); }
 .sh-row .sh-tt { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; border-radius: 10px; user-select: none; -webkit-user-select: none; }
 .sh-tt b, .sh-tt span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-tt b { font-size: 14px; font-weight: 600; }
+/* Two lines before it is cut: in "Bedside Lamp Left" the last word is the one that matters. */
+.sh-tt .is-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: break-word; line-height: 1.2; }
 .sh-tt span { font-size: 13px; color: var(--muted); }
 .sh-row.is-hot .sh-tt span { color: var(--hot); }
 .sh-row.is-off .sh-tt b { color: var(--muted); }
@@ -94,10 +105,10 @@
 :where(.sh, .sh-card) :is(.sh-disc, .sh-rb, .sh-pill, .sh-step button) { transition: background 0.2s, color 0.2s, transform 0.12s; }
 :is(.sh, .sh-card) :is(button.sh-disc, .sh-rb, .sh-pill, .sh-step button, button.sh-pic):active:not(:disabled) { transform: scale(0.94); }
 :is(.sh, .sh-card) :disabled { cursor: default; }
-.is-media button.sh-disc { color: var(--text) !important; }
 .sh-art { width: 44px; height: 44px; flex: none; border-radius: 10px; object-fit: cover; background: var(--btn); }
 .sh-fan { width: 24px; height: 24px; }
-.sh-fan path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.sh-fan path { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
+.sh-fan circle { fill: currentColor; }
 .sh-fan.is-on { animation: sh-spin 1.8s linear infinite; }
 @keyframes sh-spin { to { transform: rotate(360deg); } }
 
@@ -112,7 +123,7 @@
 .sh-rail:focus-visible i { outline: 2px solid var(--text); outline-offset: 2px; }
 .sh-row .sh-rail.is-hue::before { background: linear-gradient(90deg in hsl longer hue, hsl(0 58% 70%), hsl(360 58% 70%)); }
 .sh-row .sh-rail.is-hue i { background: hsl(calc(var(--p) * 360) 58% 70%); border-color: #fff; }
-.sh-row.has-hue { flex-wrap: wrap; row-gap: 10px; padding-bottom: 14px; }
+.sh-row.has-hue { flex-wrap: wrap; row-gap: 8px; }
 .sh-row.has-hue .sh-tt { flex-basis: calc(54% - 90px); }
 .sh-row .sh-rail.is-hue { flex: 1 0 calc(100% - 20px); margin: 0 10px; }
 
@@ -182,25 +193,11 @@
 .sh-garage i::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 2px; background: #0007; }
 
 /* a song's progress: one tick per slice, every fifth one taller */
-.sh-ticks { position: absolute; left: 16px; right: 16px; bottom: 2px; height: 7px; opacity: 1; pointer-events: none; --w: 1px; --t: repeating-linear-gradient(90deg, currentColor 0 var(--w), transparent var(--w) 6px) 0 100% / 100% 4px no-repeat, repeating-linear-gradient(90deg, currentColor 0 var(--w), transparent var(--w) 30px) 12px 100% / 100% 7px no-repeat; }
+.sh-ticks { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 7px; opacity: 1; pointer-events: none; --w: 1px; --t: repeating-linear-gradient(90deg, currentColor 0 var(--w), transparent var(--w) 6px) 0 100% / 100% 4px no-repeat, repeating-linear-gradient(90deg, currentColor 0 var(--w), transparent var(--w) 30px) 12px 100% / 100% 7px no-repeat; }
 .sh-ticks::before { content: ''; position: absolute; inset: 0; opacity: 0.22; background: var(--t); }
 .sh-ticks i { position: absolute; inset: 0; background: var(--t); clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0); }
 @media (min-resolution: 2dppx) { .sh-ticks { --w: 1.5px; } }
-.sh-row:has(.sh-ticks) { padding-bottom: 17px; min-height: 69px; }
-
-/* ── half-width rooms: the control sits under the name ──────────────────── */
-.is-small .sh-row.is-stacked { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px 13px; align-content: center; padding-block: 9px 12px; }
-.is-small .is-stacked .sh-rail { grid-column: 1 / -1; margin: 0 10px; }
-.is-small .sh-row.is-solo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; flex: 1; padding: 6px 14px 8px; }
-.is-small .is-solo > .sh-tt { grid-area: 1 / 1; min-height: 38px; }
-.is-small .is-solo > .sh-pic, .is-small .is-solo > .sh-garage { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-.sh-win.is-big, .sh-garage.is-big { width: 100%; height: 100%; min-height: 72px; border-width: 4px; border-radius: 14px; }
-.is-small .is-stacked > .sh-bolt { grid-column: 1 / -1; width: 100%; }
-.is-small .is-solo > .sh-bolt { grid-column: 1 / -1; grid-row: 3; width: 100%; margin-top: 2px; }
-.is-small .is-solo > .sh-pair { grid-area: 1 / 2; }
-.is-small .is-solo > .sh-rail { grid-column: 1 / -1; grid-row: 3; margin: 2px 10px 4px; }
-.is-small .is-solo > .sh-pill { grid-area: 1 / 2; height: 34px; padding: 0 12px; }
-.is-small .sh-row:not(.is-stacked, .is-solo) { gap: 13px; }
+.sh-row:has(.sh-ticks) { padding-bottom: 24px; min-height: 75px; }
 
 /* ── a room's own page ──────────────────────────────────────────────────── */
 .sh-roomtop { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
@@ -232,5 +229,13 @@
   .sh-tabs > div button { padding: 0 11px; }
   .sh-floors { row-gap: 28px; }
   .sh-house { margin-bottom: 22px; }
+  .sh-rail { flex-basis: calc(42% - 10px); }
+}
+/* The narrowest phones, and a big one with its display zoomed in: the name comes before the control. */
+@container home (max-width: 350px) {
+  .sh-row { gap: 10px; padding-inline: 12px; }
+  .sh-rail { flex-basis: calc(32% - 10px); }
+  .sh-step { gap: 0; }
+  .sh-step b { min-width: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .sh *, .sh-card * { transition: none !important; animation: none !important; } }

@@ -20,16 +20,19 @@ function useSplit(cams: CameraInfo[]): [on: CameraInfo[], off: CameraInfo[]] {
 
 const STRIP = 8; // as many as anyone will swipe through
 
+/** The last answer, so a strip that opens again is right at once. */
+let lastFit = 0;
+
 /** How many 360 px tiles fit; the same sum as the room columns below it. */
 function useFit() {
   const ref = useRef<HTMLElement>(null);
-  const [fit, setFit] = useState(1);
+  const [fit, setFit] = useState(lastFit);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => { const n = Math.floor((el.clientWidth + 16) / 376); setFit(n < 2 ? STRIP : Math.min(4, n)); };
-    measure();
-    const ro = new ResizeObserver(measure);
+    const measure = (width: number) => { const n = Math.floor((width + 16) / 376); if (width) setFit((lastFit = n < 2 ? STRIP : Math.min(4, n))); };
+    if (!lastFit) measure(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => measure(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

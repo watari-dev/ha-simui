@@ -28,6 +28,8 @@
 .sh-card .sh-reading { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px 4px 18px; width: 100%; }
 .sh-reading > .simui-spark { width: 56px; height: 22px; color: var(--muted); }
 .sh-reading > :is(b, .simui-meter, svg) { flex: none; }
+/* The small lines stand in one column, whatever the length of the number after them. */
+.sh-reading > .simui-spark + b { min-width: 58px; text-align: right; }
 .sh-reading b.is-word { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: var(--muted); }
 .sh-reading.is-off { color: var(--muted); }
 .sh-card .sh-reading.is-hot b { color: var(--hot); }
@@ -51,7 +53,7 @@
 .simui-all { border-radius: 18px; margin: 0 7px 4px; padding-inline: 7px; background: var(--btn); }
 
 /* The quiet line under a list, also where a card stands outside Home's own page. */
-.sh-card .sh-quiet { display: block; width: 100%; margin: 0; padding: 5px 16px 9px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.sh-card .sh-quiet { display: block; width: 100%; margin: 0; padding: 5px 18px 9px; color: var(--muted); font-size: 13px; line-height: 1.35; }
 .sh-card .sh-quiet:only-child { padding-top: 9px; }
 .sh-card button.sh-quiet { position: relative; }
 .sh-card button.sh-quiet::before { content: ''; position: absolute; inset: -4px 0; }
@@ -124,7 +126,7 @@ button.simui-pill:focus-visible { outline: 2px solid var(--text); outline-offset
 /* ---- marks on a card while it is being edited ---- */
 .simui-cardgrid { position: relative; padding: 14px 0 40px; row-gap: 30px; }
 .simui-block.editing { min-height: 44px; border-radius: 26px; }
-.simui-block.editing.selected { outline: 2px solid var(--text); outline-offset: 4px; scroll-margin: 100px 0 60vh; }
+.simui-block.editing.selected { outline: 2px solid var(--text); outline-offset: 6px; scroll-margin: 100px 0 60vh; }
 .simui-block.is-lifted { opacity: 0.35; }
 .simui-card-body { min-height: 44px; }
 .simui-card-grab { position: absolute; inset: 0; z-index: 5; width: 100%; padding: 0; border: 0; border-radius: 26px; background: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -136,6 +138,10 @@ button.simui-pill:focus-visible { outline: 2px solid var(--text); outline-offset
 .simui-card-btn.grip { right: 100px; cursor: grab; touch-action: none; }
 .simui-card-btn.x { right: 12px; }
 .simui-card-btn.size { right: 56px; }
+/* On a card with a heading they sit on the heading's line, in place of its count or link. */
+.simui-block.editing:has(> .simui-card-body h3) > .simui-card-btn { top: -4px; width: 28px; height: 28px; box-shadow: none; }
+.simui-block.editing:has(> .simui-card-body h3) > .simui-card-btn::after { inset: -8px; }
+.simui-block.editing h3 > :not(b):last-child { visibility: hidden; }
 .simui-card-edge { position: absolute; z-index: 6; top: 24px; bottom: 24px; right: -11px; width: 14px; cursor: ew-resize; touch-action: none; }
 .simui-card-edge::after { content: ''; position: absolute; left: 5px; top: calc(50% - 18px); width: 4px; height: 36px; border-radius: 2px; background: var(--muted); opacity: 0; transition: opacity 0.12s; }
 @media (hover: hover) { .simui-block.editing:hover > .simui-card-edge::after { opacity: 0.6; } .simui-card-edge:hover::after { opacity: 1 !important; } }

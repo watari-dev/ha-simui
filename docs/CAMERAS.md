@@ -18,6 +18,8 @@ Home, a room page, Security and a camera card all use the same parts.
   motion and doorbell sensors on the same device.
 - An offline camera keeps its last picture for a minute, then becomes a line of text.
 
+On a phone held sideways the live view puts the picture on the left and everything else beside it.
+
 ## Still pictures (`still.ts`)
 
 Everywhere except the live view shows stills. One store per connection, so a camera shown twice is fetched once.

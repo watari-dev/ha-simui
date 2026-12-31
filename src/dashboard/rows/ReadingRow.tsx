@@ -10,7 +10,7 @@ import { Disc, Row } from '../../home/Row';
 import type { Line } from '../../home/model';
 import { isDead } from '../../home/status';
 import type { HassEntity } from '../../types';
-import { domainOf, friendly, relativeTime } from '../../util';
+import { domainOf, friendly, heldFor, relativeTime } from '../../util';
 import { fullness, isNumber, reading, urgency } from './words';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -38,7 +38,9 @@ export function ReadingRow({ line, e, points }: { line: Line; e: HassEntity; poi
       line={line}
       className={level > 1 ? 'is-hot' : ''}
       lead={<Disc on={false} label=""><Icon size={19} /></Disc>}
-      state={number ? level === 1 ? 'Battery low' : since && `Changed ${since}` : `${value}${since ? `, ${since}` : ''}`}
+      state={number ? level === 1 ? 'Battery low' : since && `Changed ${since}`
+        : domainOf(e.entity_id) !== 'binary_sensor' ? `${value}${since ? `, ${since}` : ''}`
+          : value === 'Fine' ? value : heldFor(value, e.last_changed)}
       control={number ? (
         <>
           {saysSomething(points, dc, e.attributes.unit_of_measurement) && <Spark points={points!} width={64} height={24} />}
@@ -52,7 +54,7 @@ export function ReadingRow({ line, e, points }: { line: Line; e: HassEntity; poi
 
 /** A sensor in a list of nothing but sensors: name, value, one short line high. */
 export function Reading({ id, name, points, onOpen }: {
-  id: string; name: (full: string) => string; points?: HistoryPoint[]; onOpen: () => void;
+  id: string; name: (full: string, deviceClass: unknown) => string; points?: HistoryPoint[]; onOpen: () => void;
 }) {
   const e = useEntity(id);
   if (!e) return null;
@@ -62,7 +64,7 @@ export function Reading({ id, name, points, onOpen }: {
   const plain = dead || domainOf(id) === 'binary_sensor';
   return (
     <button type="button" className={`sh-reading${dead ? ' is-off' : ''}${urgency(e) > 1 ? ' is-hot' : ''}`} onClick={onOpen} title={relativeTime(e.last_changed)}>
-      <span>{name(friendly(e))}</span>
+      <span>{name(friendly(e), e.attributes.device_class)}</span>
       {!dead && saysSomething(points, e.attributes.device_class, e.attributes.unit_of_measurement) && <Spark points={points!} width={56} height={22} />}
       {full !== null && <Meter value={full} />}
       <b className={plain ? 'is-word' : undefined}>{value}<small>{unit}</small></b>

@@ -4,7 +4,7 @@
 import type { Block, ChartSeries } from '../types';
 import type { HassEntity } from '../../types';
 import type { PresetContext, Surface } from './index';
-import { blockId, isHere, isPrimary } from './index';
+import { blockId, isHere, isPrimary, isSum } from './index';
 import { domainOf, friendly } from '../../util';
 
 const POWER_UNITS = new Set(['W', 'kW']);
@@ -62,6 +62,7 @@ export function buildPower(ctx: PresetContext): Surface {
   // Totals in kWh only ever go up, so they say nothing at a glance.
   const circuits = powerSensors
     .filter((e) => inWatts(e) && !taken.has(e.entity_id) && !NOT_A_USER.test(e.entity_id) && !/forecast|peak|average|estimate|max|limit|rated|capacity/i.test(`${e.entity_id} ${friendly(e)}`))
+    .filter((e, _, all) => !isSum(e) || all.every(isSum)) // a sum of circuits would count them twice
     .sort((a, b) => watts(b) - watts(a));
 
   const { solar, load, grid, battery, soc } = roles;

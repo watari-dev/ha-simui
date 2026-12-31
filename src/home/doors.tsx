@@ -13,7 +13,7 @@ import { useLineCall } from './useLine';
 
 const MOVING: Record<string, string> = { opening: 'Opening', closing: 'Closing' };
 
-export function GarageRow({ line, e, small, solo }: P) {
+export function GarageRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const moving = MOVING[e.state];
   // While it closes, the useful thing is to open it again.
@@ -23,8 +23,8 @@ export function GarageRow({ line, e, small, solo }: P) {
   return (
     <Row
       line={line}
-      className={`${e.state === 'open' && !line.quiet ? 'is-hot' : ''} ${solo ? 'is-solo' : small ? 'is-stacked' : ''}`}
-      lead={person ? <DoorPicture open={!shut} /> : <GaragePicture open={pos} big={solo} />}
+      className={e.state === 'open' && !line.quiet ? 'is-hot' : ''}
+      lead={person ? <DoorPicture open={!shut} /> : <GaragePicture open={pos} />}
       state={moving ?? (e.state === 'unknown' ? 'No report yet' : shut ? 'Closed' : pos < 100 ? `${Math.round(pos)}% open` : 'Open')}
       control={moving && supportsFeature(e, 8) ? (
         <button type="button" className="sh-pill" onClick={() => call('cover', 'stop_cover')}>

@@ -18,9 +18,17 @@ const VAGUE = /^(secondar(?:y|ies)(?: lights)?|lights?|all|main|)$/i;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tidy = (s: string) => s.replace(/\s{2,}/g, ' ').replace(/^[\s\-–:,']+|[\s\-–:,]+$/g, '');
 
+/** Built once per room: a home has thousands of names, and making a pattern costs more than using it. */
+const patterns = new Map<string, { front: RegExp; any: RegExp }>();
+function patternsOf(room: string) {
+  let p = patterns.get(room);
+  if (!p) patterns.set(room, (p = { front: new RegExp(`^${escape(room)}('s)?\\b`, 'i'), any: new RegExp(`\\b${escape(room)}\\b`, 'gi') }));
+  return p;
+}
+
 /** Drop the room name from the front of a device name ("Kitchen Downlights" → "Downlights"). */
 export function withoutRoom(name: string, room: string): string {
-  const cut = name.replace(new RegExp(`^${escape(room)}('s)?\\b`, 'i'), '');
+  const cut = name.replace(patternsOf(room).front, '');
   if (cut !== name) return tidy(cut);
   // "First Floor Stairs Lights" in the "First Floor Hallway": drop the two words they share.
   const n = name.split(' ');
@@ -39,7 +47,7 @@ export function lineName(name: string, room: string, fallback: string): string {
   const bare = tidy(n.replace(PLUMBING, ' '));
   if (bare) n = bare;
   // Some integrations send device and entity name together: "Awning Garden Awning".
-  n = tidy(n.replace(new RegExp(`\\b${escape(room)}\\b`, 'gi'), ' '));
+  n = tidy(n.replace(patternsOf(room).any, ' '));
   n = n.split(' ').filter((w, i, all) => all.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i).join(' ');
   if (!n || n.toLowerCase() === room.toLowerCase()) n = fallback;
   return n.charAt(0).toUpperCase() + n.slice(1);
@@ -59,6 +67,20 @@ export function stem(name: string, room: string): string {
       .replace(/\b(left|right|front|back|rear|top|bottom|north|south|east|west|centre|center|middle)\b/g, ' ')
       .replace(/#?\b\d+\b|\b[a-z]?\d+\b|\bx{0,2}l\b/g, ' '),
   ).replace(/s$/, '');
+}
+
+/**
+ * A sensor's name without the words for its wiring: "Front Door Contact Sensor" is the front
+ * door, and "QEMU Media (104) Health" is the machine called Media.
+ */
+export function plainName(name: string, deviceClass?: unknown): string {
+  let n = name
+    .replace(/^(?:qemu|lxc)\s+(.+?)(?:\s*\(\d+\))?(?:\s+(?:health|status|state|running))?$/i, '$1')
+    .replace(/\b((\w+) sensor) \2$/i, '$1') // "Sink Flood Sensor Flood"
+    .replace(/\b(\w+) \1$/i, '$1'); // "Porch Doorbell Doorbell"
+  if (/^(door|window|garage_door|opening)$/.test(String(deviceClass))) n = n.replace(/\s*\b(contact|position|open(ing)?)?\s*sensor$/i, '');
+  if (/^(power|energy)$/.test(String(deviceClass))) n = n.replace(/\s+(switch|gpo|outlet|plug|socket)(?=\s+(power|energy)\b)/i, '');
+  return tidy(n) || name;
 }
 
 /** What tells two of the same kind apart: "sonos 2" → "2". */

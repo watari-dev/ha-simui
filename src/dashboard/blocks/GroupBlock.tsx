@@ -28,6 +28,8 @@ const PAGE_NAMES: Record<string, string> = {
 export interface GroupOptions {
   /** Rows before "N more". */
   limit?: number;
+  /** `false`: short lines for every sensor, doors and motion too. */
+  lines?: false;
   /** Ask before turning one off. */
   careful?: boolean;
   /** `value`: the biggest number first, kept up to date. */

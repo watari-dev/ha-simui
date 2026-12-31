@@ -6,7 +6,7 @@ import { ContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { QuickControls, isControllable } from '../components/QuickControls';
 import { HomeActionsProvider, type HomeActions } from '../home/homeContext';
 import type { Line, LineKind } from '../home/model';
-import { withoutRoom } from '../home/names';
+import { plainName, withoutRoom } from '../home/names';
 import { Disc, Row } from '../home/Row';
 import { LineRow } from '../home/rows';
 import { isDead } from '../home/status';
@@ -92,7 +92,7 @@ export const EntityRow = memo(function EntityRow({ entityId, actions, name, head
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const full = name ?? (e ? friendly(e) : entityId);
-  const label = name || !heading ? full : withoutRoom(full, heading) || full;
+  const label = name ? full : plainName((heading && withoutRoom(full, heading)) || full, e?.attributes.device_class);
   const guarded = useGuarded(entityId);
   const kind = e ? homeKind(entityId, e, guarded) : null;
   const line = useMemo<Line>(() => ({ key: entityId, kind: kind ?? 'switch', name: label, ids: [entityId] }), [entityId, kind, label]);

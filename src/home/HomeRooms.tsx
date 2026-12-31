@@ -1,19 +1,25 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAggregate } from '../hass/context';
 import type { HomeFloor, HomeModel, HomeRoom, Line } from './model';
-import { isSmall, toColumns, toUnits } from './pack';
+import { toColumns } from './pack';
 import { LineRow } from './rows';
 import { RoomCard } from './RoomCard';
 import { markOf, offlineText, pickLines } from './status';
 
-/** How many card columns fit. Follows the panel's own width, not the window's. */
+/** The last answer, so a page that opens again is right at once. */
+let lastCount = 0;
+
+/** How many card columns fit: the panel's own width, not the window's. 0 until it has been measured. */
 export function useColumns() {
   const ref = useRef<HTMLDivElement>(null);
-  const [count, setCount] = useState(1);
-  useEffect(() => {
+  const [count, setCount] = useState(lastCount);
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setCount(Math.max(1, Math.min(4, Math.floor((e.contentRect.width + 16) / 376)))));
+    const fit = (width: number) => { if (width) setCount((lastCount = Math.max(1, Math.min(4, Math.floor((width + 16) / 376))))); };
+    // Asking makes the browser lay out the page there and then: only when there is nothing to go by.
+    if (!lastCount) fit(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => fit(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -45,26 +51,19 @@ export const HomeRooms = memo(function HomeRooms({ model, tab, only, quiet, onOp
     .filter((f) => !only || f.id === only)
     .map((f) => {
       const rooms = f.rooms.filter((r) => show.has(r.id));
-      const units = toUnits(rooms, tab);
-      return { f, rooms, units, span: Math.max(1, Math.min(count, units.length)) };
+      return { f, rooms, span: Math.max(1, Math.min(count, rooms.length)) };
     })
     .filter((x) => x.rooms.length || (x.f.climate.length > 0 && (!tab || tab === 'climate')));
 
   return (
-    <div ref={ref} className="sh-floors" style={{ '--n': count } as CSSProperties}>
-      {floors.map(({ f, units, span }) => (
+    <div ref={ref} className="sh-floors" style={{ '--n': count || 1 } as CSSProperties}>
+      {count > 0 && floors.map(({ f, rooms, span }) => (
         <section key={f.id ?? 'none'} className="sh-floor" style={{ gridColumn: `span ${span}` }}>
           {(f.name || model.floors.length > 1) && <FloorHead floor={f} climate={!tab || tab === 'climate'} />}
           <div className="sh-cols">
-            {toColumns(units, span, tab).map((units, i) => (
+            {toColumns(rooms, span, tab).map((column, i) => (
               <div key={i} className="sh-col">
-                {units.map((u) => (
-                  <div key={u[0].id} className={u.length > 1 ? 'sh-two' : undefined}>
-                    {u.map((r) => (
-                      <RoomCard key={r.id} room={r} tab={tab} small={u.length > 1 && isSmall(r, tab)} onOpen={() => onOpen(r.id)} onMenu={onMenu} />
-                    ))}
-                  </div>
-                ))}
+                {column.map((r) => <RoomCard key={r.id} room={r} tab={tab} onOpen={onOpen} onMenu={onMenu} />)}
               </div>
             ))}
           </div>

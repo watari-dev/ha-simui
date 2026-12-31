@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { MonitorPlay } from 'lucide-react';
 import type { ContextMenuItem } from '../components/ContextMenu';
 import { useEntityKeys, useHassSource } from '../hass/context';
 import type { Tab } from '../home/Header';
@@ -36,7 +35,7 @@ export function usePageTabs(model: HomeModel | null, page: string, own: ContextM
     more: [
       ...pages,
       ...own.map((item, i) => ({ ...item, separator: i === 0 && pages.length > 0 })),
-      { label: 'Wall tablet mode', icon: <MonitorPlay size={15} />, onClick: enter },
+      { label: 'Wall tablet mode', onClick: enter },
     ],
   };
 }

@@ -40,7 +40,7 @@ function Listed({ block, ids }: { block: Block; ids: string[] }) {
   const { tiles, options = {} } = block as { tiles?: Tiles; options?: GroupOptions };
   return (
     <Section title={block.title}>
-      <RowList ids={ids} tiles={tiles} heading={block.title} limit={options.limit} careful={options.careful} wide={block.span !== 1} empty="Nothing right now." />
+      <RowList ids={ids} tiles={tiles} heading={block.title} limit={options.limit} lines={options.lines} careful={options.careful} wide={block.span !== 1} empty="Nothing right now." />
     </Section>
   );
 }

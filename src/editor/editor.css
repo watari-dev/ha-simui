@@ -34,6 +34,14 @@
 .simui-coach { position: fixed; z-index: 45; left: 12px; right: 12px; bottom: calc(12px + var(--safe-bottom)); display: flex; align-items: center; gap: 14px; max-width: 460px; margin: 0 auto; padding: 14px 14px 14px 18px; border-radius: 22px; background: var(--surface-2); box-shadow: 0 14px 40px #0006; }
 .simui-coach p { flex: 1; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .simui-coach b { font-weight: 600; color: var(--text); }
+/* With room for the settings at the side, that place says so until a card is picked. */
+.simui-side { display: none; }
+@media (min-width: 1100px) {
+  .simui-coach { display: none; }
+  .simui-side { display: block; position: fixed; z-index: 40; top: calc(80px + var(--safe-top)); right: 24px; width: 340px; padding: 18px 20px 20px; border-radius: 26px; background: var(--surface); font-size: 14px; line-height: 1.45; pointer-events: none; }
+  .simui-side b { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+  .simui-side p { margin: 4px 0 0; color: var(--muted); }
+}
 
 /* ---- sheets that hold more than a few controls ---- */
 .simui-sheet:is(.is-wide, .is-picker) { height: min(92vh, 92dvh); }
@@ -51,6 +59,7 @@
 .simui-chips [aria-pressed='true'] { background: var(--btn); color: var(--text); font-weight: 600; }
 
 /* ---- gallery ---- */
+.simui-gal-card .sh-rail { flex-basis: 30%; }
 .simui-gal-group { margin-top: 18px; }
 .simui-gal-group h3, .simui-pickroom h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
 .simui-gal-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -99,7 +108,7 @@
 .simui-insp-body { flex: 1; min-height: 0; display: grid; align-content: start; gap: 18px; overflow-y: auto; overscroll-behavior: contain; padding: 6px 20px calc(20px + var(--safe-bottom)); }
 .simui-insp-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 720px) {
-  .simui-insp { left: auto; right: 16px; bottom: auto; top: calc(74px + var(--safe-top)); width: 340px; max-height: calc(100vh - 90px); border-radius: 26px; box-shadow: 0 16px 50px #0005; animation-name: simui-fade; animation-duration: 0.12s; }
+  .simui-insp { left: auto; right: 24px; bottom: auto; top: calc(80px + var(--safe-top)); width: 340px; max-height: calc(100vh - 96px); border-radius: 26px; box-shadow: 0 16px 50px #0005; animation-name: simui-fade; animation-duration: 0.12s; }
 }
 [data-theme='light'] .simui-insp { box-shadow: 0 10px 40px #15171a2e; }
 

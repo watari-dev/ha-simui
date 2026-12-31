@@ -1,9 +1,11 @@
 import { memo, useEffect, useMemo, useRef, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { GripVertical, MoveHorizontal, X } from 'lucide-react';
 import { useHassSource } from '../hass/context';
 import { BlockBody } from '../dashboard/BlockChrome';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { cardName } from './cardName';
+import { useOverlayRoot } from '../components/OverlayRoot';
 import { useReorder, type Reorder } from './drag/useReorder';
 import { useEditor } from './store';
 import type { BlockConfig, BlockSpan } from './types';
@@ -19,6 +21,7 @@ const spanClass = (s: BlockSpan) => ['', ' span-2', ' span-full'][sizeOf(s)];
 export function CardGrid({ blocks }: { blocks: BlockConfig[] }) {
   const editor = useEditor();
   const source = useHassSource();
+  const overlay = useOverlayRoot();
   const now = useRef(editor);
   now.current = editor;
   const drag = useReorder({
@@ -39,6 +42,15 @@ export function CardGrid({ blocks }: { blocks: BlockConfig[] }) {
           <EditCard key={b.id} block={b} name={cardName(b, source.getStates())} picked={picked === b.id} act={act} grip={drag.grip} body={drag.body} />
         ))}
       </div>
+      {!picked && blocks.length > 0 && (
+        createPortal(
+          <aside className="simui-overlay simui-side">
+            <b>Pick a card</b>
+            <p>Its settings open here. Drag a card to move it, or pull its right edge to make it wider.</p>
+          </aside>,
+          overlay ?? document.body,
+        )
+      )}
       {drag.said}
     </>
   );

@@ -71,7 +71,7 @@ export function canDim(e: HassEntity): boolean {
   return Array.isArray(modes) ? modes.some((m) => m !== 'onoff') : e.attributes.brightness != null || e.state !== 'on';
 }
 
-function LightRow({ line, e, small }: P) {
+function LightRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const [live, setLive] = useState<number | null>(null);
   const on = e.state === 'on';
@@ -86,14 +86,14 @@ function LightRow({ line, e, small }: P) {
   return (
     <Row
       line={line}
-      className={`${lit ? 'is-lit' : ''} ${small && dims ? 'is-stacked' : ''} ${color ? 'has-hue' : ''}`}
+      className={`${lit ? 'is-lit' : ''} ${color ? 'has-hue' : ''}`}
       style={{ '--lamp': lampColor(on ? e : undefined) } as CSSProperties}
       lead={<Disc on={lit} label={`${line.name} on or off`} onToggle={flip}><Icon {...ICON} /></Disc>}
       state={dims && (e.state !== 'unknown' || live !== null) ? percent(shown) : onOff(e)}
       control={dims
         ? <Rail value={level} label={`${line.name} brightness`} text={percent} onLive={setLive}
             onSet={(v) => (v > 0 ? call('light', 'turn_on', { brightness_pct: v }) : call('light', 'turn_off'))} />
-        : small ? null : <Toggle on={on} label={line.name} onToggle={flip} />}
+        : <Toggle on={on} label={line.name} onToggle={flip} />}
       below={color ? (
         <Rail
           hue
@@ -110,7 +110,7 @@ function LightRow({ line, e, small }: P) {
 const MOVING: Record<string, string> = { opening: 'Opening', closing: 'Closing' };
 const openText = (p: number) => (p >= 100 ? 'Open' : p <= 0 ? 'Closed' : `${Math.round(p)}% open`);
 
-function CoverRow({ line, e, small, solo }: P) {
+function CoverRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const [live, setLive] = useState<number | null>(null);
   const pos = Number(e.attributes.current_position ?? (e.state === 'closed' ? 0 : 100));
@@ -122,14 +122,14 @@ function CoverRow({ line, e, small, solo }: P) {
   // A blind may follow a tap on its picture. A window that opens should not.
   const picture = pane ? <span className="sh-pic"><PanePicture open={shown > 0} /></span> : (
     <button type="button" className="sh-pic" aria-label={`${line.name} open or close`} onClick={flip}>
-      <BlindPicture open={shown} sheer={sheer} big={solo} />
+      <BlindPicture open={shown} sheer={sheer} />
     </button>
   );
   const moving = MOVING[e.state];
   return (
     <Row
       line={line}
-      className={`is-lit is-plain ${small ? 'is-stacked' : ''} ${solo ? 'is-solo' : ''}`}
+      className="is-lit is-plain"
       lead={picture}
       state={live === null && moving ? moving : slides ? openText(shown) : e.state === 'unknown' ? 'No report yet' : prettyState(e.state)}
       control={slides ? (
@@ -149,7 +149,7 @@ function CoverRow({ line, e, small, solo }: P) {
   );
 }
 
-function FanRow({ line, e, small }: P) {
+function FanRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const [live, setLive] = useState<number | null>(null);
   const on = e.state === 'on';
@@ -160,19 +160,19 @@ function FanRow({ line, e, small }: P) {
   return (
     <Row
       line={line}
-      className={`is-plain ${shown > 0 ? 'is-lit' : ''} ${small && speeds ? 'is-stacked' : ''}`}
+      className={`is-plain ${shown > 0 ? 'is-lit' : ''}`}
       lead={<Disc on={shown > 0} label={`${line.name} on or off`} onToggle={flip}><FanPicture on={shown > 0} speed={speeds ? shown : undefined} /></Disc>}
       state={speeds && (e.state !== 'unknown' || live !== null) ? percent(shown) : onOff(e)}
       control={speeds
         ? <Rail value={level} label={`${line.name} speed`} text={percent} onLive={setLive}
             step={Number(e.attributes.percentage_step) || 5}
             onSet={(v) => (v > 0 ? call('fan', 'set_percentage', { percentage: v }) : call('fan', 'turn_off'))} />
-        : small ? null : <Toggle on={on} label={line.name} onToggle={flip} />}
+        : <Toggle on={on} label={line.name} onToggle={flip} />}
     />
   );
 }
 
-function SwitchRow({ line, e, small }: P) {
+function SwitchRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const domain = domainOf(e.entity_id); // switch or input_boolean: both answer to the same two commands
   const on = e.state === 'on';
@@ -183,9 +183,9 @@ function SwitchRow({ line, e, small }: P) {
     <Row
       line={line}
       className={on ? 'is-lit is-plain' : ''}
-      lead={<Disc on={on} label={`${line.name} on or off`} onToggle={small && !guarded ? flip : undefined}><Icon {...ICON} /></Disc>}
+      lead={<Disc on={on} label=""><Icon {...ICON} /></Disc>}
       state={onOff(e)}
-      control={guarded ? <SureButton label={on ? 'Turn off' : 'Turn on'} name={line.name} onSure={() => void flip()} /> : small ? null : <Toggle on={on} label={line.name} onToggle={flip} />}
+      control={guarded ? <SureButton label={on ? 'Turn off' : 'Turn on'} name={line.name} onSure={() => void flip()} /> : <Toggle on={on} label={line.name} onToggle={flip} />}
     />
   );
 }
@@ -229,14 +229,14 @@ function EnergyRow({ line }: P) {
   const bat = Number(useEntity(line.ids[2])?.state);
   const bits = [
     sun !== null && sun > 0.05 ? `${sun.toFixed(1)} kW from the sun` : '',
-    Number.isFinite(bat) && line.ids[2] ? `Battery ${Math.round(bat)}%` : '',
-  ].filter(Boolean);
+    Number.isFinite(bat) && line.ids[2] ? `battery ${Math.round(bat)}%` : '',
+  ].filter(Boolean).join(', ');
   return (
     <Row
       line={line}
       onOpen={goPower}
       lead={<Disc on={false} label=""><Zap {...ICON} /></Disc>}
-      state={bits.join(', ') || 'Using now'}
+      state={bits ? bits[0].toUpperCase() + bits.slice(1) : 'Using now'}
       control={<span className="sh-figure">{use === null ? '–' : use.toFixed(1)}<small> kW</small></span>}
     />
   );

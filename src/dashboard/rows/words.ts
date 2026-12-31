@@ -80,7 +80,7 @@ export function reading(e: HassEntity): { value: string; unit: string } {
   let unit = String(e.attributes.unit_of_measurement ?? '');
   if (unit === 'W' && Math.abs(n) >= 1000) { n /= 1000; unit = 'kW'; }
   const small = Math.abs(n) > 0 && Math.abs(n) < 1;
-  return { value: small ? String(Number(n.toFixed(2))) : formatNumber(n), unit: unit.startsWith('°') || unit === '%' || !unit ? unit : ` ${unit}` };
+  return { value: small ? String(Number(n.toFixed(2))) : Math.abs(n) >= 1000 ? Math.round(n).toLocaleString() : formatNumber(n), unit: unit.startsWith('°') || unit === '%' || !unit ? unit : ` ${unit}` };
 }
 
 /** How full something is, for processors, memory and disks. */

@@ -25,6 +25,7 @@
 .simui-app { overflow-x: clip; max-width: 1680px; margin: 0 auto; padding: 0 24px 48px; }
 .simui-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
 .simui-head { display: flex; align-items: center; gap: 14px; padding: 26px 0; }
+.simui-head.is-editing .simui-head-title { padding-left: 6px; }
 .simui-head-title { min-width: 0; font-size: 30px; line-height: 1.14; font-weight: 600; letter-spacing: -0.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .simui-head-glance { min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .simui-back { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--btn); color: var(--text); cursor: pointer; }
@@ -66,7 +67,7 @@
 }
 /* The dialog itself + the keyboard-active context-menu row. */
 .simui-sheet:focus-visible,
-.simui-ctxmenu:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.simui-ctxmenu:focus-visible { outline: none; }
 
 /* Honour the platform "reduce motion" preference. The project's own north star is
    "state changes appear, they don't animate" — the current

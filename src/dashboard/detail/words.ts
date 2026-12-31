@@ -25,7 +25,7 @@ const ALARM: Record<string, string> = {
   disarmed: 'Off', armed_home: 'On, home', armed_away: 'On, away', armed_night: 'On, night', armed_vacation: 'On, holiday',
   armed_custom_bypass: 'On, custom', triggered: 'Gone off', pending: 'About to go off', arming: 'Turning on', disarming: 'Turning off',
 };
-const PLAYER: Record<string, string> = { idle: 'Quiet', standby: 'Off', buffering: 'Loading' };
+const PLAYER: Record<string, string> = { idle: 'Not playing', standby: 'Off', buffering: 'Loading' };
 const ROBOT: Record<string, string> = { docked: 'On its dock', returning: 'Going back', idle: 'Waiting', error: 'Needs help' };
 export const MODE: Record<string, string> = { off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Heat or cool', auto: 'Auto', dry: 'Dry', fan_only: 'Fan' };
 export const DOING: Record<string, string> = {

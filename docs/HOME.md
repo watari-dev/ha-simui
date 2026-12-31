@@ -12,9 +12,11 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 - `model.ts` builds the whole home as data. It runs again only when an entity is added, removed, renamed or moved to
   another room, or a group gets other members. Values are not in it: each row subscribes to its own entity.
 - A **line** is one thing a person would name: "Bedside Lamps", not two bulbs. `curate.ts` prefers a group made in
-  Home Assistant, then merges numbered twins ("Lamp", "Lamp 2"). `names.ts` drops the room's name from a device's name.
+  Home Assistant, then merges numbered twins ("Lamp", "Lamp 2"). `names.ts` drops the room's name from a device's name, and words for
+  its wiring ("Contact Sensor").
 - One speaker known to two integrations is one line. The row follows whichever copy is playing.
 - `status.ts` decides what shows (`pickLines`) and writes the headline.
+- Two sensors on one door are one line. A sensor on a door that also has a lock is called "Front Door sensor".
 - `pack.ts` puts rooms into columns. It ignores current state, so cards do not jump about.
 - A climate named after a floor sits beside the floor's name. The alarm, energy, whole-home heating and a running
   dryer go in the card at the top.

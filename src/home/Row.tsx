@@ -7,6 +7,7 @@ import { useHold } from './useLine';
 export function Row({ line, lead, name, state, control, below, className = '', style, onOpen }: {
   line: Line;
   lead: ReactNode;
+  /** A song title. Unlike the device's own name it stays on one line, so the card keeps its height. */
   name?: string;
   state: ReactNode;
   control?: ReactNode;
@@ -25,7 +26,7 @@ export function Row({ line, lead, name, state, control, below, className = '', s
         className="sh-tt"
         onClick={onOpen ?? (() => open(line))}
       >
-        <b>{name ?? line.name}</b>
+        <b className={name ? undefined : 'is-name'}>{name ?? line.name}</b>
         <span>{state}</span>
       </button>
       {control}

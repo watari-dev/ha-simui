@@ -19,7 +19,7 @@ import { useEntity } from '../hass/context';
 import { lazyPart } from '../lazyPart';
 import { friendly } from '../util';
 import { useAreas } from './areas';
-import { withoutRoom } from '../home/names';
+import { plainName, withoutRoom } from '../home/names';
 
 const later = {
   room: () => import('./RoomView'), category: () => import('./CategoryView'),
@@ -118,7 +118,9 @@ function SheetHost({ entityId, onClose }: { entityId: string | null; onClose: ()
   const set = entityId ? parseSet(entityId) : null;
   const room = entityId ? areas?.[set?.ids[0] ?? entityId]?.areaName : undefined;
   const full = entityId ? set?.name ?? (entity ? friendly(entity) : entityId) : undefined;
-  const title = full && room ? withoutRoom(full, room) || full : full;
+  const short = full && room ? withoutRoom(full, room) || full : full;
+  // The same name as on the line that opened it.
+  const title = short && entity ? (entityId!.startsWith('lock.') ? short.replace(/(?<=.)\s+lock$/i, '') : plainName(short, entity.attributes.device_class)) : short;
   // By presence, not by state: the picture changes its token every few minutes.
   const there = entityId?.startsWith('camera.') && !!entity;
   const camera = useMemo(() => (there && entity ? cameras?.find((c) => c.id === entityId) ?? loneCamera(entity) : null), [cameras, entityId, there]); // eslint-disable-line react-hooks/exhaustive-deps

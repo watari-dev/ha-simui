@@ -3,7 +3,7 @@ import { useAggregate, useHassSource } from '../hass/context';
 import { useHistory, type HistoryWindow } from '../hass/history';
 import { drawable } from '../components/spark';
 import { Near } from '../components/Near';
-import { withoutRoom } from '../home/names';
+import { plainName, withoutRoom } from '../home/names';
 import type { TileConfig } from '../editor/types';
 import { domainOf } from '../util';
 import { EntityRow } from './EntityRow';
@@ -28,7 +28,7 @@ export function Section({ title, aside, bare, children }: { title?: string; asid
 
 /** "57 of 60 running", next to a heading. */
 export function CountOn({ ids, word }: { ids: string[]; word: string }) {
-  const n = useAggregate((s) => ids.reduce((k, id) => k + (s[id]?.state === 'on' ? 1 : 0), 0), ids);
+  const n = useAggregate((s) => ids.reduce((k, id) => k + (s[id]?.state === (s[id]?.attributes.device_class === 'problem' ? 'off' : 'on') ? 1 : 0), 0), ids);
   return <>{n} of {ids.length} {word}</>;
 }
 
@@ -43,7 +43,7 @@ export interface RowListProps {
   volume?: boolean;
   /** Side by side when the card is wide. */
   wide?: boolean;
-  /** Full lines even when they are all sensors. */
+  /** Full lines even when they are all sensors, or short ones even when they are all doors and motion. */
   lines?: boolean;
   empty?: string;
 }
@@ -58,7 +58,9 @@ export function RowList({ ids, tiles, heading, limit = CHUNK, careful, volume, w
   // Never "1 more": the line would take the room of the thing it hides.
   const shown = ids.length <= limit + extra + 1 ? ids : ids.slice(0, limit + extra);
   const left = ids.length - shown.length;
-  const readings = !lines && ids.every(isSensor) && ids.some((id) => domainOf(id) === 'sensor');
+  const readings = !lines && ids.every(isSensor) && (lines === false || ids.some((id) => domainOf(id) === 'sensor'));
+  const kinds = new Set(readings && ids.length > 1 ? ids.map((id) => source.getStates()[id]?.attributes.device_class) : []);
+  const same = kinds.size === 1 && (kinds.has('power') || kinds.has('temperature')); // the unit beside it says which
 
   // One request for the whole list. Only kinds where a line can say something.
   const key = shown.join();
@@ -80,7 +82,11 @@ export function RowList({ ids, tiles, heading, limit = CHUNK, careful, volume, w
       <Reading
         key={id}
         id={id}
-        name={(full) => tile?.name ?? ((heading && withoutRoom(full, heading)) || full)}
+        name={(full, dc) => {
+          if (tile?.name) return tile.name;
+          const n = plainName((heading && withoutRoom(full, heading)) || full, dc);
+          return same ? n.replace(/\s+(power|temperature)$/i, '') || n : n;
+        }}
         points={history[id]}
         onOpen={() => run(tap ?? { action: 'more-info' }, id)}
       />

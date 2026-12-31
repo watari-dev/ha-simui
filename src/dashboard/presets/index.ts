@@ -33,6 +33,9 @@ export type { AreaMap, RegistryMeta } from '../areas';
 /** The shared curation gate (TODO Tier A) — re-exported so builders can curate directly. */
 export { isPrimaryEntity, isPrimary } from '../areas';
 
+/** A sensor somebody made out of others: "All windows". */
+export const isSum = (e: HassEntity): boolean => Array.isArray(e.attributes.entity_id) && e.attributes.entity_id.length > 1;
+
 /** One pill in a surface's top chrome (FRAMEWORK.md §6). Pure data; the strip renderer owns subscriptions. */
 export type StripPill =
   | { kind: 'count'; icon: string; label: string; source: ListSource; accent?: ColorToken; path?: string; zeroText?: string }

@@ -18,38 +18,17 @@ export function steadyLines(room: HomeRoom, tab: string | null): Line[] {
 /** One camera picture sits on top of the card, on Home only. */
 const hasPicture = (room: HomeRoom, tab: string | null) => !tab && room.cameras.some((c) => !c.hidden);
 
-const FITS_SMALL = new Set(['light', 'cover', 'garage', 'fan', 'media', 'contact']);
-
-/** Two rooms with little in them share one row. */
-export function isSmall(room: HomeRoom, tab: string | null): boolean {
-  const l = steadyLines(room, tab);
-  return !hasPicture(room, tab) && l.length <= 2 && l.every((x) => FITS_SMALL.has(x.kind));
-}
-
-export type Unit = HomeRoom[]; // one room, or two small ones side by side
-
-export function toUnits(rooms: HomeRoom[], tab: string | null): Unit[] {
-  const units: Unit[] = [];
-  let waiting: Unit | null = null;
-  for (const r of rooms) {
-    if (!isSmall(r, tab)) { units.push([r]); continue; }
-    if (waiting) { waiting.push(r); waiting = null; } else { waiting = [r]; units.push(waiting); }
-  }
-  return units;
-}
-
-const height = (u: Unit, tab: string | null) => {
-  const n = Math.max(...u.map((r) => Math.min(tab ? 99 : 7, steadyLines(r, tab).length)), 1);
-  return 78 + n * (u.length > 1 ? 80 : 58) + (hasPicture(u[0], tab) ? 230 : 0);
-};
+/** About how tall a room's card is, heading included. */
+const height = (r: HomeRoom, tab: string | null) =>
+  78 + Math.max(1, Math.min(tab ? 99 : 7, steadyLines(r, tab).length)) * 58 + (hasPicture(r, tab) ? 230 : 0);
 
 /** Fill the shortest column next, keeping the rooms in order. */
-export function toColumns(units: Unit[], count: number, tab: string | null): Unit[][] {
-  const cols = Array.from({ length: Math.max(1, count) }, () => ({ h: 0, units: [] as Unit[] }));
-  for (const u of units) {
+export function toColumns(rooms: HomeRoom[], count: number, tab: string | null): HomeRoom[][] {
+  const cols = Array.from({ length: Math.max(1, count) }, () => ({ h: 0, rooms: [] as HomeRoom[] }));
+  for (const r of rooms) {
     const c = cols.reduce((a, b) => (b.h < a.h - 8 ? b : a));
-    c.units.push(u);
-    c.h += height(u, tab);
+    c.rooms.push(r);
+    c.h += height(r, tab);
   }
-  return cols.map((c) => c.units);
+  return cols.map((c) => c.rooms);
 }

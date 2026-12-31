@@ -8,7 +8,7 @@ import { useLineCall } from './useLine';
 
 const FEAT = { PAUSE: 1, NEXT: 32, ON: 128, OFF: 256, PLAY: 16384 };
 
-export function MediaRow({ line, e, small }: { line: Line; e: HassEntity; small?: boolean }) {
+export function MediaRow({ line, e }: { line: Line; e: HassEntity }) {
   const call = useLineCall(line.ids);
   const [broken, setBroken] = useState<string | null>(null);
   const a = e.attributes;
@@ -19,23 +19,25 @@ export function MediaRow({ line, e, small }: { line: Line; e: HassEntity; small?
   const pic = a.entity_picture as string | undefined;
   const canPlay = supportsFeature(e, FEAT.PLAY) || supportsFeature(e, FEAT.PAUSE);
   const playPause = () => call('media_player', 'media_play_pause');
-  const pauseIcon = playing ? <Pause size={17} fill="currentColor" strokeWidth={0} /> : <Play size={17} fill="currentColor" strokeWidth={0} />;
+  const play = canPlay && (
+    <button type="button" className="sh-rb" aria-label={`${playing ? 'Pause' : 'Play'} ${line.name}`} onClick={playPause}>
+      {playing ? <Pause size={17} fill="currentColor" strokeWidth={0} /> : <Play size={17} fill="currentColor" strokeWidth={0} />}
+    </button>
+  );
+  const Icon = tv ? Tv : Speaker;
 
   if (loaded) {
     return (
       <Row
         line={line}
         name={title}
-        className="is-media"
         state={String(a.media_artist ?? a.media_series_title ?? a.app_name ?? line.name)}
-        lead={small
-          ? <button type="button" className="sh-disc" disabled={!canPlay} aria-label={`${playing ? 'Pause' : 'Play'} ${line.name}`} onClick={playPause}>{pauseIcon}</button>
-          : pic && broken !== pic
-            ? <img className="sh-art" src={pic} alt="" onError={() => setBroken(pic)} />
-            : <Disc on={false} label="">{tv ? <Tv size={19} /> : <Speaker size={19} />}</Disc>}
-        control={small ? null : (
+        lead={pic && broken !== pic
+          ? <img className="sh-art" src={pic} alt="" onError={() => setBroken(pic)} />
+          : <Disc on={false} label=""><Icon size={19} /></Disc>}
+        control={(
           <div className="sh-pair">
-            {canPlay && <button type="button" className="sh-rb" aria-label={`${playing ? 'Pause' : 'Play'} ${line.name}`} onClick={playPause}>{pauseIcon}</button>}
+            {play}
             {supportsFeature(e, FEAT.NEXT) && (
               <button type="button" className="sh-rb" aria-label={`Next on ${line.name}`} onClick={() => call('media_player', 'media_next_track')}>
                 <SkipForward size={16} fill="currentColor" />
@@ -56,21 +58,19 @@ export function MediaRow({ line, e, small }: { line: Line; e: HassEntity; small?
       <Row
         line={line}
         className={off ? '' : 'is-lit is-plain'}
-        lead={<Disc on={!off} label={`${line.name} on or off`} onToggle={power ? flip : undefined}>{tv ? <Tv size={19} /> : <Speaker size={19} />}</Disc>}
+        lead={<Disc on={!off} label={`${line.name} on or off`} onToggle={power ? flip : undefined}><Icon size={19} /></Disc>}
         state={off ? 'Off' : String(a.source ?? a.app_name ?? 'On')}
-        control={power && !small ? <Toggle on={!off} label={line.name} onToggle={flip} /> : null}
+        control={power ? <Toggle on={!off} label={line.name} onToggle={flip} /> : null}
       />
     );
   }
-  // A quiet speaker: one button that carries on with whatever played last.
+  // A silent speaker: one button that carries on with whatever played last.
   return (
     <Row
       line={line}
-      className="is-media"
-      lead={canPlay
-        ? <button type="button" className="sh-disc" aria-label={`${playing ? 'Pause' : 'Play'} ${line.name}`} onClick={playPause}>{pauseIcon}</button>
-        : <Disc on={false} label=""><Speaker size={19} /></Disc>}
-      state={playing ? 'Playing' : e.state === 'idle' || e.state === 'on' ? 'Quiet' : prettyState(e.state)}
+      lead={<Disc on={false} label=""><Icon size={19} /></Disc>}
+      state={playing ? 'Playing' : e.state === 'idle' || e.state === 'on' ? 'Not playing' : prettyState(e.state)}
+      control={play || null}
     />
   );
 }

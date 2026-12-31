@@ -1,6 +1,7 @@
 import type { HassEntity } from '../../types';
 import { RangeChart } from '../../components/RangeChart';
 import { useHassSource } from '../../hass/context';
+import { friendly } from '../../util';
 import { Body, Headline } from './parts';
 import { HistoryPane } from './HistoryPane';
 import { DoorScene } from './scenes';
@@ -28,12 +29,13 @@ export function BinaryDetail({ e }: { e: HassEntity }) {
   const live = !!useHassSource().connection;
   const kind = String(e.attributes.device_class ?? '');
   const open = e.state === 'on';
+  const pane = kind === 'window' || (kind === 'door' && /slid/i.test(friendly(e)));
   return (
     <Body e={e} more={{ noHistory: true }}>
       <Headline e={e} />
-      {!isGone(e) && kind === 'door' && <DoorScene open={open} />}
+      {!isGone(e) && kind === 'door' && !pane && <DoorScene open={open} />}
       {!isGone(e) && kind === 'garage_door' && <span className="sd-scene is-garage" aria-hidden><i style={{ transform: `translateY(-${open ? 86 : 0}%)` }} /></span>}
-      {!isGone(e) && kind === 'window' && <span className="sd-scene is-glass" aria-hidden><i style={{ transform: `translateX(${open ? 46 : 0}%)` }} /></span>}
+      {!isGone(e) && pane && <span className="sd-scene is-glass" aria-hidden><i style={{ transform: `translateX(${open ? 46 : 0}%)` }} /></span>}
       {live && <HistoryPane e={e} />}
     </Body>
   );

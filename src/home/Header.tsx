@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Ellipsis, Menu, Moon, Sun, Wind,
 } from 'lucide-react';
@@ -6,6 +6,7 @@ import { useAggregate, useEntity } from '../hass/context';
 import { ContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { prettyState } from '../util';
 import type { HomeModel } from './model';
+import { SideScroll } from './SideScroll';
 import { headline } from './status';
 import { useTheme } from './theme';
 
@@ -62,23 +63,6 @@ export function Header({ model, title, tabs, tab, more, onTab }: {
   const { dark, toggle } = useTheme();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const shut = useRef(false);
-  // On a phone the tabs scroll: fade the edge while there is more, and keep the open one in view.
-  const strip = useRef<HTMLDivElement>(null);
-  const [rest, setRest] = useState(false);
-  const measure = () => {
-    const el = strip.current;
-    if (el) setRest(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  };
-  useEffect(() => {
-    const el = strip.current;
-    if (!el) return;
-    const at = el.querySelector<HTMLElement>('[aria-current]');
-    if (at) el.scrollLeft = at.offsetLeft - el.offsetLeft - (el.clientWidth - at.offsetWidth) / 2;
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [tab, tabs.length]);
   return (
     <header className="sh-top">
       <div className="sh-bar">
@@ -93,11 +77,11 @@ export function Header({ model, title, tabs, tab, more, onTab }: {
       </div>
       {title ?? <Say model={model} />}
       <nav className="sh-tabs" aria-label="Pages">
-        <div ref={strip} className={rest ? 'has-more' : undefined} onScroll={measure}>
+        <SideScroll at={`${tab} ${tabs.length}`}>
           {tabs.map((t) => (
             <button key={t.id} type="button" aria-current={t.id === tab ? 'page' : undefined} onClick={() => onTab(t.id)}>{t.name}</button>
           ))}
-        </div>
+        </SideScroll>
         <button
           type="button"
           className="sh-rb"

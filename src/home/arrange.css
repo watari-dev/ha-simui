@@ -4,7 +4,7 @@
 .sh-edit { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
 .sh-edit section { display: grid; gap: 10px; margin-top: 12px; }
 .sh-arrtop { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 8px; margin: 0 -6px; padding: calc(10px + var(--safe-top)) 6px 10px; background: var(--bg); color: var(--text); }
-.sh-arrtop .sh-say { flex: 1; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-arrtop .sh-say { flex: 1; min-width: 0; padding: 0 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-arrtop .sh-rb:disabled { opacity: 0.35; cursor: default; }
 .sh .sh-arrhint { margin: 0 6px; color: var(--muted); font-size: 14px; line-height: 1.45; }
 

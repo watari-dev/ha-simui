@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Pencil, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { CardGrid } from '../editor/CardGrid';
 import { EditorToolbar, EmptyState } from '../editor/chrome';
 import { useHassSource, useEntityKeys } from '../hass/context';
@@ -9,6 +9,7 @@ import '../home/home.css';
 import { useAreas, useRegistry } from './areas';
 import { BlockGrid } from './BlockGrid';
 import { pageName, usePageTabs } from './pageTabs';
+import { tabBlocks } from './presets/fromHome';
 import { getPreset, type Surface } from './presets/index';
 import { buildScenes } from './presets/scenes';
 import { useDashboard } from './store';
@@ -22,6 +23,9 @@ const EMPTY: Record<string, string> = {
   server: 'No servers yet. Add one in Home Assistant and it shows here.',
 };
 
+/** Tabs that start their own page from the lines they had. Security has a ready-made page of its own. */
+const AS_ON_HOME = new Set(['lights', 'climate', 'media']);
+
 /**
  * Energy, Sensors, Scenes, System, and any tab somebody customised. The page is made fresh
  * from what the home has. Editing keeps a copy of it, and "Reset" goes back to the fresh one.
@@ -33,14 +37,16 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
   const registry = useRegistry();
   const model = useHomeModel();
   const { config, goHome, openCategory } = useDashboard();
-  const ready = !!areas && !!registry;
+  const ready = !!areas && !!registry && !!model;
 
   // Made again only when devices come or go. Every block follows its own values.
   const surface = useMemo<Surface>(() => {
     if (!ready) return { blocks: [] };
     const ctx = { states: source.getStates(), areas, registry };
-    return categoryId === 'scenes' ? buildScenes(ctx) : getPreset(categoryId)?.build(ctx) ?? { blocks: [] };
-  }, [categoryId, keys, areas, registry]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (categoryId === 'scenes') return buildScenes(ctx);
+    const made = getPreset(categoryId)?.build(ctx) ?? { blocks: [] };
+    return AS_ON_HOME.has(categoryId) ? { ...made, blocks: tabBlocks(model, categoryId) } : made;
+  }, [categoryId, keys, areas, registry, model]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const override = config?.overrides?.[`category:${categoryId}`];
   const { blocks, active, onEditToggle, onReset, openGallery, openTemplates } = useEditableSurface({
@@ -48,7 +54,7 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
     surfaceBlocks: surface.blocks,
     override: override?.blocks,
   });
-  const { tabs, more } = usePageTabs(model, categoryId, [{ label: 'Customise this page', icon: <Pencil size={15} />, onClick: onEditToggle }]);
+  const { tabs, more } = usePageTabs(model, categoryId, [{ label: 'Customise this page', onClick: onEditToggle }]);
   const name = pageName(categoryId);
 
   // Opened from "Customise this page": go straight to editing, once the home is known.

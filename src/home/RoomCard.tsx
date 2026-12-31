@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useAggregate } from '../hass/context';
 import { RoomCameras } from '../camera';
@@ -22,11 +22,10 @@ export function RoomTemp({ ids }: { ids: string[] }) {
   return t === '' ? null : <span>{t}°</span>;
 }
 
-export function RoomCard({ room, tab, small, onOpen, onMenu }: {
+export const RoomCard = memo(function RoomCard({ room, tab, onOpen, onMenu }: {
   room: HomeRoom;
   tab: string | null;
-  small?: boolean;
-  onOpen: () => void;
+  onOpen: (roomId: string) => void;
   onMenu: (x: number, y: number, line: Line, room: HomeRoom) => void;
 }) {
   const base = useHomeActions();
@@ -41,23 +40,21 @@ export function RoomCard({ room, tab, small, onOpen, onMenu }: {
   const lineOf = (id: string) => room.lines.find((l) => l.key === id)!;
   const openCamera = (id: string) => base.open(lineOf(id));
   const cameraMenu = (x: number, y: number, id: string) => onMenu(x, y, lineOf(id), room);
-  const only = shown.lines.length === 1 && !shown.offline.length ? shown.lines[0] : null;
-  const solo = !!small && !!only && (only.kind === 'garage' || only.kind === 'cover');
 
   return (
     <section className="sh-room">
       <h3>
-        <button type="button" onClick={onOpen}><b>{room.name}</b><ChevronRight size={15} aria-hidden /></button>
-        <RoomTemp ids={room.temperatures} />
+        <button type="button" onClick={() => onOpen(room.id)}><b>{room.name}</b><ChevronRight size={15} aria-hidden /></button>
+        {(!tab || tab === 'climate') && <RoomTemp ids={room.temperatures} />}
       </h3>
-      <div className={`sh-card${small ? ' is-small' : ''}`}>
+      <div className="sh-card">
         {!tab && <RoomCameras cameras={room.cameras} onOpen={openCamera} onMenu={cameraMenu} />}
         <HomeActionsProvider value={actions}>
-          {shown.lines.map((l) => <LineRow key={l.key} line={l} small={small} solo={solo} />)}
+          {shown.lines.map((l) => <LineRow key={l.key} line={l} />)}
         </HomeActionsProvider>
         {shown.offline.length > 0 && <p className="sh-quiet">{offlineText(shown.offline)}</p>}
-        {shown.more > 0 && <button type="button" className="sh-quiet" onClick={onOpen}>{shown.more} more</button>}
+        {shown.more > 0 && <button type="button" className="sh-quiet" onClick={() => onOpen(room.id)}>{shown.more} more</button>}
       </div>
     </section>
   );
-}
+});
