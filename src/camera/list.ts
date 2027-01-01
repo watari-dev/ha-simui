@@ -22,14 +22,25 @@ export interface CameraInfo {
   /** Entities on the same device that tell about movement, and about the bell. */
   motion: string[];
   ring: string[];
+  /** Another lens of a doorbell already here: the one that looks at parcels. Only in the live view. */
+  second?: boolean;
   /** Locks in the same room, for the live view. */
   locks: Line[];
 }
 
 /** Integrations offer one lens several times over: "High resolution channel", "Fluent". */
 const QUALITY = /\b(high|medium|low|main|sub|fluent|balanced|clear|hd|sd|resolution|quality|stream|channel)\b/gi;
+const EXTRA = /package|parcel/i;
 const CAMERA = /\s*\bcam(era)?\b\s*$/i;
 const BELL = /doorbell|\bding\b|visitor|\bring(ing)?\b/i;
+const sayings = (e: HassEntity) => friendly(e).toLowerCase().split(/\s+/);
+/** How many words every name on a device starts with: "Front Door Doorbell is dark" is only dark. */
+function shared(es: HassEntity[]): number {
+  const all = es.map(sayings);
+  let n = 0;
+  while (all.length > 1 && all.every((w) => w[n] !== undefined && w[n] === all[0][n])) n++;
+  return n;
+}
 
 /** `cameras` are the ones worth showing. Order: as in the rooms, then the rest. */
 export function camerasOf(
@@ -46,8 +57,9 @@ export function camerasOf(
   const order = [...roomOf.keys()];
   const rank = (id: string) => (order.indexOf(id) + 9999) % 9999;
   const seen = new Set<string>();
+  const bells = new Set<string>();
 
-  return [...cameras].sort((a, b) => rank(a.entity_id) - rank(b.entity_id)).flatMap((e): CameraInfo[] => {
+  return [...cameras].sort((a, b) => rank(a.entity_id) - rank(b.entity_id) || Number(EXTRA.test(friendly(a))) - Number(EXTRA.test(friendly(b)))).flatMap((e): CameraInfo[] => {
     const id = e.entity_id;
     const device = deviceOf.get(id);
     if (device) {
@@ -59,16 +71,23 @@ export function camerasOf(
     const near = (device && mates.get(device)) || [];
     const kind = (x: HassEntity) => String(x.attributes.device_class ?? '');
     const sensor = (x: HassEntity) => ['binary_sensor', 'event'].includes(domainOf(x.entity_id));
-    const ring = near.filter((x) => sensor(x) && (kind(x) === 'doorbell' || BELL.test(`${x.entity_id} ${friendly(x)}`.replace(friendly(e), '')) && !/motion|occupancy/.test(kind(x))));
-    const motion = near.filter((x) => sensor(x) && !ring.includes(x) && /^(motion|occupancy)$/.test(kind(x)));
+    const sensors = near.filter(sensor);
+    const same = shared(sensors);
+    const sure = sensors.filter((x) => kind(x) === 'doorbell');
+    const ring = sure.length ? sure : sensors.filter((x) => !/motion|occupancy/.test(kind(x)) && BELL.test(sayings(x).slice(same).join(' ')));
+    const motion = sensors.filter((x) => !ring.includes(x) && /^(motion|occupancy)$/.test(kind(x)));
+    const doorbell = ring.length > 0 || /doorbell/i.test(friendly(e));
+    const second = !!device && bells.has(device);
+    if (device && doorbell) bells.add(device);
     return [{
       id,
       name: own[id] || friendly(e).replace(CAMERA, '') || friendly(e),
       short: own[id] ? own[id] : room ? lineName(friendly(e), room.name, 'Camera').replace(CAMERA, '') || 'Camera' : friendly(e),
       room: room?.name ?? null,
       roomId: room?.id ?? null,
-      hidden: !!room && (room.hidden || room.hiddenLines.includes(id)),
-      doorbell: ring.length > 0 || /doorbell/i.test(friendly(e)),
+      hidden: second || (!!room && (room.hidden || room.hiddenLines.includes(id))),
+      doorbell,
+      ...(second && { second }),
       motion: motion.map((x) => x.entity_id),
       ring: ring.map((x) => x.entity_id),
       locks: room?.lines.filter((l) => l.kind === 'lock').slice(0, 2) ?? [],

@@ -174,11 +174,16 @@ function PageBody({ route, customising, onCustomise }: { route: Route; customisi
 /** The single native-Sheet host. Tap → more-info opens it. */
 function SheetHost({ entityId, onClose }: { entityId: string | null; onClose: () => void }) {
   const { openSheet } = useDashboard();
-  const cameras = useHomeModel()?.cameras;
+  const home = useHomeModel();
+  const cameras = home?.cameras;
+  // The box on the wall has a name of its own, and hangs in some hallway. This is the whole home's.
+  const unit = entityId ? home?.house.find((l) => l.zones && (l.ids[0] === entityId || l.zones.includes(entityId))) : undefined;
   const entity = useEntity(entityId ?? '');
   const areas = useAreas();
   const set = entityId ? parseSet(entityId) : null;
-  const room = entityId ? areas?.[set?.ids[0] ?? entityId]?.areaName : undefined;
+  // Sensors from all over the home are in no one room.
+  const rooms = new Set((set?.ids ?? (entityId ? [entityId] : [])).map((id) => areas?.[id]?.areaName).filter(Boolean));
+  const room = rooms.size === 1 ? [...rooms][0] : undefined;
   const full = entityId ? set?.name ?? (entity ? friendly(entity) : entityId) : undefined;
   const short = full && room ? withoutRoom(full, room) || full : full;
   // The same name as on the line that opened it.
@@ -197,7 +202,7 @@ function SheetHost({ entityId, onClose }: { entityId: string | null; onClose: ()
     );
   }
   return (
-    <Sheet open={!!entityId} title={title} subtitle={room === title ? undefined : room} onClose={onClose}>
+    <Sheet open={!!entityId} title={unit?.name ?? title} subtitle={unit ? 'Whole home' : room === title ? undefined : room} onClose={onClose}>
       {entityId && <Suspense fallback={null}><DetailContent entityId={entityId} /></Suspense>}
     </Sheet>
   );

@@ -7,6 +7,7 @@ import { useAct } from '../../components/useAct';
 import { CoverScene } from './scenes';
 import { Body, Headline, Line, Slider } from './parts';
 import { useGuarded } from '../rows/useGuarded';
+import { useGuesses } from '../../home/useGuesses';
 import { can, isGone, stateWords } from './words';
 
 const FEAT = { OPEN: 1, CLOSE: 2, POSITION: 4, STOP: 8, OPEN_TILT: 16, CLOSE_TILT: 32, STOP_TILT: 64, TILT: 128 };
@@ -25,16 +26,17 @@ export function CoverDetail({ e, ids }: { e: HassEntity; ids?: string[] }) {
   const care = useGuarded(ids ?? e.entity_id);
   const open = live ?? pos ?? (shut ? 0 : 100);
   // Not known, or a motor that cannot report: offer both ways.
-  const unsure = e.state === 'unknown' || e.attributes.assumed_state === true;
-  const words = live !== null ? openWords(live) : moving || isGone(e) || pos === null || e.state === 'unknown' ? stateWords(e) : openWords(pos);
+  const guessed = useGuesses(ids ?? [e.entity_id]);
+  const unsure = e.state === 'unknown' || guessed;
+  const words = guessed && !moving && !isGone(e) ? 'Open or shut' : live !== null ? openWords(live) : moving || isGone(e) || pos === null || e.state === 'unknown' ? stateWords(e) : openWords(pos);
   const send = (what: 'open' | 'close' | 'stop') => act(`${domain}.${what}_${valve ? 'valve' : 'cover'}`);
   const move = (p: number) => act(`${domain}.set_${valve ? 'valve' : 'cover'}_position`, { position: p });
-  const slides = can(e, FEAT.POSITION) && pos !== null;
+  const slides = can(e, FEAT.POSITION) && pos !== null && !guessed;
 
   return (
     <Body e={e} problem={problem} more={{ omit: OMIT, noHistory: !!ids, noChanges: !!ids }}>
-      <Headline e={e} words={words} />
-      {!isGone(e) && !valve && <CoverScene e={e} open={open} />}
+      <Headline e={e} words={words} sub={guessed ? 'Its motor does not say which' : undefined} />
+      {!isGone(e) && !valve && !guessed && <CoverScene e={e} open={open} />}
       {!isGone(e) && (care
         ? <Careful e={e} slides={slides} pos={pos} shut={shut} moving={moving} unsure={unsure} onLive={setLive} send={send} move={move} />
         : (
@@ -47,7 +49,7 @@ export function CoverDetail({ e, ids }: { e: HassEntity; ids?: string[] }) {
             </div>
           </>
         ))}
-      {!isGone(e) && !valve && <Tilt e={e} act={act} />}
+      {!isGone(e) && !valve && !guessed && !/blackout|roller|curtain|awning|sheer/i.test(String(e.attributes.friendly_name ?? '')) && <Tilt e={e} act={act} />}
     </Body>
   );
 }

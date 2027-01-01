@@ -26,6 +26,8 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
   const [minK, maxK] = kelvinOf(e);
   const effects = on && Array.isArray(e.attributes.effect_list) ? (e.attributes.effect_list as string[]) : [];
   const effect = e.attributes.effect as string | undefined;
+  // A white lamp reports a colour as well, and a coloured one a warmth. Only one of them is what you see.
+  const tinted = !showing && (hue?.[1] ?? 0) > 5;
   const words = isGone(e) || !dims ? stateWords(e) : shown > 0 ? `${shown}%` : 'Off';
 
   return (
@@ -55,7 +57,7 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
           min={minK}
           max={maxK}
           step={50}
-          text={warmthOf}
+          text={showing ? warmthOf : () => ''}
           lamp={showing ? lampColor(e) : 'var(--plain)'}
           onSet={(k) => act('light.turn_on', { color_temp_kelvin: k })}
         />
@@ -67,12 +69,12 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
           look="hue"
           value={hue?.[0] ?? 0}
           max={359}
-          text={hueName}
-          onSet={(h) => act('light.turn_on', { hs_color: [h, Math.max(60, Math.round(hue?.[1] ?? 0))] })}
+          text={tinted ? hueName : () => ''}
+          onSet={(h) => act('light.turn_on', { hs_color: [h, tinted ? Math.max(20, Math.round(hue?.[1] ?? 0)) : 80] })}
         />
       )}
-      {/* A lamp with colour but no white setting would otherwise have no way back to white. */}
-      {on && color && !white && (
+      {/* Pale colours, and the way back for a lamp with no white setting. */}
+      {on && color && (tinted || !white) && (
         <Slider
           name="Strength of colour"
           label="Strength of colour"

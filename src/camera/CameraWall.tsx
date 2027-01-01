@@ -106,7 +106,7 @@ export const BigCamera = ({ cam, onOpen, onMenu }: { cam: CameraInfo; onOpen: ()
 
 /** Security: every camera. The ones out of reach are lines under the pictures. */
 export function CameraWall({ cameras, onOpen, onMenu }: { cameras: CameraInfo[]; onOpen: Open; onMenu?: Menu }) {
-  const [on, off] = useSplit(cameras);
+  const [on, off] = useSplit(useMemo(() => cameras.filter((c) => !c.second), [cameras]));
   if (!on.length && !off.length) return null;
   return (
     <section className="sh-cams" aria-label="Cameras">

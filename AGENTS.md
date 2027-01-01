@@ -11,13 +11,13 @@ one test case. So every surface has to:
 - start from good automatic defaults, and show more only when asked (glance, tweak, deep edit);
 - look right with 3 lights or 280, and never list every entity in the home.
 
-## Where things stand (31 December 2026)
+## Where things stand (1 January 2027)
 
 - The redesign the owner approved is released as 0.5.0. The approved picture is
   [`docs/design/home-mock.html`](docs/design/home-mock.html).
 - [`docs/DESIGN_PRINCIPLES.md`](docs/DESIGN_PRINCIPLES.md) holds the look, and the ideas that were turned down. Read it
   before any UI work.
-- The last stable release is 0.7.1.
+- The last stable release is 0.8.0.
 
 ## Fixed decisions
 
@@ -97,6 +97,9 @@ dark and a light theme, with a device that is unavailable. Say which of these yo
   Subscribe to one entity with `useEntity`, and memoise lists on `useEntityKeys`.
 - **Pages wait, ready to open** (`src/dashboard/ReadyPages.tsx`). Nothing on a page may listen to the address or measure itself while
   it waits, and no changing React context may stand around the pages. Read Speed in [`docs/HOME.md`](docs/HOME.md) first.
+- **An entity is not what its name says.** One machine can be several entities, some brands make up a state, and a call can do more than
+  its name. Read the integration's code first, and keep the rules in `src/home/kin.ts` ("One machine" in [`docs/HOME.md`](docs/HOME.md)).
+- **Never sound safer than you know.** "Unlocked" is not "open", a camera that hears an alarm is no smoke sensor, and unknown is not shut.
 - **Saved dashboards must keep loading.** Keep the storage key `simui:dashboard:v2`, make new fields
   optional, and read [`docs/EDITOR.md`](docs/EDITOR.md) before changing the config version.
 - **A release has three version numbers**: `package.json`, `custom_components/simui/manifest.json` and the

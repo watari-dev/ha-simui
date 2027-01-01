@@ -1,6 +1,6 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAggregate } from '../hass/context';
-import type { HomeFloor, HomeModel, HomeRoom, Line } from './model';
+import { watched, type HomeFloor, type HomeModel, type HomeRoom, type Line } from './model';
 import { landing } from '../dashboard/navigation';
 import { Turn } from '../components/Turn';
 import { aboveFold, cardHeight, toColumns } from './pack';
@@ -50,7 +50,7 @@ export const HomeRooms = memo(function HomeRooms({ model, tab, only, quiet, onOp
 }) {
   const [ref, count] = useColumns();
   const all = useMemo(() => model.floors.flatMap((f) => f.rooms).filter((r) => (tab || !r.hidden) && !r.aside && r.lines.length), [model, tab]);
-  const ids = useMemo(() => all.flatMap((r) => r.lines.flatMap((l) => l.ids)), [all]);
+  const ids = useMemo(() => all.flatMap((r) => r.lines.flatMap(watched)), [all]);
   // Which rooms have anything to say right now: one string, so a change of value alone does nothing.
   const visible = useAggregate((s) => all.map((r) => {
     const lines = r.lines.filter((l) => !r.hiddenLines.includes(l.key));
@@ -113,9 +113,9 @@ function FloorHead({ floor, climate }: { floor: HomeFloor; climate: boolean }) {
 }
 
 /** Things that belong to nobody's room: the alarm, energy, a running dryer. */
-export const HouseStrip = memo(function HouseStrip({ lines, tab }: { lines: Line[]; tab: string | null }) {
+export const HouseStrip = memo(function HouseStrip({ lines, tab, children }: { lines: Line[]; tab: string | null; children?: ReactNode }) {
   const [all, setAll] = useState(false);
-  const ids = useMemo(() => lines.flatMap((l) => l.ids), [lines]);
+  const ids = useMemo(() => lines.flatMap(watched), [lines]);
   const marks = useAggregate((s) => lines.map((l) => markOf(l, s)).join(''), ids);
   // A tab was given its own lines already, and shows every one of them.
   const { lines: shown, offline, more } = useMemo(() => {
@@ -124,10 +124,11 @@ export const HouseStrip = memo(function HouseStrip({ lines, tab }: { lines: Line
     const gone = new Set(p.offline);
     return { lines: lines.filter((l, i) => marks[i] !== 'o' && (l.kind !== 'appliance' || marks[i] === 'a')), offline: [...gone], more: 0 };
   }, [lines, marks, tab, all]);
-  if (!shown.length && !offline.length) return null;
+  if (!shown.length && !offline.length && !children) return null;
   return (
     <div className={`sh-card sh-house${shown.length === 4 && !offline.length && !more ? ' is-four' : ''}`}>
       {shown.map((l) => <LineRow key={l.key} line={l} />)}
+      {children}
       {offline.length > 0 && <p className="sh-quiet">{offlineText(offline)}</p>}
       {more > 0 && <button type="button" className="sh-quiet" onClick={() => setAll(true)}>{more} more</button>}
     </div>

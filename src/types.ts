@@ -33,6 +33,8 @@ export interface HassSource {
   registry?: RawRegistry;
   /** What a device did, for a source without a connection (the sample home). Never set in a real home. */
   past?: (entityId: string, from: number, to: number) => { t: number; state: string }[];
+  /** Whether a script needs to be told something before it can run. */
+  asks?: (scriptId: string) => boolean;
   /** Whether Home Assistant is in dark mode. Absent ⇒ ask the browser. */
   isDark?: () => boolean;
 }

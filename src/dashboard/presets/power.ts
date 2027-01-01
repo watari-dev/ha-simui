@@ -24,7 +24,7 @@ const inWatts = (e: HassEntity) =>
 const word = (w: string) => new RegExp(`(^|[._ ])(${w})([._ ]|$)`, 'i');
 const SUN = 'solar|pv|photovoltaic';
 /** Where power comes from, and sums: never a thing that uses it. */
-const NOT_A_USER = word(`${SUN}|production|generation|inverter|grid|mains|utility|battery|powerwall|import|export|total|whole_home|site`);
+const NOT_A_USER = word(`${SUN}|production|generation|inverter|grid|mains|utility|battery|powerwall|import|export|total|whole_home|site|other|untracked|unmeasured|unmetered|remaining`);
 const METERED = word('gpo|plug|outlet|socket|switch|circuit|lights?|switches');
 
 export interface EnergyRoles { load?: HassEntity; solar?: HassEntity; grid?: HassEntity; battery?: HassEntity; soc?: HassEntity }

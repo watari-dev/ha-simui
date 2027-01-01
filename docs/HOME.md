@@ -16,10 +16,27 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
   its wiring ("Contact Sensor").
 - One speaker known to two integrations is one line. The row follows whichever copy is playing.
 - `status.ts` decides what shows (`pickLines`) and writes the headline.
-- Two sensors on one door are one line. A sensor on a door that also has a lock is called "Front Door sensor".
+- Two sensors on one door are one line. A sensor on a door that also has a lock is part of the lock's line (`door`): it reads
+  "Open" when the door stands open, whatever the bolt says.
 - `pack.ts` puts rooms into columns. It ignores current state, so cards do not jump about.
 - A climate named after a floor sits beside the floor's name on the Climate page.
-- A lock whose device also has a GPS tracker is a car. It does not count as a door of the house.
+- A lock or a window whose device also has a GPS tracker is a car. It does not count as part of the house.
+- **Several entities can be one machine** (`kin.ts`). See the next part.
+
+## One machine, several entities
+
+Home Assistant shows each part of a machine by itself, and some parts do something else than they say. `kin.ts` puts them together
+again from the device registry. Rows, sheets and cards all ask it (`kinFor`).
+
+- **A fan that also heats** is a fan line with `heater`. The brands that call plain blowing "cool" say Fan here. Setting a
+  temperature can switch the heater on, so the temperature shows only while it heats.
+- **An air conditioner with vents** is one line for the whole home, with a button for each zone (`ac.ts`, `AcRow.tsx`). A zone is a
+  vent, not a machine. A zone pressed while the unit is off runs the unit for that zone alone. Closing the last open one stops the
+  unit, so it never blows against closed vents. A room shows the vent that serves it, by its area or its floor's name.
+- **Blinds that never answer** say "50%" for ever. They get Open, Stop and Close, and "Position unknown". Add a brand to
+  `NEVER_SAYS` in `kin.ts` only after reading its integration's code.
+- Nothing is guessed from a name when the registry can tell. Before you add a rule, read what the integration really does with
+  each command.
 
 ## Getting around
 
@@ -32,7 +49,8 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 | Up to 640px | A bar at the bottom: Home, three kinds, More (`BottomBar.tsx`), and the rooms as tiles |
 
 - The list and the tiles keep Home Assistant's floors and the owner's order. **What is on never moves a room.**
-- `Find.tsx` finds rooms, pages and devices (`search.ts` has the rules). `/` goes to it from any page, except on a wall
+- Places with nothing to press (a cupboard with a thermometer) and devices in no room wait behind "3 more places" at the end of the list.
+- `Find.tsx` finds rooms, pages, devices, scenes, scripts and helpers (`search.ts` has the rules), also by maker or by a word like "aircon". `/` goes to it from any page, except on a wall
   tablet.
 - `navigation.ts` keeps the place in the address. A sheet, More, Find and editing are each one step, so Back
   closes them. Home comes back at the height it was left.
@@ -45,6 +63,11 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 - **Any other home** (`Glance.tsx`): doors, one camera, what is running and up to four scenes; lights by room, climate, sound, and
   energy when there is space. It is meant to fit one laptop screen, so the camera takes what is left and a low window gets a
   line less of everything, and two scenes.
+- **Doors** are the front door and the garage, always in the same place. Another lock that is open joins them. Doors with only a
+  sensor are one line: "Open: Bedroom and Garden". A home without locks shows its open doors as lines.
+- **The headline** goes: danger, a lock, a garage door, then what is locked. An open patio door is in the quieter second line, unless the
+  alarm is on, nobody is home, or the home has no locks.
+- On a phone the air conditioner comes right after the doors, before the rooms.
 - A door that was just shut, and a room that just went dark, stay for a minute (`useLinger.ts`). A line must not
   vanish from under a finger.
 - After **All off**, Undo brings back exactly the lights it turned off. It is there for eight seconds. A room's own switch brings back the last ones that shone
@@ -56,8 +79,14 @@ Home Assistant's registries + entity list → model.ts → floors → rooms → 
 
 `now.ts` has all the rules and sentences for this, without React, so they can be tested as plain functions.
 
-A room's page has its sections always in the same order. Devices in no room are at the end of the list, or behind one link at the
-bottom.
+A room's page has its sections always in the same order. Readings are one of each kind, the room's own first (`readings.ts`). The rest, and the
+sockets of hubs and bridges, are behind one line under them.
+
+- Security has the alarm, then water, smoke and gas in one line each (`safety.tsx`), the doors (`SecurityDoors.tsx`), then the cameras. Shut doors are
+  behind one line.
+- Many cameras can hear the beep of a smoke alarm. That is a line of its own, "None heard, 3 cameras listening" (`watch.heard`). It never
+  counts as a smoke or gas sensor: a home could think it has one.
+- `folded` in `now.ts` says what a device page keeps behind a line at its end: wiring on Switches, exhaust fans on Climate.
 
 - Under the rooms, the Climate tab has "Rooms today" and the Security tab "Doors and windows, last 24 hours"
   (`src/graphs/HomeGraphs.tsx`, loaded when they come near the screen). They follow the chosen floor.
@@ -109,6 +138,9 @@ relay called "Relay 4" is not caught.
 
 ## Never say it is safe when nobody knows
 
-`unknown` reads "No report yet" and `unavailable` reads "Offline". The headline says "Everything is locked" only when
-every lock says locked and every door closed, hidden ones too. "Every light is off" and "Every room is dark" follow the same
+`unknown` reads "No report yet" and `unavailable` reads "Offline". The headline says "the rest is shut" only when
+every lock says locked and every door closed, hidden ones too. It says "locked" only of what has a lock. "Every light is off" and "Every room is dark" follow the same
 rule.
+
+A time since Home Assistant started is no time at all: everything in it "changes" in those minutes. `noteStart` in `util.ts` finds
+them, and the words then say "Open" and not "Open for 7 hours".

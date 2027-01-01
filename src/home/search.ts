@@ -8,10 +8,14 @@ export type Found =
   | { kind: 'page'; key: string; name: string; note: string; id: string }
   | { kind: 'device'; key: string; name: string; note: string; line: Line };
 
-const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
+const plain = (s: string) => s.toLowerCase().replace(/\ba\/c\b/g, 'ac').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
 const wordsIn = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 const MOST = 12;
+
+/** What people call a thing when they look for it. */
+const SAID: Partial<Record<Line['kind'], string>> = { cover: 'blind curtain shade', climate: 'heating thermostat', media: 'music speaker', garage: 'garage gate', contact: 'sensor' };
+const alsoCalled = (l: Line) => [l.maker, SAID[l.kind], l.heater && 'heater heating', l.zones && 'ac aircon air conditioner conditioning cooling'].filter(Boolean).join(' ');
 
 interface Entry { f: Found; own: string[]; all: string[]; group: number }
 /** The words of every name, looked up once for a home: a letter typed must not do it again. */
@@ -26,12 +30,13 @@ export function entriesOf(model: HomeModel, pages: { id: string; name: string }[
     for (const r of f.rooms) {
       if (!r.lines.length && !r.sensors.length) continue;
       put({ kind: 'room', key: r.id, name: r.name, note: f.name ?? 'Room', id: r.id }, 0);
-      for (const l of r.lines) put({ kind: 'device', key: `${r.id} ${l.key}`, name: l.name, note: r.name, line: l }, 20, r.name);
+      for (const l of r.lines) put({ kind: 'device', key: `${r.id} ${l.key}`, name: l.name, note: r.name, line: l }, 20, `${r.name} ${alsoCalled(l)}`);
     }
-    for (const l of f.climate) put({ kind: 'device', key: l.key, name: l.name, note: f.name ?? '', line: l }, 20, f.name ?? '');
+    for (const l of f.climate) put({ kind: 'device', key: l.key, name: l.name, note: f.name ?? '', line: l }, 20, `${f.name ?? ''} ${alsoCalled(l)}`);
   }
   for (const p of pages) put({ kind: 'page', key: p.id, name: p.name, note: 'Page', id: p.id }, 10);
-  for (const l of model.house) put({ kind: 'device', key: l.key, name: l.name, note: 'Whole home', line: l }, 20);
+  for (const l of model.house) put({ kind: 'device', key: l.key, name: l.name, note: 'Whole home', line: l }, 20, alsoCalled(l));
+  for (const t of model.tools) put({ kind: 'device', key: t.line.key, name: t.line.name, note: t.note, line: t.line }, 30);
   kept.set(model, { pages, entries });
   return entries;
 }
@@ -46,7 +51,7 @@ export function find(model: HomeModel, pages: { id: string; name: string }[], ty
     return own[0]?.startsWith(want[0]) ? 0 : want.some((w) => own.some((x) => x.startsWith(w))) ? 1 : 2;
   };
   const out: { f: Found; at: number }[] = [];
-  for (const e of entriesOf(model, pages)) { const r = rank(e); if (r < 9) out.push({ f: e.f, at: e.group + r }); }
+  for (const e of entriesOf(model, pages)) { const r = rank(e); if (r < 9) out.push({ f: e.f, at: (r === 3 ? 100 : e.group) + r }); }
   // Sorting keeps the order of the home among equals.
   return out.sort((a, b) => a.at - b.at).slice(0, MOST).map((x) => x.f);
 }

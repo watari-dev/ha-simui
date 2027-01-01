@@ -5,10 +5,12 @@ import { useDashboard } from '../dashboard/store';
 import { stateWords } from '../dashboard/detail/words';
 import { isGuarded } from '../dashboard/rows/guard';
 import { domainOf, friendly } from '../util';
+import { beepOf, earOf, hazardOf, spotOf } from './hazard';
 import { HomeActionsProvider, type HomeActions } from './homeContext';
 import type { Line, LineKind } from './model';
 import { Disc, Row } from './Row';
 import { LineRow } from './rows';
+import { useHomeModel } from './useHomeModel';
 import './home.css';
 
 const KIND: Record<string, LineKind> = {
@@ -34,11 +36,17 @@ export function shortNames(names: string[]): string[] {
 /** The devices behind a group, each with its own control. */
 export function Members({ ids }: { ids: string[] }) {
   const source = useHassSource();
+  const home = useHomeModel();
   const { openSheet } = useDashboard();
   const lines = useMemo(() => {
     const states = source.getStates();
-    const here = ids.filter((id) => states[id]);
-    const names = shortNames(here.map((id) => friendly(states[id])));
+    const found = ids.filter((id) => states[id]);
+    // Water and smoke: only the places, and the one that found something first.
+    const danger = found.length > 0 && found.every((id) => hazardOf(states[id]) !== 'Danger');
+    const here = danger ? [...found].sort((a, b) => Number(states[b].state === 'on') - Number(states[a].state === 'on')) : found;
+    const heard = home?.watch.heard ?? [];
+    const names = here.length && here.every((id) => heard.includes(id)) ? here.map((id) => `${earOf(states[id])}, ${beepOf(states[id]).toLowerCase()}`)
+      : danger ? here.map((id) => spotOf(states[id]) || friendly(states[id])) : shortNames(here.map((id) => friendly(states[id])));
     return here.map((id, i): Line => {
       // A garage door in a group keeps its careful control.
       const kind = domainOf(id) === 'cover' && isGuarded(id, states) ? 'garage' : KIND[domainOf(id)];
@@ -50,14 +58,14 @@ export function Members({ ids }: { ids: string[] }) {
   return (
     <HomeActionsProvider value={actions}>
       <section className="sh sd-members" aria-label="Each one">
-        {lines.map((l) => (l.quiet ? <PlainRow key={l.key} line={l} /> : <LineRow key={l.key} line={l} />))}
+        {lines.map((l) => (l.quiet ? <PlainRow key={l.key} line={l} ear={home?.watch.heard.includes(l.ids[0])} /> : <LineRow key={l.key} line={l} />))}
       </section>
     </HomeActionsProvider>
   );
 }
 
-function PlainRow({ line }: { line: Line }) {
+function PlainRow({ line, ear }: { line: Line; ear?: boolean }) {
   const e = useEntity(line.ids[0]);
   if (!e) return null;
-  return <Row line={line} lead={<Disc on={false} label=""><CircleDot size={19} /></Disc>} state={stateWords(e)} />;
+  return <Row line={line} lead={<Disc on={false} label=""><CircleDot size={19} /></Disc>} state={ear && /^(on|off)$/.test(e.state) ? (e.state === 'on' ? 'Alarm heard' : 'Nothing heard') : stateWords(e)} />;
 }

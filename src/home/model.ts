@@ -9,12 +9,16 @@ import { heuristicAreas, isPrimaryEntity } from '../dashboard/areas';
 import { energyRoles } from '../dashboard/presets/power';
 import type { Room } from '../dashboard/types';
 import { feedsSomething, isWayIn, membersOf } from '../dashboard/rows/guard';
-import { byText, domainOf, friendly } from '../util';
+import { byText, domainOf, friendly, noteStart } from '../util';
 import { camerasOf, type CameraInfo } from '../camera/list';
 import { atOnce } from '../inSteps';
 import { arranged } from './arranged';
+import { zoneName } from './ac';
 import { curate, leavesOf } from './curate';
+import { isBeep } from './hazard';
+import { guesses, kinOf, NO_KIN, type Kin } from './kin';
 import { isStatusLight, lineName, stem, whichOne, withoutRoom } from './names';
+import { DEVICE_TEMP, ofRoom, readingsOf } from './readings';
 
 export type LineKind =
   | 'light' | 'climate' | 'air' | 'lock' | 'contact' | 'cover' | 'garage' | 'fan' | 'robot' | 'valve' | 'switch' | 'media' | 'camera'
@@ -27,7 +31,22 @@ export interface Line {
   ids: string[];
   /** Kept off Home, but listed on the room's own page and under Switches. */
   quiet?: boolean;
+  /** A fan that also heats: its thermostat. */
+  heater?: string;
+  /** An air conditioner with vents of its own: their thermostats. */
+  zones?: string[];
+  /** One such vent: the air conditioner it belongs to. */
+  ac?: string;
+  /** Who made it: for the find box. */
+  maker?: string;
+  /** A lock with a sensor on its door. */
+  door?: string[];
+  /** A blind whose motor never says where it is. */
+  blindly?: boolean;
 }
+
+/** Every entity a line speaks for. `ids` are the ones a plain command goes to. */
+export const watched = (l: Line): string[] => (l.heater || l.zones || l.ac || l.door ? [...l.ids, ...(l.zones ?? []), ...(l.door ?? []), ...[l.heater, l.ac].filter((x) => x !== undefined)] : l.ids);
 
 export interface HomeRoom {
   id: string; // the dashboard config's room id
@@ -36,11 +55,14 @@ export interface HomeRoom {
   lines: Line[];
   /** Candidate room temperatures, best first. */
   temperatures: string[];
-  /** Ordinary readings, for the room page. */
+  /** For the room page: the best reading of each kind, and the ones that say the same again. */
   sensors: string[];
+  spare?: string[];
   hidden: boolean;
   hiddenLines: string[];
   cameras: CameraInfo[];
+  /** The vent of the home's air conditioner that serves this room. Shown on the room's own page. */
+  vent?: Line;
   /** Devices without a room, in a home that uses rooms: one quiet link, not a card. */
   aside?: boolean;
 }
@@ -48,6 +70,7 @@ export interface HomeRoom {
 export interface HomeFloor {
   id: string | null;
   name: string | null;
+  /** Units that serve the floor and nothing else. Vents of one big unit are part of that unit. */
   climate: Line[];
   rooms: HomeRoom[];
 }
@@ -60,14 +83,17 @@ export interface HomeModel {
   cameras: CameraInfo[];
   weather: string | null;
   /** Entities whose state can become the headline. */
-  watch: { smoke: string[]; water: string[]; alarms: string[]; batteries: string[] };
+  /** `heard`: cameras that listen for the beep of a smoke alarm. They are no smoke sensors. */
+  watch: { smoke: string[]; heard: string[]; water: string[]; alarms: string[]; batteries: string[]; people: string[] };
+  /** Scenes, scripts and helpers. On no page about devices, but the find box knows them. */
+  tools: { line: Line; note: string }[];
 }
 
 /** Which kinds each tab shows. `rooms` shows everything the room cap allows. */
 export const TABS: Record<string, LineKind[]> = {
   lights: ['light'],
   climate: ['climate', 'air', 'fan'],
-  blinds: ['cover', 'garage'],
+  blinds: ['cover'],
   media: ['media'],
   security: ['lock', 'garage', 'contact'], // cameras have their own wall there
   switches: ['switch', 'valve', 'robot'],
@@ -116,7 +142,7 @@ function players(list: HassEntity[], room: string): Line[] {
  * a device's own settings: a fan that also exposes "Night mode" as a switch.
  */
 export function roomLines(
-  entities: HassEntity[], room: string, states: HassEntities, deviceOf: (id: string) => string | null = () => null,
+  entities: HassEntity[], room: string, states: HassEntities, deviceOf: (id: string) => string | null = () => null, kin: Kin = NO_KIN,
 ): Line[] {
   const groups = new Map<string, HassEntity[]>();
   for (const e of entities) { const d = domainOf(e.entity_id); const g = groups.get(d); if (g) g.push(e); else groups.set(d, [e]); }
@@ -133,15 +159,19 @@ export function roomLines(
   for (const e of garage) {
     // "All covers", blinds and a garage door together: careful, and off Home. Each one is there by itself.
     const mixed = membersOf(e).some((id) => states[id] && !isWayIn(states[id], states));
-    lines.push({ ...single('garage', e, room, 'Door'), ...(mixed && { quiet: true }) });
+    const l = single('garage', e, room, 'Door');
+    const name = l.name === 'Door' && /garage/i.test(`${e.attributes.device_class} ${friendly(e)}`) ? 'Garage Door' : l.name;
+    lines.push({ ...l, name, ...(mixed && { quiet: true }) });
   }
   const blinds = covers.filter((e) => !garage.includes(e));
   const word = blinds.every((e) => /window|awning/.test(String(e.attributes.device_class ?? ''))) ? 'Window' : 'Blinds';
-  lines.push(...curate(blinds, states, room, word).map((c) => ({ ...c, kind: 'cover' as const })));
+  lines.push(...curate(blinds, states, room, word).map((c) => ({ ...c, kind: 'cover' as const, ...(c.ids.every((id) => guesses(id, states, kin)) && { blindly: true }) })));
 
-  for (const e of of('climate')) lines.push(single('climate', e, room, 'Heating'));
+  // The heater of a fan that is here too is on the fan's line.
+  const fans = new Set(of('fan').map((e) => e.entity_id));
+  for (const e of of('climate')) if (!fans.has(kin.fanOf.get(e.entity_id) ?? '')) lines.push(single('climate', e, room, 'Heating'));
   for (const e of of('lock')) lines.push(lockLine(e, room));
-  for (const e of of('fan')) lines.push(single('fan', e, room, 'Fan'));
+  for (const e of of('fan')) { const heater = kin.heaterOf.get(e.entity_id); lines.push({ ...single('fan', e, room, 'Fan'), ...(heater && { heater }) }); }
   for (const e of of('humidifier')) lines.push(single('air', e, room, 'Humidifier'));
   for (const e of of('water_heater')) lines.push(single('air', e, room, 'Hot water'));
   for (const e of of('vacuum')) lines.push(single('robot', e, room, 'Vacuum'));
@@ -165,9 +195,11 @@ export function roomLines(
     if (twin) { twin.ids.push(e.entity_id); continue; }
     contacts.set(name, { ...l, name });
   }
-  // Beside a lock of the same name it would read as the same line twice.
-  const locks = new Set(lines.filter((l) => l.kind === 'lock').map((l) => l.name));
-  lines.push(...[...contacts.values()].map((l) => (locks.has(l.name) ? { ...l, name: `${l.name} sensor` } : l)));
+  // The sensor on a door with a lock is that door: one line, which knows both.
+  for (const l of contacts.values()) {
+    const lock = lines.find((x) => x.kind === 'lock' && x.name === l.name);
+    if (lock) lock.door = l.ids; else lines.push(l);
+  }
 
   // A plug that powers something already listed is that thing's plumbing.
   const flat = (n: string) => stem(n, room).replace(/ /g, '');
@@ -198,17 +230,11 @@ export function roomLines(
   return lines.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 
-const DEVICE_TEMP = /device_temp|cpu|gpu|chip|disk|nvme|board|switch|_ups|poe|fridge|freezer|oven|supply|return|water|battery|floor_temp|feels|dew/i;
-
 function temperatureCandidates(entities: HassEntity[], room: string, chosen?: string | null): string[] {
   const temps = entities.filter(
     (e) => domainOf(e.entity_id) === 'sensor' && e.attributes.device_class === 'temperature' && !DEVICE_TEMP.test(e.entity_id),
   );
-  const score = (e: HassEntity) => {
-    const n = lineName(friendly(e), room, '');
-    return /average/i.test(n) ? 0 : /^temperature$/i.test(n) ? 1 : 2;
-  };
-  temps.sort((a, b) => score(a) - score(b));
+  temps.sort((a, b) => ofRoom(a, room) - ofRoom(b, room));
   const climates = entities.filter((e) => domainOf(e.entity_id) === 'climate');
   return [...new Set([...(chosen ? [chosen] : []), ...temps.map((e) => e.entity_id), ...climates.map((e) => e.entity_id)])];
 }
@@ -234,9 +260,14 @@ function applianceLines(primary: HassEntity[]): Line[] {
   return [...found.values()];
 }
 
-const READING = new Set(['temperature', 'humidity', 'illuminance', 'carbon_dioxide', 'pm25', 'pm10', 'aqi', 'volatile_organic_compounds', 'power', 'moisture', 'pressure']);
-
 const GUARDS = new Set(['door', 'window', 'garage_door', 'opening', 'motion', 'occupancy', 'presence', 'smoke', 'carbon_monoxide', 'gas', 'moisture', 'vibration']);
+
+/** Rooms a floor's vent is not for, or that nobody cools for their own sake. */
+const UNCOOLED = /\b(outdoors?|outside|garden|yard|backyard|balcony|patio|terrace|deck|porch|driveway|laneway|pool|garage|shed|attic|loft|cellar|basement|server|cupboard|closet|storage|laundry|bath(room)?|ensuite|toilet|wc|powder|entry|hall(way)?|landing|stairs?)\b/i;
+
+const TOOLS: Record<string, string> = {
+  scene: 'Scene', script: 'Script', input_button: 'Button', input_select: 'Setting', input_boolean: 'Setting', input_number: 'Setting', timer: 'Timer',
+};
 
 /** The room for devices that Home Assistant has in no area. */
 export const OTHER = 'other';
@@ -246,6 +277,7 @@ export const buildHome = (rooms: Room[], ctx: Ctx): HomeModel => atOnce(homeStep
 /** The same, with places to pause: a big home is a lot to look through while the panel starts. */
 export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> {
   const { states, registry } = ctx;
+  noteStart(Object.values(states).map((e) => e.last_changed));
   const meta = new Map(registry?.entities.map((e) => [e.entity_id, e]));
   const device = new Map(registry?.devices.map((d) => [d.id, d.area_id]));
   const fallback = registry ? null : heuristicAreas(states);
@@ -272,20 +304,27 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
     if (list) list.push(e); else inArea.set(area, [e]);
   }
 
+  const makers = new Map(registry?.devices.map((d) => [d.id, d.manufacturer ?? '']));
+  const madeBy = (l: Line): Line => { const maker = makers.get(deviceOf(l.ids[0]) ?? ''); if (maker) l.maker = maker; return l; };
   const looseIds = new Set(loose.map((e) => e.entity_id));
   const deviceOf = (id: string) => meta.get(id)?.device_id ?? null;
-  // A car locks too, and it is not one of the house's doors. Only what moves by satellite is a car:
+  // A car locks and has windows too, and they are not the house's. Only what moves by satellite is a car:
   // a router's tracker can sit on the same device as a door lock with Wi-Fi.
   const roaming = new Set(Object.keys(states).filter((id) => id.startsWith('device_tracker.') && states[id].attributes.source_type === 'gps').map(deviceOf));
-  const isCar = (id: string) => domainOf(id) === 'lock' && !!deviceOf(id) && roaming.has(deviceOf(id));
+  const isCar = (id: string) => /^(lock|cover|binary_sensor)\./.test(id) && !!deviceOf(id) && roaming.has(deviceOf(id));
   const wholeHouse: HassEntity[] = [];
+  const kin = kinOf(registry, states);
+  /** A big unit, or one of its vents: on one line for the whole home. */
+  const ducted = (e: HassEntity) => kin.zonesOf.has(e.entity_id) || kin.acOf.has(e.entity_id);
   const areas = new Map(registry?.areas.map((a) => [a.area_id, a]));
   yield;
   const homeRooms: HomeRoom[] = [];
+  const areaOf = new Map<string, string>();
   for (const r of rooms) {
     if (r.id === OTHER) continue;
     const area = r.areaId ? areas.get(r.areaId) : [...areas.values()].find((a) => a.name === r.name);
     const name = area?.name ?? r.name;
+    if (area) areaOf.set(r.id, area.area_id);
     let entities = inArea.get(area?.area_id ?? r.name);
     if (!entities && area) entities = []; // everything in it has moved out
     if (!entities) {
@@ -301,7 +340,7 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
       entities = [];
     }
     // A controller on the wall that runs the whole house is not that hallway's heating.
-    const house = (e: HassEntity) => domainOf(e.entity_id) === 'climate' && /\b(house|whole home)\b/i.test(friendly(e));
+    const house = (e: HassEntity) => domainOf(e.entity_id) === 'climate' && (ducted(e) || /\b(house|whole home)\b/i.test(friendly(e)));
     if (entities.some(house)) {
       wholeHouse.push(...entities.filter(house));
       entities = entities.filter((e) => !house(e));
@@ -310,12 +349,9 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
       id: r.id,
       name,
       floorId: area?.floor_id ?? null,
-      lines: roomLines(entities, name, states, deviceOf).map((l) => (l.kind === 'lock' && l.ids.every(isCar) ? { ...l, quiet: true } : l)),
+      lines: roomLines(entities, name, states, deviceOf, kin).map((l) => (l.ids.every(isCar) ? { ...l, quiet: true } : l)).map(madeBy),
       temperatures: temperatureCandidates(entities, name, area?.temperature_entity_id),
-      sensors: entities
-        .filter((e) => domainOf(e.entity_id) === 'sensor' && READING.has(String(e.attributes.device_class)) && !/device_temp/.test(e.entity_id))
-        .sort(byName)
-        .map((e) => e.entity_id),
+      ...readingsOf(entities, name, [area?.temperature_entity_id, area?.humidity_entity_id]),
       hidden: r.hidden ?? false,
       hiddenLines: r.hiddenLines ?? [],
       cameras: [] as CameraInfo[],
@@ -343,7 +379,13 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
   const alone = new Set([...[...shownIds].flatMap((id) => leavesOf(id, states)), ...loose.filter((e) => !membersOf(e).length).map((e) => e.entity_id)]);
   const astray = loose.filter((e) => (isCar(e.entity_id) || !['climate', 'lock', 'alarm_control_panel', 'input_boolean'].includes(domainOf(e.entity_id)))
     && !shownIds.has(e.entity_id) && !e.attributes.is_hue_group && (!e.attributes.entity_id || !leavesOf(e.entity_id, states).some((id) => alone.has(id))));
-  const other = roomLines(astray, '', states, deviceOf).map((l) => (l.kind === 'lock' ? { ...l, quiet: true } : l));
+  // A second integration's copy of a speaker that is in a room already.
+  const plain = (id: string) => friendly(states[id] ?? { entity_id: id, attributes: {} } as HassEntity).replace(/(\s*\((\d+|ma|roon|airplay|cast)\))+$/i, '').toLowerCase();
+  const playing = new Set(homeRooms.flatMap((r) => r.lines.filter((l) => l.kind === 'media').flatMap((l) => l.ids.map(plain))));
+  const other = roomLines(astray, '', states, deviceOf, kin)
+    .filter((l) => l.kind !== 'media' || !l.ids.some((id) => playing.has(plain(id))))
+    .filter((l) => !/^(cover|contact)$/.test(l.kind) || !l.ids.every(isCar)) // a car's windows and boot are for the car's own app
+    .map((l) => (l.kind === 'lock' ? { ...l, quiet: true } : l));
   if (other.length) {
     const own = rooms.find((r) => r.id === OTHER);
     floors[floors.length - 1].rooms.push(arranged(own ?? {}, {
@@ -358,13 +400,30 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
   yield;
   // Air conditioning often serves a floor and has no room: "First Floor A/C".
   const house: Line[] = [];
-  for (const e of loose.filter((x) => domainOf(x.entity_id) === 'climate' && !shownIds.has(x.entity_id)).sort(byName)) {
+  for (const e of loose.filter((x) => domainOf(x.entity_id) === 'climate' && !shownIds.has(x.entity_id) && !kin.fanOf.has(x.entity_id)).sort(byName)) {
+    if (ducted(e)) { wholeHouse.push(e); continue; }
     const n = friendly(e).toLowerCase();
     const floor = floors.find((f) => f.name && n.startsWith(f.name.toLowerCase()));
     if (floor) floor.climate.push(single('climate', e, floor.name!, 'A/C'));
     else house.push(single('climate', e, '', 'Heating'));
   }
-  for (const e of wholeHouse) {
+  const placeOf = (e: HassEntity) => { const m = meta.get(e.entity_id); return m?.area_id ?? device.get(m?.device_id ?? '') ?? null; };
+  const units = wholeHouse.filter((e) => kin.zonesOf.has(e.entity_id));
+  for (const e of units) {
+    const zones = kin.zonesOf.get(e.entity_id)!.map((id) => states[id]);
+    const cool = /a\/?c\b|air|cool/i.test(friendly(e)) || ((e.attributes.hvac_modes as string[] | undefined) ?? []).includes('cool');
+    house.push({ ...single('climate', e, '', 'A/C'), name: units.length > 1 ? friendly(e) : cool ? 'A/C' : 'Heating', zones: zones.map((z) => z.entity_id) });
+    // Which rooms each vent serves: its own area, or the room or the floor it is named after.
+    for (const z of zones) {
+      const [at, name] = [placeOf(z), zoneName(z, z.entity_id).toLowerCase()];
+      const own = homeRooms.filter((r) => (at ? areaOf.get(r.id) === at : r.name.toLowerCase() === name));
+      const floor = own.length ? undefined : floors.find((f) => f.name?.toLowerCase() === name);
+      for (const r of own.length ? own : floor?.rooms.filter((x) => !UNCOOLED.test(x.name)) ?? []) {
+        r.vent = { ...single('climate', z, '', 'A/C'), name: cool ? 'A/C' : 'Heating', ac: e.entity_id };
+      }
+    }
+  }
+  for (const e of wholeHouse.filter((x) => !ducted(x))) {
     const after = friendly(e).replace(/^.*\b(house|whole home)\b\s*/i, '');
     house.push({ ...single('climate', e, '', 'Heating'), name: after || 'Heating' });
   }
@@ -377,6 +436,12 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
 
   const classed = (...dc: string[]) =>
     primary.filter((e) => domainOf(e.entity_id) === 'binary_sensor' && dc.includes(String(e.attributes.device_class))).map((e) => e.entity_id);
+  const eyes = new Set(Object.keys(states).filter((id) => id.startsWith('camera.')).map(deviceOf).filter(Boolean));
+  const heard = primary.filter((e) => domainOf(e.entity_id) === 'binary_sensor' && eyes.has(deviceOf(e.entity_id)) && isBeep(e)).map((e) => e.entity_id);
+  const tools = primary.flatMap((e) => {
+    const note = TOOLS[domainOf(e.entity_id)];
+    return note && e.state !== 'unavailable' ? [{ note, line: { key: e.entity_id, kind: 'switch' as const, name: friendly(e), ids: [e.entity_id] } }] : [];
+  });
   const weathers = primary.filter((e) => domainOf(e.entity_id) === 'weather' && !/hourly/i.test(e.entity_id));
   const weather = weathers.find((e) => e.attributes.temperature != null) ?? weathers[0];
 
@@ -397,6 +462,7 @@ export function* homeSteps(rooms: Room[], ctx: Ctx): Generator<void, HomeModel> 
     house,
     cameras,
     weather: weather?.entity_id ?? null,
-    watch: { smoke: classed('smoke', 'carbon_monoxide', 'gas'), water: classed('moisture'), alarms, batteries },
+    watch: { smoke: classed('smoke', 'carbon_monoxide', 'gas').filter((id) => !heard.includes(id)), heard, water: classed('moisture'), alarms, batteries, people: Object.keys(states).filter((id) => id.startsWith('person.')) },
+    tools,
   };
 }

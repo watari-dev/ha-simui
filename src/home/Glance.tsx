@@ -13,7 +13,7 @@ import { LowBattery } from './LowBattery';
 import type { HomeModel, Line } from './model';
 import { countWord } from './names';
 import { LineRow } from './rows';
-import { lower, markOf, saysWhere } from './status';
+import { list, lower, markOf, saysWhere } from './status';
 
 /**
  * Home, for a home with rooms to spare: what needs you, what is on, and the few things people
@@ -36,9 +36,10 @@ export const Glance = memo(function Glance({ model, narrow, children }: {
   const camera = config?.homeCameras !== 'off' && <GlanceCamera key="camera" model={model} chosen={config?.homeCamera} onOpen={openSheet} />;
   const running = <GlanceRunning key="running" model={model} onAll={go.switches} />;
   const scenes = <GlanceScenes key="scenes" most={short && !narrow ? 2 : 4} chosen={config?.homeScenes} onAll={go.scenes} />;
-  const rest = <GlanceRest key="rest" model={model} rows={short ? ROWS - 1 : ROWS} most={short ? MOST - 1 : MOST} onAll={openCategory} />;
+  const air = <GlanceAir key="air" model={model} onAll={openCategory} />;
+  const rest = <GlanceRest key="rest" model={model} narrow={narrow} rows={short ? ROWS - 2 : ROWS} most={short ? MOST - 1 : MOST} onAll={openCategory} />;
   const battery = model.watch.batteries.length > 0 && <LowBattery key="battery" ids={model.watch.batteries} onOpen={openSheet} />;
-  if (narrow) return <div className="sh-glance is-one"><div>{doors}{children || lights}<Turn now={false} height={700}>{camera}{scenes}{rest}{running}{battery}</Turn></div></div>; // on a phone those are below the screen
+  if (narrow) return <div className="sh-glance is-one"><div>{doors}{air}{children || lights}<Turn now={false} height={700}>{camera}{scenes}{rest}{running}{battery}</Turn></div></div>; // on a phone those are below the screen
   return (
     <div className="sh-glance">
       <div>{doors}{camera}{running}{scenes}</div>
@@ -48,7 +49,7 @@ export const Glance = memo(function Glance({ model, narrow, children }: {
 });
 
 /** What fits beside the doors and the camera on a laptop. Lights come first, the rest share what is left. */
-const ROWS = 7;
+const ROWS = 8;
 /** Rooms with a light on, before "two more". */
 const MOST = 5;
 
@@ -58,7 +59,7 @@ const watchShort = (f: () => void) => { const q = window.matchMedia(SHORT); q.ad
 export const useShort = () => useSyncExternalStore(watchShort, () => window.matchMedia(SHORT).matches);
 
 /** A device away from its room says which room it is in, unless its name does. */
-function PlacedRow({ p }: { p: Placed }) {
+export function PlacedRow({ p }: { p: Placed }) {
   const place = p.room && !saysWhere(p.line.name, p.room.name) ? p.room.name : '';
   // "Bedroom Window" and not "Window": one plain word says too little outside its room.
   const joined = place !== '' && p.line.kind !== 'media' && !p.line.name.includes(' ');
@@ -74,17 +75,26 @@ function useChosen(all: Placed[], rule: (s: HassEntities) => Placed[]): Placed[]
 }
 
 const DOORS = 4;
+/** "Living Room, Bedroom and 2 more": where the open ones are. */
+function where(ps: Placed[]): string {
+  const names = [...new Set(ps.map((p) => p.room?.name ?? p.line.name))];
+  return names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : list(names);
+}
 
-/** Open and unlocked first. When all is shut: the front door and the garage. A door just shut stays a minute. */
+/**
+ * The front door and the garage, always in the same place: the two people press. Another lock that is open
+ * joins them. Doors that only have a sensor are one line of words, unless there is nothing else.
+ */
 export function GlanceDoors({ model, most = DOORS, onAll, onOpen }: { model: HomeModel; most?: number; onAll: () => void; onOpen: (id: string) => void }) {
   const all = useMemo(() => placed(model, ['lock', 'garage', 'contact'], 'all'), [model]);
   const ids = useMemo(() => idsOf(all), [all]);
   const at = useAggregate((s) => all.map((p) => openness(p, s)).join(''), ids);
-  const recent = useLinger(all.flatMap((_, i) => (Number(at[i]) < 8 ? `${i}:${at[i]}` : [])).join(), all, most);
+  const main = useMemo(() => mainDoors(all).map((p) => all.indexOf(p)), [all]);
+  const recent = useLinger(all.flatMap((p, i) => (Number(at[i]) < 8 && (!main.length || p.line.kind !== 'contact') ? `${i}:${at[i]}` : [])).join(), all, most);
   const { alarms } = model.watch;
   const alarm = useAggregate((s) => worstAlarm(alarms, s) ?? '', alarms);
   const says = useAggregate((s) => (alarm ? alarmWords(s[alarm]) : ''), [alarm]);
-  const shown = recent.length ? recent.slice(0, most) : mainDoors(all).map((p) => all.indexOf(p));
+  const shown = [...main, ...recent.filter((i) => !main.includes(i))].slice(0, Math.max(most, main.length));
 
   if (!shown.length && !all.length) {
     // An alarm, and no door that says whether it is open.
@@ -94,17 +104,18 @@ export function GlanceDoors({ model, most = DOORS, onAll, onOpen }: { model: Hom
   const left = all.map((_, i) => i).filter((i) => !shown.includes(i));
   const count = (test: (n: number) => boolean) => left.filter((i) => test(Number(at[i]))).length;
   const [open, shut, gone] = [count((n) => n < 8), count((n) => n === 9), count((n) => n === 8)];
+  const say = (word: string, test: (n: number) => boolean) => (count(test) ? `${word}: ${where(left.filter((i) => test(Number(at[i]))).map((i) => all[i]))}` : '');
   const rest = [
-    open ? `${open} more ${open === 1 ? 'is' : 'are'} open` : '',
-    shut ? `${shut} ${shown.length ? 'more ' : ''}${shut === 1 ? 'is' : 'are'} shut` : '',
+    ...(main.length ? [say('Unlocked', (n) => n === 0), say('Open', (n) => n > 0 && n < 8)] : [open ? `${open} more ${open === 1 ? 'is' : 'are'} open` : '']),
+    shut && !(main.length && open) ? `${shut} ${shown.length ? 'more ' : ''}${shut === 1 ? 'is' : 'are'} shut` : '',
     gone ? `${gone} offline` : '',
-  ].filter(Boolean).join(', ');
+  ].filter(Boolean).join('. ');
   return (
     <section className="sh-room">
       <h2><b>Doors</b>{says && <button type="button" className="sh-link" onClick={() => onOpen(alarm)}>{says}</button>}</h2>
       <div className="sh-card">
         {shown.map((i) => <PlacedRow key={all[i].line.key} p={all[i]} />)}
-        {rest && <button type="button" className={`sh-quiet${shown.length ? ' is-in' : ''}`} onClick={onAll}>{rest}</button>}
+        {rest && <button type="button" className={`sh-quiet${shown.length ? ' is-in' : ''}${open ? ' is-said' : ''}`} onClick={onAll}>{rest}</button>}
       </div>
     </section>
   );
@@ -120,14 +131,27 @@ function GlanceCamera({ model, chosen, onOpen }: { model: HomeModel; chosen?: st
   return <BigCamera cam={cam} onOpen={() => onOpen(cam.id)} onMenu={(x, y) => menu(x, y, line)} />;
 }
 
+const bigUnits = (model: HomeModel) => placed(model, ['climate']).filter((p) => p.line.zones);
+
+/** On a phone the air conditioner comes before the rooms: it is the one thing for the whole home that people press. */
+function GlanceAir({ model, onAll }: { model: HomeModel; onAll: (tab: string) => void }) {
+  const units = useMemo(() => bigUnits(model), [model]);
+  return <Group title="Climate" list={units} most={2} more="there" onAll={() => onAll('climate')} />;
+}
+
 /** Heating, sound and energy. A kind with nothing to say takes no room. */
-function GlanceRest({ model, rows, most, onAll }: { model: HomeModel; rows: number; most: number; onAll: (tab: string) => void }) {
-  const climate = useMemo(() => placed(model, ['climate']), [model]);
-  const warm = useChosen(climate, (s) => {
+function GlanceRest({ model, narrow, rows, most, onAll }: { model: HomeModel; narrow: boolean; rows: number; most: number; onAll: (tab: string) => void }) {
+  // The air conditioner keeps its place, on or off: people come here to press it. The rest shows while it works.
+  const units = useMemo(() => bigUnits(model), [model]);
+  const climate = useMemo(() => [...placed(model, ['climate']).filter((p) => !p.line.zones), ...placed(model, ['fan']).filter((p) => p.line.heater)], [model]);
+  const others = useChosen(climate, (s) => {
     const on = climate.filter((p) => markOf(p.line, s) === 'a');
     const busy = on.filter((p) => p.line.ids.some((id) => /heating|cooling|drying/.test(String(s[id]?.attributes.hvac_action ?? ''))));
-    return busy.length ? busy : (on.length ? on : climate.filter((p) => markOf(p.line, s) === 'i')).slice(0, 1);
+    const fans = on.filter((p) => p.line.heater);
+    if (units.length) return [...busy, ...fans];
+    return busy.length || fans.length ? [...busy, ...fans] : (on.length ? on : climate.filter((p) => markOf(p.line, s) === 'i')).slice(0, 1);
   });
+  const warm = useMemo(() => (narrow ? others : [...units, ...others]), [units, others, narrow]);
   const media = useMemo(() => placed(model, ['media']), [model]);
   const sound = useChosen(media, (s) => { const n = soundNow(media, s); return n.playing.length ? n.playing : n.idle ? [n.idle] : []; });
   const energy = useMemo<Placed[]>(() => model.house.filter((l) => l.kind === 'energy').map((line) => ({ line, room: null })), [model]);
@@ -135,12 +159,13 @@ function GlanceRest({ model, rows, most, onAll }: { model: HomeModel; rows: numb
   // The same rooms as in Lights, so nothing moves in the minute a dark room stays there.
   const rooms = useMemo(() => roomsOf(model).filter((r) => lightsOf(r).length), [model]);
   const left = rows - Math.max(3, Math.min(most, useLitRooms(rooms, most).shown.length));
-  const sounds = Math.min(sound.length, left > 2 ? 2 : 1);
-  const heats = Math.min(warm.length, Math.max(1, left - sounds));
+  const sounds = Math.min(sound.length, left > 3 ? 2 : 1);
+  // Its buttons make the A/C nearly two lines high.
+  const heats = Math.min(warm.length, Math.max(1 + units.length, left - sounds - units.length));
 
   return (
     <>
-      <Group title="Climate" list={warm} most={heats} more="running" onAll={() => onAll('climate')} />
+      <Group title={narrow && units.length ? 'Fans and heating' : 'Climate'} list={warm} most={heats} more="running" onAll={() => onAll('climate')} />
       <Group title="Sound" list={sound} most={sounds} more="playing" onAll={() => onAll('media')} />
       {left - heats - sounds > 1 && <Group title="Energy" list={known} most={1} more="" onAll={() => onAll('power')} />}
     </>

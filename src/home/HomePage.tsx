@@ -9,7 +9,8 @@ import { Near } from '../components/Near';
 import { lazyPart } from '../lazyPart';
 import { pageName, usePageTabs } from '../dashboard/pageTabs';
 import type { Block } from '../dashboard/types';
-import { useAggregate } from '../hass/context';
+import { useAggregate, useHassSource } from '../hass/context';
+import { OwnPage } from '../dashboard/OwnPage';
 import { useFrame } from './frameContext';
 import { Glance } from './Glance';
 import { Header } from './Header';
@@ -17,10 +18,12 @@ import { HomeActionsProvider, sheetId, type HomeActions } from './homeContext';
 import { HomeRooms, HouseStrip, useColumns } from './HomeRooms';
 import { LineMenu, type MenuAt } from './LineMenu';
 import { LowBattery } from './LowBattery';
-import { isSmall, lightsOf, tabSay } from './now';
+import { folded, isSmall, lightsOf, tabSay } from './now';
 import { RoomTiles } from './RoomTiles';
+import { SafetyRows } from './safety';
+import { SecurityDoors } from './SecurityDoors';
 import { SideScroll } from './SideScroll';
-import { OTHER, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
+import { OTHER, watched, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
 import { AllOff } from './useAllOff';
 import { useHomeModel } from './useHomeModel';
 import { Wall } from './Wall';
@@ -34,10 +37,10 @@ const Cards = lazyPart(() => import('./CardsEditor'), 'Cards');
 const CUSTOM = new Set(['lights', 'climate', 'media', 'security']); // those with an editable version
 
 /** What each tab shows from the whole-home card. */
-const HOUSE: Record<string, LineKind[]> = { climate: ['climate'], security: ['alarm', 'lock'] };
+const HOUSE: Record<string, LineKind[]> = { climate: ['climate'], security: ['alarm'] };
 
 /** The old Home saved its page launcher as a card; the tabs replaced it. */
-const isLauncher = (b: Block) => b.entityIds.length > 0 && b.entityIds.every((id) => !id.includes('.'));
+const isLauncher = (b: Block) => b.entityIds.length > 0 && b.entityIds.every((id) => !id.includes('.') || id.startsWith('category.'));
 
 /** Home (`tab` is null), or one kind of device in every room. */
 export function HomePage({ tab, onCustomise }: { tab: string | null; onCustomise: (id: string) => void }) {
@@ -103,6 +106,7 @@ function Home({ model }: { model: HomeModel }) {
     <section className="sh-cards">
       <h2 className="sh-floor-name">Your cards</h2>
       <Suspense fallback={null}><Cards blocks={cards.blocks} /></Suspense>
+      {!kiosk && cards.onReset && <OwnPage blocks={cards.blocks} cards onReset={cards.onReset} />}
     </section>
   );
   if (kiosk && !small) {
@@ -166,6 +170,7 @@ const cameraMenu = (model: HomeModel, onMenu: (x: number, y: number, line: Line,
 /** One kind of device, in every room: the same rooms in the same order as in the list. */
 function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; onCustomise: (id: string) => void }) {
   const { openRoom, openSheet } = useDashboard();
+  const source = useHassSource();
   const [floor, setFloor] = useState<string | null>(null); // for this visit only: a filter somebody forgot hides half the home
   const { actions, onMenu, menu } = useLineActions(model);
   const { tabs, more } = usePageTabs(model, tab, CUSTOM.has(tab) ? [{ label: 'Customise this page', onClick: () => onCustomise(tab) }] : []);
@@ -175,7 +180,11 @@ function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; o
   const only = floors.some((f) => f.id === floor) ? floor : null;
   // The sentence and "All off" are about what is on the page: one floor, when one is chosen.
   const part = useMemo<HomeModel>(() => (only ? { ...model, house: [], floors: model.floors.filter((f) => f.id === only) } : model), [model, only]);
-  const say = useAggregate((s) => tabSay(tab, part, s), useMemo(() => [...part.house, ...part.floors.flatMap((f) => [...f.climate, ...f.rooms.flatMap((r) => r.lines)])].flatMap((l) => l.ids), [part]));
+  const say = useAggregate((s) => tabSay(tab, part, s), useMemo(() => [...part.house, ...part.floors.flatMap((f) => [...f.climate, ...f.rooms.flatMap((r) => r.lines)])].flatMap(watched), [part]));
+  // What the page is not about waits at its end.
+  const [every, setEvery] = useState(false);
+  const away = useMemo(() => model.floors.filter((f) => !only || f.id === only).flatMap((f) => f.rooms).filter((r) => !r.aside).flatMap((r) => r.lines.filter((l) => folded(tab, l))).length, [model, tab, only]);
+  const near = useMemo<HomeModel>(() => (!away || every ? model : { ...model, floors: model.floors.map((f) => ({ ...f, rooms: f.rooms.map((r) => (r.lines.some((l) => folded(tab, l)) ? { ...r, lines: r.lines.filter((l) => !folded(tab, l)) } : r)) })) }), [model, tab, away, every]);
   const lights = useMemo(() => (tab === 'lights' ? part.floors.flatMap((f) => f.rooms).filter((r) => !r.aside).flatMap(lightsOf) : []), [part, tab]);
   const cameras = useMemo(() => {
     const rooms = only && new Set(model.floors.find((f) => f.id === only)?.rooms.map((r) => r.id));
@@ -193,9 +202,16 @@ function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; o
               {floors.map((f) => <button key={f.id} type="button" aria-pressed={only === f.id} onClick={() => setFloor(f.id)}>{f.name}</button>)}
             </SideScroll>
           )}
-          {house.length > 0 && <HouseStrip lines={house} tab={tab} />}
+          {tab === 'security' && !only ? <HouseStrip lines={house} tab={tab}><SafetyRows model={model} states={source.getStates} /></HouseStrip>
+            : house.length > 0 && <HouseStrip lines={house} tab={tab} />}
+          {tab === 'security' && <SecurityDoors model={part} />}
           {tab === 'security' && <CameraWall cameras={cameras} onOpen={openSheet} onMenu={cameraMenu(model, onMenu)} />}
-          <HomeRooms model={model} tab={tab} only={only} quiet={house.length > 0 || (tab === 'security' && cameras.length > 0)} onOpen={openRoom} onMenu={onMenu} />
+          {tab !== 'security' && <HomeRooms model={near} tab={tab} only={only} quiet={house.length > 0} onOpen={openRoom} onMenu={onMenu} />}
+          {away > 0 && (
+            <button type="button" className="sh-quiet sh-fold" aria-expanded={every} onClick={() => setEvery(!every)}>
+              {every ? 'Show fewer' : tab === 'climate' ? `${away} exhaust fan${away === 1 ? '' : 's'}` : `${away} more: sockets, hubs and other wiring`}
+            </button>
+          )}
           {(tab === 'climate' || tab === 'security') && (
             <Near key={`${tab}-graph`} height={300}><Suspense fallback={null}><HomeGraphs model={model} tab={tab} only={only} /></Suspense></Near>
           )}

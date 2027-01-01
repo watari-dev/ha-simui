@@ -99,7 +99,7 @@ export function buildServer({ states, registry }: PresetContext): Surface {
   watch('down', 'Down', [...hosts, ...status, ...services, ...problems, ...vms, ...containers], 'down');
   watch('updates', 'Updates', updates, 'on');
   const rank = (x: Seen) => (x.d === 'binary_sensor' ? 0 : /\b(cpu|processor)\b/i.test(x.name) ? 1 : CORE.test(x.name) ? 2 : /disk/i.test(x.name) ? 3 : 4);
-  for (const [who, xs] of nodes) add('node', who, [...xs].sort((a, b) => rank(a) - rank(b)).map((x) => x.id), { limit: 8 });
+  for (const [who, xs] of nodes) add(`node-${who}`, who, [...xs].sort((a, b) => rank(a) - rank(b)).map((x) => x.id), { limit: 8 });
   add('hosts', 'Hosts', hosts);
   add('vms', 'Virtual machines', vms, { careful: true, count: 'running' });
   add('containers', 'Containers', containers, { careful: true, count: 'running' });

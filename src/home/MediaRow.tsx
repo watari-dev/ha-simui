@@ -30,8 +30,8 @@ export function MediaRow({ line, e }: { line: Line; e: HassEntity }) {
     return (
       <Row
         line={line}
-        name={title}
-        state={String(a.media_artist ?? a.media_series_title ?? a.app_name ?? line.name)}
+        // The speaker keeps its name: with two of them playing, a song alone does not say which is which.
+        state={/^tv$/i.test(title!) ? 'Sound from the TV' : [title, a.media_artist ?? a.media_series_title].filter(Boolean).join(', ')}
         lead={pic && broken !== pic
           ? <img className="sh-art" src={pic} alt="" onError={() => setBroken(pic)} />
           : <Disc on={false} label=""><Icon size={19} /></Disc>}

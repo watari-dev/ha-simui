@@ -47,10 +47,12 @@ export function lineName(name: string, room: string, fallback: string): string {
   const bare = tidy(n.replace(PLUMBING, ' '));
   if (bare) n = bare;
   // Some integrations send device and entity name together: "Awning Garden Awning".
-  n = tidy(n.replace(patternsOf(room).any, ' '));
-  n = n.split(' ').filter((w, i, all) => all.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i).join(' ');
+  if (room) n = tidy(n.replace(patternsOf(room).any, ' ')); // no room matches between any two letters
+  // Only a word said twice in a row: "Left Window, Left Blind" needs both.
+  n = n.split(' ').filter((w, i, all) => w.toLowerCase() !== all[i - 1]?.toLowerCase()).join(' ');
   if (!n || n.toLowerCase() === room.toLowerCase()) n = fallback;
-  return n.charAt(0).toUpperCase() + n.slice(1);
+  // "iRobot" and "eWeLink" are written that way.
+  return /^[a-z][A-Z]/.test(n) ? n : n.charAt(0).toUpperCase() + n.slice(1);
 }
 
 /** True for names that say nothing about which lamp it is. */

@@ -10,6 +10,7 @@ interface InjectedHass {
   states: HassSource['getStates'] extends () => infer S ? S : never;
   callService: HassSource['callService'];
   connection?: HassSource['connection'];
+  services?: Record<string, Record<string, { fields?: Record<string, { required?: boolean }> }>>;
   themes?: { darkMode?: boolean };
   dockedSidebar?: string;
   // Home Assistant already holds its registries, so there is no need to ask for them again.
@@ -96,6 +97,7 @@ class SimUiPanel extends HTMLElement {
           return self._hass ? self._hass.connection : undefined;
         },
         get registry() { return registry(self._hass); },
+        asks: (id) => Object.values(self._hass?.services?.script?.[id.slice(id.indexOf('.') + 1)]?.fields ?? {}).some((f) => f?.required === true),
         isDark: () => self._hass?.themes?.darkMode ?? true,
       } as HassSource;
     }

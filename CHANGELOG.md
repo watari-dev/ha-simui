@@ -7,6 +7,42 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+Every control was checked against what Home Assistant really does with it. Less on every page, too.
+
+### Added
+- An air conditioner with zones is one line, with a button for each floor or room. Pressing one runs the air conditioner for that
+  zone alone, or opens or closes its vent. The last one switches it off.
+- A fan that also heats is one line. Its details have Fan or Heat, night mode, and which way the air comes out.
+- Water, smoke and gas sensors on Security, one line for each. Cameras that listen for a smoke alarm are named as that, and never as
+  a sensor.
+- Find knows scenes, scripts and helpers, makers' names, and words like "aircon" and "heater".
+- A page you arranged a while ago says when its devices are gone, and offers the automatic page.
+- Tap the weather for the forecast.
+
+### Changed
+- Home always has the front door and the garage in the same place. Open doors that only have a sensor are one line of words.
+- The headline is about locks and danger first. An open patio door leads only when the alarm is on or nobody is home.
+- Security starts with the alarm and the doors. The cameras come after them, and shut doors are behind one line.
+- A room shows one reading of each kind. Sockets of hubs and bridges are behind one line.
+- Playing speakers keep their name, with the song under it.
+- The garage door is on Security, and no longer on Blinds.
+
+### Fixed
+- Changing the temperature of a fan that only blows could switch its heater on.
+- An open vent was called "Fan only", and an air conditioner that was running could be missing from Home.
+- "Someone is at the door" could show only because it was dark.
+- "Open for 7 hours" could be the time since Home Assistant started.
+- "All off" on an arranged Lights page switched off status lights and screens as well.
+- A room's light switch could turn on heat lamps.
+- Blinds that never report their position showed 50% and a slider.
+- A front door with a lock and a sensor counted as two doors.
+- On a wall tablet an unlocked door is called unlocked, and not open.
+- Scripts that need extra details were run without them.
+- White lamps showed a colour, and coloured ones a warmth.
+- An air sensor stuck at 999 says "Check the sensor".
+
 ## [0.7.1] - 2026-12-31
 
 Everything opens faster. Restart Home Assistant after the update.

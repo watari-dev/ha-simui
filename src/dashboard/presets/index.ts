@@ -54,6 +54,8 @@ export interface Surface {
 /** Everything a builder needs. `areas` and `registry` are optional (mock/dev has none). */
 export interface PresetContext {
   states: HassEntities;
+  /** Whether a script needs to be told something before it can run. */
+  asks?: (scriptId: string) => boolean;
   areas?: AreaMap;
   /**
    * Per-entity registry curation metadata (TODO Tier A). When present, the shared

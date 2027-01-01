@@ -6,13 +6,13 @@ import { usePageTabs } from '../dashboard/pageTabs';
 import { useDashboard } from '../dashboard/store';
 import type { Room } from '../dashboard/types';
 import { useEditor } from '../editor/store';
-import { formatNumber, friendly, prettyState, relativeTime } from '../util';
+import { formatNumber, friendly, prettyState, relativeTime, stuck } from '../util';
 import { Header } from './Header';
 import { HomeActionsProvider } from './homeContext';
 import { Turn } from '../components/Turn';
 import { useLineActions } from './HomePage';
 import { Empty, useColumns } from './HomeRooms';
-import { OTHER, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
+import { OTHER, watched, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
 import { withoutRoom } from './names';
 import { lightsOf, roomSay } from './now';
 import { LineRow } from './rows';
@@ -48,9 +48,11 @@ function Page({ model, room: r }: { model: HomeModel; room: HomeRoom }) {
   const [all, setAll] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const shown = useMemo(() => r.lines.filter((l) => showHidden || !r.hiddenLines.includes(l.key)), [r, showHidden]);
-  const cameras = r.cameras.filter((c) => showHidden || !r.hiddenLines.includes(c.id));
+  const cameras = r.cameras.filter((c) => !c.second && (showHidden || !r.hiddenLines.includes(c.id)));
   const off = r.lines.filter((l) => r.hiddenLines.includes(l.key)).length;
-  const ids = useMemo(() => [...r.lines.flatMap((l) => l.ids), ...r.temperatures], [r]);
+  // Hubs, bridges and the sockets behind them: one line at the end, except where they are all there is.
+  const wires = useMemo(() => (shown.every((l) => l.quiet) ? [] : shown.filter((l) => l.quiet && l.kind === 'switch')), [shown]);
+  const ids = useMemo(() => [...r.lines.flatMap(watched), ...r.temperatures], [r]);
   const say = useAggregate((s) => roomSay(r, s), ids);
   const lights = useMemo(() => lightsOf(r), [r]);
 
@@ -67,17 +69,21 @@ function Page({ model, room: r }: { model: HomeModel; room: HomeRoom }) {
     ) });
   }
   for (const [title, kinds] of SECTIONS) {
-    const lines = shown.filter((l) => kinds.includes(l.kind));
+    const lines = shown.filter((l) => kinds.includes(l.kind) && !wires.includes(l));
+    if (title === 'Climate' && r.vent) lines.unshift(r.vent);
     if (lines.length) parts.push({ h: 54 + lines.length * 58, node: <Section key={title} title={title} lines={lines} /> });
   }
-  if (r.sensors.length) {
-    const some = all ? r.sensors : r.sensors.slice(0, 6);
-    parts.push({ h: 54 + some.length * 44, node: (
+  if (r.sensors.length || wires.length) {
+    const some = all ? [...r.sensors, ...(r.spare ?? [])] : r.sensors.slice(0, 4);
+    const left = r.sensors.length + (r.spare?.length ?? 0) - some.length;
+    const words = [left > 0 ? `${left} more reading${left === 1 ? '' : 's'}` : '', wires.length ? `${wires.length} socket${wires.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+    parts.push({ h: 54 + some.length * 44 + (all ? wires.length * 58 : 0), node: (
       <section key="readings" className="sh-room">
-        <h2><b>Readings</b></h2>
+        <h2><b>{r.sensors.length ? 'Readings' : 'Sockets'}</b></h2>
         <div className="sh-card">
           {some.map((id) => <Reading key={id} id={id} room={r.name} onOpen={() => openSheet(id)} />)}
-          {some.length < r.sensors.length && <button type="button" className="sh-quiet" onClick={() => setAll(true)}>{r.sensors.length - some.length} more</button>}
+          {all && wires.map((l) => <LineRow key={l.key} line={l} />)}
+          {(words || all) && <button type="button" className="sh-quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : words}</button>}
         </div>
       </section>
     ) });
@@ -113,7 +119,7 @@ function stack(parts: { h: number; node: ReactNode }[], count: number): ReactNod
 
 /** Working things first, offline ones after them. */
 function Section({ title, lines }: { title: string; lines: Line[] }) {
-  const ids = useMemo(() => lines.flatMap((l) => l.ids), [lines]);
+  const ids = useMemo(() => lines.flatMap(watched), [lines]);
   const marks = useAggregate((s) => lines.map((l) => markOf(l, s)).join(''), ids);
   const sorted = [...lines.filter((_, i) => marks[i] !== 'o'), ...lines.filter((_, i) => marks[i] === 'o')];
   return (
@@ -134,7 +140,7 @@ function Reading({ id, room, onOpen }: { id: string; room: string; onOpen: () =>
   return (
     <button type="button" className="sh-reading" onClick={onOpen} title={relativeTime(e.last_changed)}>
       <span>{upper(withoutRoom(friendly(e), room) || friendly(e))}</span>
-      <b>{Number.isFinite(n) ? formatNumber(n) : prettyState(e.state)}<small>{unit.startsWith('°') || unit === '%' ? unit : ` ${unit}`}</small></b>
+      <b>{stuck(e) ? <small>Check the sensor</small> : Number.isFinite(n) ? formatNumber(n) : prettyState(e.state)}{!stuck(e) && <small>{unit.startsWith('°') || unit === '%' ? unit : ` ${unit}`}</small>}</b>
       <ChevronRight size={16} aria-hidden />
     </button>
   );

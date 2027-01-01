@@ -10,6 +10,10 @@ import { DoorPicture, GaragePicture, PanePicture } from './pictures';
 import { ICON, type P } from './rowTypes';
 import { Disc, Row } from './Row';
 import { useLineCall } from './useLine';
+import { useAggregate } from '../hass/context';
+import { useTimed } from '../camera/words';
+import { ajar } from './status';
+import { watched } from './model';
 
 const MOVING: Record<string, string> = { opening: 'Opening', closing: 'Closing' };
 
@@ -53,14 +57,15 @@ export function LockRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const { open } = useHomeActions();
   const locked = e.state === 'locked' || e.state === 'locking';
+  const standing = useAggregate((s) => ajar(line, s), watched(line));
   // A lock that wants a code is worked from its sheet, which has the keypad.
   const code = !!e.attributes.code_format;
   return (
     <Row
       line={line}
-      className={locked || e.state === 'unknown' ? '' : 'is-hot'}
-      lead={<DoorPicture open={e.state === 'open'} />}
-      state={LOCK[e.state] ?? prettyState(e.state)}
+      className={!standing && (locked || e.state === 'unknown') ? '' : 'is-hot'}
+      lead={<DoorPicture open={standing || e.state === 'open'} />}
+      state={standing ? 'Open' : LOCK[e.state] ?? prettyState(e.state)}
       control={(
         <LockBolt
           name={line.name}
@@ -99,12 +104,13 @@ export function ValveRow({ line, e }: P) {
 
 export function ContactRow({ line, e }: P) {
   const open = e.state === 'on';
+  const words = useTimed((now) => (open ? heldFor('Open', e.last_changed, now) : ''));
   const pane = e.attributes.device_class === 'window' || /window|slid/i.test(line.name);
   return (
     <Row
       line={line}
       lead={pane ? <PanePicture open={open} /> : <DoorPicture open={open} />}
-      state={open ? heldFor('Open', e.last_changed) : e.state === 'unknown' ? 'No report yet' : 'Closed'}
+      state={open ? words : e.state === 'unknown' ? 'No report yet' : 'Closed'}
     />
   );
 }

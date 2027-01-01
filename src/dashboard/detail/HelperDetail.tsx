@@ -3,6 +3,7 @@ import type { HassEntity } from '../../types';
 import { domainOf, friendly, heldFor, prettyState } from '../../util';
 import { Choice, ConfirmButton, Segment, Stepper } from '../../components/Controls';
 import { useAct } from '../../components/useAct';
+import { useHassSource } from '../../hass/context';
 import { useGuarded } from '../rows/useGuarded';
 import { Body, Headline, Line, Slider } from './parts';
 import { isGone, reading, stateWords, withUnit } from './words';
@@ -115,6 +116,7 @@ export function RunDetail({ e }: { e: HassEntity }) {
   const ago = heldFor('', last).replace(' for ', '');
   const used = Number.isFinite(Date.parse(last)) ? (ago ? `Last used ${ago} ago` : 'Used just now') : 'Not used yet';
   const guarded = useGuarded(e.entity_id);
+  const asks = useHassSource().asks?.(e.entity_id) ?? false;
   const go = domain === 'scene' ? 'Use this scene' : /button/.test(domain) ? 'Press' : 'Run';
   const words = isGone(e) ? undefined : running ? 'Running' : done ? 'Done' : 'Ready';
   const run = async () => {
@@ -123,8 +125,8 @@ export function RunDetail({ e }: { e: HassEntity }) {
   };
   return (
     <Body e={e} problem={problem} more={{ omit: ['last_triggered', 'mode', 'current', 'id'], noHistory: true }}>
-      <Headline e={e} words={words} sub={isGone(e) ? undefined : used} />
-      {!isGone(e) && (
+      <Headline e={e} words={words} sub={isGone(e) ? undefined : asks ? 'It has to be told something first, so an automation runs it' : used} />
+      {!isGone(e) && (running || !asks) && (
         <div className="sd-buttons">
           {running
             ? <button type="button" className="sh-pill is-strong is-big" onClick={() => void act('script.turn_off')}>Stop</button>

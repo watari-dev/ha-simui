@@ -5,7 +5,7 @@ import type { HomeModel, HomeRoom } from '../home/model';
 export interface Thing { name: string; ids: string[] }
 
 /** Outside is not a room: it would be the coolest one all winter. */
-export const OUTSIDE = /\b(outdoors?|outside|garden|yard|backyard|balcony|patio|terrace|deck|porch|driveway|pool|weather)\b/i;
+export const OUTSIDE = /\b(outdoors?|outside|garden|yard|backyard|balcony|patio|terrace|deck|porch|driveway|pool|weather|laneway|garage|shed|attic|loft|cellar|server|cupboard|closet|storage|rack)\b/i;
 
 const roomsIn = (model: HomeModel, only: string | null): HomeRoom[] =>
   model.floors.filter((f) => !only || f.id === only).flatMap((f) => f.rooms).filter((r) => !r.aside);

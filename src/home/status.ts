@@ -4,7 +4,7 @@ import type { HassEntities, HassEntity } from '../types';
 import type { HomeModel, Line, LineKind } from './model';
 import { OTHER, TABS } from './model';
 import { countWord } from './names';
-import { friendly } from '../util';
+import { beepSay, hazardSay } from './hazard';
 
 /** Gone. `unknown` is not gone: many remotes and shades stay unknown until first used. */
 export const isDead = (e: HassEntity | undefined): boolean => !e || e.state === 'unavailable';
@@ -12,6 +12,12 @@ export const isDead = (e: HassEntity | undefined): boolean => !e || e.state === 
 export const isBlank = (e: HassEntity | undefined): boolean => isDead(e) || e!.state === 'unknown';
 /** Kinds with nothing to show or press until they report. */
 const REPORTS = new Set<LineKind>(['contact', 'energy', 'appliance', 'alarm']);
+
+/** A group that says "on" while every lamp in it is out of reach. */
+export const allGone = (e: HassEntity, states: HassEntities): boolean => {
+  const of = e.attributes.entity_id;
+  return Array.isArray(of) && of.length > 0 && of.every((id) => isDead(states[id as string]));
+};
 
 /** a: active, i: idle, o: offline. One letter, so a room can watch all its lines as one string. */
 export type Mark = 'a' | 'i' | 'o';
@@ -32,8 +38,12 @@ const ACTIVE: Partial<Record<LineKind, (e: HassEntity) => boolean>> = {
   appliance: (e) => !/^(off|idle|0|none|standby|finished|complete[d]?)$/i.test(e.state),
 };
 
+/** A lock whose door stands open, whatever the bolt says. */
+export const ajar = (l: Line, states: HassEntities): boolean => !!l.door?.some((id) => states[id]?.state === 'on');
+
 export function markOf(line: Line, states: HassEntities): Mark {
-  const live = line.ids.map((id) => states[id]).filter((e) => !isDead(e) && !(REPORTS.has(line.kind) && isBlank(e)));
+  if (ajar(line, states)) return 'a';
+  const live = line.ids.map((id) => states[id]).filter((e) => !isDead(e) && !allGone(e!, states) && !(REPORTS.has(line.kind) && isBlank(e)));
   if (!live.length || (line.kind === 'energy' && isBlank(states[line.ids[0]]))) return 'o';
   const on = ACTIVE[line.kind] ?? ((e: HassEntity) => e.state === 'on');
   return live.some((e) => e.state !== 'unknown' && on(e)) ? 'a' : 'i';
@@ -99,6 +109,7 @@ export const offlineText = (lines: Line[]): string => {
 
 /** The two sentences at the top, a line each: the thing to know, then the rest. A third line, "hot", means act now. */
 export function headline(m: HomeModel, states: HassEntities, hello: string): string {
+  const danger = (id: string) => (m.watch.heard.includes(id) ? beepSay : hazardSay)(states[id]);
   const rooms = m.floors.flatMap((f) => f.rooms).filter((r) => !r.hidden && !r.aside);
   const lines = [
     ...m.house.map((l) => ({ l, room: '' })),
@@ -111,7 +122,7 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
   const active = (kind: LineKind) => [...lines, ...behind].filter((x) => x.l.kind === kind && markOf(x.l, states) === 'a');
   const where = (x: { l: Line; room: string }) => (saysWhere(x.l.name, x.room) ? x.l.name : `${x.room} ${plainLower(x.l.name)}`);
 
-  const smoke = on(m.watch.smoke);
+  const smoke = [...on(m.watch.smoke), ...on(m.watch.heard)];
   const water = on(m.watch.water);
   const rung = m.watch.alarms.filter((id) => ['triggered', 'pending'].includes(states[id]?.state));
   // Every lock counts here, hidden from Home or not: this line is trusted on the way to bed.
@@ -120,7 +131,7 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
   const everyDoor = m.floors.flatMap((f) => f.rooms.flatMap((r) => r.lines)).filter((l) => (l.kind === 'garage' && !l.quiet) || l.kind === 'contact');
   const shut = everyDoor.every((l) => l.ids.every((id) => (l.kind === 'garage' ? states[id]?.state === 'closed' : states[id]?.state === 'off')));
   const silent = everyLock.filter((x) => x.l.ids.some((id) => isBlank(states[id])));
-  const locks = active('lock').filter((x) => !x.l.quiet && x.l.ids.some((id) => !['locked', 'locking', 'unknown', 'unavailable'].includes(states[id]?.state ?? 'unknown')));
+  const locks = active('lock').filter((x) => !x.l.quiet && (ajar(x.l, states) || x.l.ids.some((id) => !['locked', 'locking', 'unknown', 'unavailable'].includes(states[id]?.state ?? 'unknown'))));
   const jammed = locks.find((x) => x.l.ids.some((id) => states[id]?.state === 'jammed'));
   const garages = active('garage').filter((x) => !x.l.quiet);
   const open = active('contact');
@@ -130,35 +141,45 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
     const s = xs.length === 2 ? `${where(xs[0])} and ${where(xs[1])} are ${word}.` : '';
     return s.length > 0 && s.length <= 46 ? s : '';
   };
+  // In a home with locks an open patio door is an ordinary day. It is news with the alarm on, or with nobody in.
+  const armed = m.watch.alarms.some((id) => states[id]?.state.startsWith('armed'));
+  const people = m.watch.people.filter((id) => !isBlank(states[id]));
+  const empty = people.length > 0 && people.every((id) => states[id].state !== 'home');
+  const loud = open.length > 0 && (!everyLock.length || armed || empty);
   let first: string;
-  if (smoke.length) first = `${friendly(states[smoke[0]])} has gone off.`;
+  if (smoke.length) first = `${danger(smoke[0])}.`;
   else if (rung.length) first = states[rung[0]].state === 'pending' ? 'The alarm is about to go off.' : 'The alarm has gone off.';
-  else if (water.length) first = `Water found: ${lower(friendly(states[water[0]]).replace(/\s*(flood|leak|water)?\s*sensor$/i, ''))}.`;
+  else if (water.length) first = `${danger(water[0])}${water.length > 1 ? `, and ${lower(countWord(water.length - 1))} more` : ''}.`;
   else if (jammed) first = `${where(jammed).replace(/\s*lock$/i, '') || 'A door'} lock is jammed.`;
   else if (locks.length) {
     first = locks.length === 1
-      ? `${where(locks[0]).replace(/\s*lock$/i, '') || 'A door'} is unlocked.`
+      ? `${where(locks[0]).replace(/\s*lock$/i, '') || 'A door'} is ${ajar(locks[0].l, states) ? 'open' : 'unlocked'}.`
       : both(locks, 'unlocked') || `${countWord(locks.length)} doors are unlocked.`;
   } else if (garages.length) first = garages.length === 1 ? `${where(garages[0])} is open.` : `${countWord(garages.length)} garage doors are open.`;
-  else if (open.length) {
+  else if (loud) {
     const word = open.every((x) => /window|skylight/i.test(x.l.name) || x.l.ids.some((id) => states[id]?.attributes.device_class === 'window')) ? 'windows' : 'doors';
     first = open.length === 1 ? `${where(open[0])} is open.` : both(open, 'open') || `${countWord(open.length)} ${word} are open.`;
   } else if (silent.length) first = silent.length === 1 ? `${where(silent[0])} lock is offline.` : `${countWord(silent.length)} locks are offline.`;
-  else if (everyLock.length && shut && everyLock.every((x) => x.l.ids.every((id) => states[id]?.state === 'locked'))) first = 'Everything is locked.';
+  else if (everyLock.length) {
+    // Only what has a lock is locked. The rest is shut, or it is not.
+    const who = everyLock.length === 1 ? `${where(everyLock[0]).replace(/\s*lock$/i, '') || 'The door'} is` : `${countWord(everyLock.length)} doors are`;
+    first = `${who} locked${shut && everyDoor.length ? ', the rest is shut' : ''}.`;
+  }
   else first = `${hello}.`;
 
   const roomsWith = (kind: LineKind, test: (e: HassEntity) => boolean) =>
     new Set(lines.filter((x) => x.l.kind === kind && x.l.ids.some((id) => states[id] && test(states[id]))).map((x) => x.room)).size;
-  const lit = roomsWith('light', (e) => e.state === 'on');
+  const lit = new Set(active('light').filter((x) => lines.includes(x)).map((x) => x.room)).size;
   const playing = roomsWith('media', (e) => e.state === 'playing');
   const inRooms = (n: number) => `${lower(countWord(n))} room${n === 1 ? '' : 's'}`;
-  const parts: string[] = [];
+  const parts: string[] = open.length && !loud && !smoke.length && !water.length && !rung.length ? [open.length === 1 ? `${where(open[0])} is open` : `${countWord(open.length)} others are open`] : [];
   const lamps = [...new Set(lines.filter((x) => x.l.kind === 'light').flatMap((x) => x.l.ids))];
   const quietLamps = lamps.filter((id) => isBlank(states[id])).length;
   // A light in a hidden room is none of Home's business, but "all" would be untrue.
   const hiddenLit = !lit && m.floors.some((f) => f.rooms.some((r) => r.lines.some((l) => l.kind === 'light' && l.ids.some((id) => states[id]?.state === 'on'))));
-  if (lit) parts.push(`Lights on in ${inRooms(lit)}`);
-  else if (lamps.length && !hiddenLit && quietLamps < lamps.length) parts.push(quietLamps ? `Lights off, ${lower(countWord(quietLamps))} offline` : 'All lights off');
+  const add = (s: string) => parts.push(parts.length ? lower(s) : s);
+  if (lit) add(`Lights on in ${inRooms(lit)}`);
+  else if (lamps.length && !hiddenLit && quietLamps < lamps.length) add(quietLamps ? `Lights off, ${lower(countWord(quietLamps))} offline` : 'All lights off');
   if (playing) parts.push(`${parts.length ? 'sound' : 'Sound'} in ${inRooms(playing)}`);
   const second = parts.join(', ');
   return `${first}\n${second ? `${second.charAt(0).toUpperCase()}${second.slice(1)}.` : ''}${smoke.length || rung.length || water.length ? '\nhot' : ''}`;

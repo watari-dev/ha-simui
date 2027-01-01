@@ -55,7 +55,7 @@
 .sh-clock p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 14px; font-size: 21px; color: var(--muted); letter-spacing: -0.015em; }
 .sh-clock .sh-wx { font-size: 21px; color: var(--text); }
 .sh-wall .sh-say { margin-top: 34px; font-size: clamp(32px, 3.1cqw, 46px); line-height: 1.12; }
-.sh-wall .sh-say span { font-size: inherit; line-height: inherit; letter-spacing: inherit; }
+.sh-wall .sh-say span { font-size: .74em; line-height: 1.24; letter-spacing: inherit; }
 .sh-wallfoot { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
 .sh-wallfoot .sh-row { min-height: 64px; }
 .sh-wallkeys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }

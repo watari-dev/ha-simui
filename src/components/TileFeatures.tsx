@@ -10,6 +10,8 @@ import '../home/home.css';
 import { Choice, ConfirmButton, Segment, Stepper, type Option } from './Controls';
 import { speedsOf } from './fanSpeeds';
 import { useAct, type Act } from './useAct';
+import { useHassSource } from '../hass/context';
+import { kinFor } from '../home/kin';
 
 /**
  * The strip of small controls under a card's name, also used in the right-click menu. Every
@@ -66,9 +68,11 @@ const MODE_ICON: Record<string, typeof Flame> = { heat: Flame, cool: Snowflake, 
 function Modes({ e, modes, style, act }: P & { modes: string[]; style?: 'icons' | 'dropdown' }) {
   // The card may have been set up for another thermostat: offer only what this one has.
   const has = (e.attributes.hvac_modes as string[] | undefined) ?? [];
+  const blows = kinFor(useHassSource()).fanOf.has(e.entity_id); // its "cool" is only the fan
   const options: Option[] = modes.filter((m) => has.includes(m)).map((m) => {
-    const Icon = MODE_ICON[m] ?? Power;
-    return { value: m, label: MODE[m] ?? prettyState(m), icon: <Icon size={17} /> };
+    const fan = blows && m === 'cool';
+    const Icon = fan ? Fan : MODE_ICON[m] ?? Power;
+    return { value: m, label: fan ? 'Fan' : MODE[m] ?? prettyState(m), icon: <Icon size={17} /> };
   });
   if (!options.length) return null;
   const pick = (m: string) => act('climate.set_hvac_mode', { hvac_mode: m });
@@ -86,7 +90,9 @@ function FanModes({ e, act }: P) {
 function Target({ e, act }: P) {
   const a = e.attributes;
   const max = Number(a.max_temp ?? 35);
-  if (a.temperature == null || !can(e, 1)) return null;
+  // Changing it while a fan heater only blows would start the heater.
+  const heater = kinFor(useHassSource()).fanOf.has(e.entity_id);
+  if (a.temperature == null || !can(e, 1) || (heater && e.state !== 'heat')) return null;
   return (
     <Stepper label="Temperature" value={Number(a.temperature)} min={Number(a.min_temp ?? 7)} max={max} step={Number(a.target_temp_step) || (max > 50 ? 1 : 0.5)}
       onSet={(v) => act('climate.set_temperature', { temperature: v })} />

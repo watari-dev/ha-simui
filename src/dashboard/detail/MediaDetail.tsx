@@ -155,7 +155,7 @@ function PlayIn({ e }: { e: HassEntity }) {
   useEffect(() => {
     let live = true;
     void fetchRawRegistry(source).then((raw) => {
-      if (live) setPlatform(new Map((raw?.entities as { entity_id: string; platform?: string }[] | undefined)?.map((x) => [x.entity_id, x.platform ?? ''])));
+      if (live) setPlatform(new Map((raw?.entities as { entity_id: string; platform?: string; hidden_by?: string | null }[] | undefined)?.filter((x) => !x.hidden_by).map((x) => [x.entity_id, x.platform ?? ''])));
     });
     return () => { live = false; };
   }, [source]);

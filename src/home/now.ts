@@ -8,9 +8,10 @@ import type { CameraInfo } from '../camera/list';
 import { isGuarded } from '../dashboard/rows/guard';
 import { byText, domainOf, friendly } from '../util';
 import { leavesOf } from './curate';
-import { OTHER, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
+import { acSay } from './ac';
+import { OTHER, watched, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
 import { countWord } from './names';
-import { isBlank, isDead, list, lower, markOf, plainLower, saysWhere } from './status';
+import { ajar, isBlank, isDead, list, lower, markOf, plainLower, saysWhere } from './status';
 import { warmthOf } from './warmth';
 
 export interface Placed { line: Line; room: HomeRoom | null }
@@ -22,6 +23,13 @@ export const roomsOf = (m: HomeModel): HomeRoom[] => everyRoom(m).filter((r) => 
 
 /** A room's name in a sentence. The bucket for devices without a room has none. */
 const called = (r: HomeRoom | null): string => (!r || r.id === OTHER ? '' : r.name);
+
+/** A place with nothing to press: a cupboard with a thermometer, a lane with a camera. */
+export const isBare = (r: HomeRoom): boolean => r.lines.every((l) => l.kind === 'camera' || l.quiet);
+
+/** What a page keeps folded until somebody asks: the sockets of routers and bridges, the fan over a shower. */
+const VENTS = /\b(exhaust|extractor|ventilation|range ?hood|bathroom fan)\b/i;
+export const folded = (tab: string | null, l: Line): boolean => (tab === 'switches' ? !!l.quiet : tab === 'climate' && l.kind === 'fan' && VENTS.test(l.name));
 
 /** A home so small that every device fits on Home. It needs no list of rooms. Hiding rooms does not make it small. */
 export function isSmall(m: HomeModel): boolean {
@@ -40,7 +48,7 @@ export function placed(m: HomeModel, kinds: LineKind[], all?: 'all'): Placed[] {
   ];
 }
 
-export const idsOf = (list: Placed[]): string[] => list.flatMap((p) => p.line.ids);
+export const idsOf = (list: Placed[]): string[] => list.flatMap((p) => watched(p.line));
 
 export const lightsOf = (r: HomeRoom): Line[] => visible(r).filter((l) => l.kind === 'light');
 const isOn = (id: string, s: HassEntities) => s[id]?.state === 'on';
@@ -55,8 +63,9 @@ export function litLamps(lines: Line[], states: HassEntities): string[] {
 
 // ── doors ───────────────────────────────────────────────────────────────────
 
-/** Worst first: unlocked, a garage door open, then any other door or window. 8: nobody knows. 9: shut. */
+/** Worst first: 0 unlocked, 1 a garage door or a locked door standing open, 2 any other door or window. 8: nobody knows. 9: shut. */
 export function openness(p: Placed, states: HassEntities): number {
+  if (ajar(p.line, states)) return p.line.ids.every((id) => states[id]?.state === 'locked') ? 1 : 0;
   if (p.line.ids.some((id) => isBlank(states[id]))) return 8;
   const m = markOf(p.line, states);
   if (m === 'o') return 8;
@@ -92,18 +101,20 @@ export function roomNow(r: HomeRoom, s: HassEntities): RoomNow {
   const lines = visible(r).filter((l) => !l.quiet);
   const active = (k: LineKind) => lines.filter((l) => l.kind === k && markOf(l, s) === 'a');
   const at = (k: LineKind) => active(k).map((line) => ({ line, room: r }));
-  const unlocked = at('lock').some((p) => openness(p, s) === 0);
-  const garage = active('garage').length > 0;
+  const standing = active('lock').some((l) => ajar(l, s));
+  const unlocked = !standing && at('lock').some((p) => openness(p, s) === 0);
+  const garage = active('garage').length > 0 || standing;
   const contacts = active('contact');
   const pane = contacts.length > 0 && contacts.every((l) => /window|skylight/i.test(l.name) || l.ids.some((id) => s[id]?.attributes.device_class === 'window'));
-  const doing = active('climate').flatMap((l) => l.ids.map((id) => String(s[id]?.attributes.hvac_action ?? '')));
+  const doing = [...active('climate').flatMap((l) => l.ids), ...active('fan').flatMap((l) => l.heater ?? [])].map((id) => String(s[id]?.attributes.hvac_action ?? ''));
   const w = warmthOf(r.temperatures, s);
   return {
     lit: active('light').length,
     music: active('media').some((l) => l.ids.some((id) => s[id]?.state === 'playing')),
     open: unlocked ? 'Unlocked' : garage ? 'Door open' : contacts.length ? (pane ? 'Window open' : 'Door open') : '',
     hot: unlocked || garage,
-    air: doing.some((d) => /heating/.test(d)) ? 'Heating' : doing.includes('cooling') ? 'Cooling' : '',
+    // A fan heater says "cooling" when it only blows.
+    air: doing.some((d) => /heating/.test(d)) ? 'Heating' : active('climate').some((l) => l.ids.some((id) => s[id]?.attributes.hvac_action === 'cooling')) ? 'Cooling' : '',
     temp: w ? Math.round(w.v) : null,
     offline: lines.length > 0 && lines.every((l) => markOf(l, s) === 'o'),
   };
@@ -129,6 +140,12 @@ export function allDark(lines: Line[], s: HassEntities): boolean {
   return ids.length > 0 && !ids.some((id) => s[id].state === 'on') && ids.length === lines.flatMap((l) => l.ids).length;
 }
 
+/** "two more unlocked, one more open": an unlocked door is not an open one. */
+function andMore(lines: Line[], s: HassEntities): string {
+  const bolts = lines.filter((l) => l.kind === 'lock' && !ajar(l, s)).length;
+  return [[bolts, 'unlocked'], [lines.length - bolts, 'open']].filter(([n]) => n).map(([n, w]) => `${lower(countWord(Number(n)))} more ${w}`).join(', ');
+}
+
 /** The sentence under a room's name on its own page. */
 export function roomSay(r: HomeRoom, s: HassEntities): string {
   const n = roomNow(r, s);
@@ -136,8 +153,8 @@ export function roomSay(r: HomeRoom, s: HassEntities): string {
   const doors = ['lock', 'garage', 'contact'].flatMap((k) => lines.filter((l) => l.kind === k && openness({ line: l, room: r }, s) < 3));
   const facts = [
     n.lit ? `${countWord(n.lit)} light${n.lit === 1 ? '' : 's'} on` : '',
-    ...doors.slice(0, 2).map((l) => `${plainLower(l.name)} is ${l.kind === 'lock' ? 'unlocked' : 'open'}`),
-    doors.length > 2 ? `${lower(countWord(doors.length - 2))} more open` : '',
+    ...doors.slice(0, 2).map((l) => `${plainLower(l.name)} is ${l.kind === 'lock' && !ajar(l, s) ? 'unlocked' : 'open'}`),
+    andMore(doors.slice(2), s),
     n.air ? lower(n.air) : '',
     n.music ? 'music playing' : '',
   ].filter(Boolean);
@@ -174,20 +191,30 @@ export function tabSay(tab: string, m: HomeModel, s: HassEntities): string {
     return x.gone ? rest('Lights off', x) : allDark(rooms.flatMap((r) => r.lines.filter((l) => l.kind === 'light')), s) ? rest('Every light is off', x) : 'Lights off.';
   }
   if (tab === 'climate') {
-    const x = split(inEvery('climate'));
+    const units = m.house.filter((l) => l.zones);
+    const big = units.map((l) => acSay(l.ids[0], l.zones!, s)).filter(Boolean).join('. ');
+    const x = split(inEvery('climate').filter((p) => !p.line.zones));
+    const warm = inEvery('fan').filter((p) => p.line.heater && /heating/.test(String(s[p.line.heater]?.attributes.hvac_action ?? '')));
     const doing = (what: RegExp) => x.on.filter((p) => p.line.ids.some((id) => what.test(String(s[id]?.attributes.hvac_action ?? ''))));
     const part = (word: string, ps: Placed[]) => {
       if (!ps.length) return '';
       const names = namesOf(ps);
       return !names.length ? word : names.length <= 2 ? `${word} ${list(names)}` : `${word} ${inRooms(names)}`;
     };
-    const said = [part('heating', doing(/heating/)), part('cooling', doing(/^cooling/))].filter(Boolean).join(', ');
-    if (said) return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+    const said = [part('heating', [...doing(/heating/), ...warm]), part('cooling', doing(/^cooling/))].filter(Boolean).join(', ');
+    if (said || big) return `${[big, said && `${said.charAt(0).toUpperCase()}${said.slice(1)}`].filter(Boolean).join('. ')}.`;
+    if (!x.all && units.length) return 'The A/C is off.';
     if (!x.on.length) return rest('Nothing is heating or cooling', x);
     return `${countWord(x.on.length)} on${doing(/idle/).length === x.on.length ? ', and waiting' : ''}.`;
   }
   if (tab === 'blinds') {
-    const x = split(inEvery('cover', 'garage'));
+    const all = inEvery('cover');
+    // Nobody knows about some blinds, so nothing is said about "all" of them.
+    if (all.some((p) => p.line.blindly)) {
+      const y = split(all.filter((p) => !p.line.blindly));
+      return y.on.length ? `${countWord(y.on.length)} open.` : '';
+    }
+    const x = split(all);
     const known = x.all - x.gone;
     if (!known) return rest('', x);
     const tail = x.gone ? `, ${offline(x.gone)}.` : '.';
@@ -205,13 +232,13 @@ export function tabSay(tab: string, m: HomeModel, s: HassEntities): string {
     const open = all.filter((_, i) => at[i] < 8).sort((a, b) => openness(a, s) - openness(b, s));
     const words = (p: Placed) => {
       const room = called(p.room);
-      return `${saysWhere(p.line.name, room) ? p.line.name : `${room} ${plainLower(p.line.name)}`} is ${openness(p, s) === 0 ? 'unlocked' : 'open'}`;
+      return `${saysWhere(p.line.name, room) ? p.line.name : `${room} ${plainLower(p.line.name)}`} is ${openness(p, s) === 0 && !ajar(p.line, s) ? 'unlocked' : 'open'}`;
     };
-    if (open.length) return open.length <= 2 ? `${open.map(words).join(', ')}.` : `${words(open[0])}, ${lower(countWord(open.length - 1))} more open.`;
+    if (open.length) return open.length <= 2 ? `${open.map(words).join(', ')}.` : `${words(open[0])}, ${andMore(open.slice(1).map((p) => p.line), s)}.`;
     return all.length && at.every((n) => n === 9) ? 'Everything is shut.' : '';
   }
   if (tab === 'switches') {
-    const x = split(inEvery('switch'));
+    const x = split(inEvery('switch').filter((p) => !folded(tab, p.line)));
     return x.on.length ? `${countWord(x.on.length)} on.` : rest('All off', x);
   }
   return '';

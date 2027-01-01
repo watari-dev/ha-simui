@@ -17,6 +17,14 @@ const EXTRA: HassEntity[] = [
   ent('light.office_strip', 'on', { friendly_name: 'Office Strip', brightness: 140, color_mode: 'hs', hs_color: [212, 70], supported_color_modes: ['hs'], effect_list: ['None', 'Rainbow', 'Slow fade', 'Candle', 'Sparkle'], effect: 'None', supported_features: 4 }),
   ent('light.porch_light', 'on', { friendly_name: 'Porch Light', color_mode: 'onoff', supported_color_modes: ['onoff'] }),
   ent('climate.landing', 'heat_cool', { friendly_name: 'Landing Thermostat', current_temperature: 21.5, current_humidity: 46, target_temp_low: 19, target_temp_high: 24, min_temp: 7, max_temp: 35, target_temp_step: 0.5, hvac_action: 'idle', hvac_modes: ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'], fan_modes: ['auto', 'low', 'medium', 'high', 'quiet'], fan_mode: 'auto', preset_modes: ['none', 'eco', 'away'], preset_mode: 'none', swing_modes: ['off', 'vertical'], swing_mode: 'off', supported_features: 2 | 8 | 16 | 32 | 128 | 256 }),
+  // One air conditioner for the house, with a vent for each floor. The unit is set to a mode, the vents open and shut.
+  ent('climate.house', 'cool', { friendly_name: 'Controller House A/C', current_temperature: 24, temperature: 22, min_temp: 15, max_temp: 30, target_temp_step: 0.5, hvac_modes: ['cool', 'heat', 'fan_only', 'dry', 'off'], fan_modes: ['low', 'medium', 'high', 'auto'], fan_mode: 'medium', supported_features: 1 | 8 | 128 | 256 }),
+  ent('climate.upstairs', 'fan_only', { friendly_name: 'Upstairs A/C', current_temperature: 25.3, temperature: 22, min_temp: 15, max_temp: 30, hvac_modes: ['fan_only', 'heat_cool', 'off'], supported_features: 1 | 128 | 256 }),
+  ent('climate.downstairs', 'off', { friendly_name: 'Downstairs A/C', current_temperature: 23.1, temperature: 22, min_temp: 15, max_temp: 30, hvac_modes: ['fan_only', 'heat_cool', 'off'], supported_features: 1 | 128 | 256 }),
+  // A fan that also heats: two entities, one machine.
+  ent('fan.office_heater', 'on', { friendly_name: 'Office Fan Heater', percentage: 50, percentage_step: 10, oscillating: false, preset_modes: ['Auto', 'Normal'], preset_mode: 'Normal', supported_features: 1 | 2 | 8 | 16 | 32 }),
+  ent('climate.office_heater', 'fan_only', { friendly_name: 'Office Fan Heater', current_temperature: 21, temperature: 23, min_temp: 1, max_temp: 37, hvac_action: 'fan', hvac_modes: ['off', 'heat', 'fan_only'], supported_features: 1 }),
+  ent('switch.office_heater_night_mode', 'off', { friendly_name: 'Office Fan Heater Night Mode' }),
   ent('climate.bathroom_heater', 'heat', { friendly_name: 'Bathroom Heater', current_temperature: 19.5, temperature: 22, min_temp: 5, max_temp: 30, target_temp_step: 0.5, hvac_action: 'heating', hvac_modes: ['off', 'heat'], supported_features: 1 }),
   ent('fan.bedroom_ceiling_fan', 'on', { friendly_name: 'Bedroom Ceiling Fan', percentage: 67, percentage_step: 100 / 3, direction: 'forward', oscillating: false, preset_modes: ['auto', 'sleep', 'breeze'], preset_mode: null, supported_features: 63 }),
   ent('cover.living_room_curtain', 'open', { friendly_name: 'Living Room Curtains', device_class: 'curtain', current_position: 80, supported_features: 15 }),
@@ -71,9 +79,17 @@ const ROOMS: Record<string, string[]> = {
   kitchen: ['cover.kitchen_skylight', 'binary_sensor.kitchen_smoke'],
   hallway: ['lock.back_door', 'siren.hall', 'binary_sensor.hall_motion'],
   bedroom: ['fan.bedroom_ceiling_fan', 'humidifier.bedroom'],
-  office: ['light.office_strip', 'cover.office_venetian'],
+  office: ['light.office_strip', 'cover.office_venetian', 'fan.office_heater', 'climate.office_heater', 'switch.office_heater_night_mode'],
   garden: ['cover.driveway_gate', 'valve.garden_tap', 'lock.shed', 'lawn_mower.robot', 'light.porch_light', 'binary_sensor.patio_door'],
 };
+
+/** Which of them are one machine, and what that machine hangs on. */
+const MACHINES: [device: string, entities: string[], via?: string][] = [
+  ['house_ac', ['climate.house']],
+  ['upstairs_vent', ['climate.upstairs'], 'house_ac'],
+  ['downstairs_vent', ['climate.downstairs'], 'house_ac'],
+  ['office_heater', ['fan.office_heater', 'climate.office_heater', 'switch.office_heater_night_mode']],
+];
 
 const STATE: Record<string, string> = {
   'lock.lock': 'locked', 'lock.unlock': 'unlocked', 'lock.open': 'open', 'alarm_control_panel.alarm_disarm': 'disarmed', 'alarm_control_panel.alarm_arm_home': 'armed_home',
@@ -168,8 +184,9 @@ export function withExtraDevices(base: HassSource): HassSource {
 
   const registry = base.registry && {
     ...base.registry,
+    devices: [...base.registry.devices, ...MACHINES.map(([id, , via]) => ({ id, area_id: null, via_device_id: via ?? null }))],
     entities: [...base.registry.entities, ...EXTRA.map((e): EntityRegistryEntry & { platform: string } => ({
-      entity_id: e.entity_id, device_id: null, platform: 'sample', area_id: Object.keys(ROOMS).find((r) => ROOMS[r].includes(e.entity_id)) ?? null,
+      entity_id: e.entity_id, device_id: MACHINES.find(([, ids]) => ids.includes(e.entity_id))?.[0] ?? null, platform: 'sample', area_id: Object.keys(ROOMS).find((r) => ROOMS[r].includes(e.entity_id)) ?? null,
     }))],
   };
 

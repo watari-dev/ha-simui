@@ -14,7 +14,7 @@
 .sh-gap { flex: 1; }
 .sh-tabs { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sh-wx, .sh-people { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
-.sh-wx { margin-left: 12px; }
+.sh .sh-wx { margin-left: 12px; min-height: 36px; border-radius: 18px; }
 .sh-wx svg { color: var(--muted); }
 .sh-people b { font-weight: 500; }
 .sh-people { flex: none; }
@@ -90,6 +90,13 @@
 .sh .sh-empty { padding: 32px 6px; color: var(--muted); font-size: 15px; }
 .sh-house { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); margin-bottom: 26px; }
 .sh-house > .sh-quiet { grid-column: 1 / -1; }
+.sh-doors > .sh-card { margin-bottom: 26px; }
+.sh .sh-quiet.is-said { color: var(--text); }
+.sh .sh-fold { margin-top: 18px; padding-inline: 6px; }
+/* A page somebody arranged: a line about it, and the way back. */
+.sh-own { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 22px 6px; font-size: 13.5px; color: var(--muted); }
+.sh-own p { flex: 0 1 auto; }
+.sh-cards > .sh-own { margin: 16px 0 0 6px; }
 /* One line does not need the whole page: it is as wide as a column under it. */
 @container home (min-width: 784px) { .sh-house:has(> .sh-row:only-child) { width: calc(50% - 8px); } }
 @container home (min-width: 1160px) { .sh-house:has(> .sh-row:only-child) { width: calc((100% - 32px) / 3); } }
@@ -156,6 +163,14 @@
 .sh .sh-tog[aria-checked='true'], .sh-card .sh-tog[aria-checked='true'] { background: var(--text); }
 .sh-tog[aria-checked='true']::after { transform: translateX(20px); background: var(--bg); }
 
+/* The floors or rooms an air conditioner reaches, under its line. */
+.sh-row.has-zones { flex-wrap: wrap; row-gap: 9px; padding-bottom: 12px; }
+.sh-row.has-zones .sh-tt { flex-basis: calc(100% - 210px); min-height: 44px; }
+.sh-zones { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.sh .sh-zones button, .sh-card .sh-zones button { flex: 1 1 0; min-width: max-content; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--btn); color: var(--muted); font-weight: 600; font-size: 13px; text-align: center; white-space: nowrap; transition: background 0.2s, color 0.2s; }
+.sh .sh-zones button:hover:not(:disabled) { background: var(--btnh); }
+.sh .sh-zones [aria-pressed='true'], .sh-card .sh-zones [aria-pressed='true'], .sh .sh-zones [aria-pressed='true']:hover { background: var(--text); color: var(--bg); }
+.sh-zones button:disabled { opacity: 0.45; }
 .sh-step { display: flex; align-items: center; gap: 4px; flex: none; }
 .sh-step button, .sh .sh-rb, .sh-card .sh-rb { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: var(--btn); }
 /* 38px to look at, 44px to hit. */
@@ -166,7 +181,6 @@
 .sh-step button:hover, .sh .sh-rb:hover, .sh-card .sh-rb:hover { background: var(--btnh) !important; }
 .sh-step b { min-width: 40px; text-align: center; font-size: 15px; font-weight: 600; }
 .sh-step b.is-range { min-width: 58px; font-size: 14px; }
-.sh-step.is-off b { color: var(--muted); }
 .sh-pair { display: flex; gap: 6px; flex: none; }
 .sh-pair button:disabled { opacity: 0.35; cursor: default; }
 .sh .sh-pill, .sh-card .sh-pill { flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: var(--btn); font-size: 13.5px; font-weight: 600; }

@@ -1,11 +1,15 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import {
-  Bot, ChevronDown, ChevronUp, Lamp, LampCeiling, Lightbulb, Plug, Square, WashingMachine, Zap,
+  Blinds, Bot, ChevronDown, ChevronUp, Lamp, LampCeiling, Lightbulb, Plug, Square, WashingMachine, Zap,
 } from 'lucide-react';
-import { useAggregate, useEntity } from '../hass/context';
+import { useAggregate, useEntity, useHassSource } from '../hass/context';
 import type { HassEntity } from '../types';
 import { domainOf, prettyState, supportsFeature } from '../util';
+import { AcRow, ZoneRow } from './AcRow';
 import { AirRow, ClimateRow } from './ClimateRow';
+import { FanRow } from './FanRow';
+import { kinFor } from './kin';
+import { useGuesses } from './useGuesses';
 import { SureButton } from '../dashboard/rows/controls';
 import { useGuarded } from '../dashboard/rows/useGuarded';
 import { AlarmRow, ContactRow, GarageRow, LockRow, SirenRow, ValveRow } from './doors';
@@ -13,7 +17,7 @@ import { Disc, Row, Toggle } from './Row';
 import { Rail } from './Rail';
 import { MediaRow } from './MediaRow';
 import { useHomeActions } from './homeContext';
-import { BlindPicture, FanPicture, PanePicture } from './pictures';
+import { BlindPicture, PanePicture } from './pictures';
 import { hueOf, lampColor, showsColor } from './lampColor';
 import { ICON, type P, type RowProps } from './rowTypes';
 import { useLineCall, useLineEntity } from './useLine';
@@ -48,7 +52,7 @@ function OneLine(props: RowProps) {
   const p = { ...props, e: entity };
   switch (props.line.kind) {
     case 'light': return <LightRow {...p} />;
-    case 'climate': return <ClimateRow {...p} />;
+    case 'climate': return <AnyClimate {...p} />;
     case 'cover': return <CoverRow {...p} />;
     case 'garage': return <GarageRow {...p} />;
     case 'fan': return <FanRow {...p} />;
@@ -64,6 +68,19 @@ function OneLine(props: RowProps) {
     case 'valve': return <ValveRow {...p} />;
     default: return entity.entity_id.startsWith('siren.') ? <SirenRow {...p} /> : <SwitchRow {...p} />;
   }
+}
+
+/** A thermostat may be only one part of a machine, also on a card somebody made with it. */
+function AnyClimate(p: P) {
+  const kin = kinFor(useHassSource());
+  const id = p.e.entity_id;
+  const fan = kin.fanOf.get(id);
+  const line = useMemo(() => (fan ? { ...p.line, kind: 'fan' as const, ids: [fan], heater: id } : p.line), [p.line, fan, id]);
+  if (fan) return <OneLine line={line} />;
+  const zones = kin.zonesOf.get(id);
+  if (zones) return <AcRow {...p} zones={zones} />;
+  const ac = kin.acOf.get(id);
+  return ac ? <ZoneRow {...p} ac={ac} zones={kin.zonesOf.get(ac)!} /> : <ClimateRow {...p} />;
 }
 
 export function canDim(e: HassEntity): boolean {
@@ -100,7 +117,7 @@ function LightRow({ line, e }: P) {
           value={(color[0] / 360) * 100}
           label={`${line.name} colour`}
           text={(v) => `Hue ${Math.round(v * 3.6)}`}
-          onSet={(v) => call('light', 'turn_on', { hs_color: [Math.min(359, Math.round(v * 3.6)), Math.max(60, Math.round(color[1]))] })}
+          onSet={(v) => call('light', 'turn_on', { hs_color: [Math.min(359, Math.round(v * 3.6)), Math.max(20, Math.round(color[1]))] })}
         />
       ) : null}
     />
@@ -114,60 +131,40 @@ function CoverRow({ line, e }: P) {
   const call = useLineCall(line.ids);
   const [live, setLive] = useState<number | null>(null);
   const pos = Number(e.attributes.current_position ?? (e.state === 'closed' ? 0 : 100));
-  const slides = supportsFeature(e, 4) && e.attributes.current_position != null;
+  const unsure = useGuesses(line.ids);
+  const slides = !unsure && supportsFeature(e, 4) && e.attributes.current_position != null;
   const shown = live ?? pos;
-  const flip = () => call('cover', pos > 50 || (!slides && e.state !== 'closed') ? 'close_cover' : 'open_cover');
+  // The same as in Home Assistant and in the menu: whatever is not shut, shuts.
+  const flip = () => call('cover', e.state === 'closed' ? 'open_cover' : 'close_cover');
   const pane = /window|awning/.test(String(e.attributes.device_class ?? ''));
   const sheer = /sheer|shear|curtain/i.test(line.name);
   // A blind may follow a tap on its picture. A window that opens should not.
-  const picture = pane ? <span className="sh-pic"><PanePicture open={shown > 0} /></span> : (
+  // No picture of a blind that nobody knows the place of.
+  const picture = unsure ? <Disc on={false} label=""><Blinds {...ICON} /></Disc> : pane ? <span className="sh-pic"><PanePicture open={shown > 0} /></span> : (
     <button type="button" className="sh-pic" aria-label={`${line.name} open or close`} onClick={flip}>
       <BlindPicture open={shown} sheer={sheer} />
     </button>
   );
   const moving = MOVING[e.state];
+  const stop = <button type="button" className="sh-rb" aria-label={`Stop ${line.name}`} onClick={() => call('cover', 'stop_cover')}><Square size={13} fill="currentColor" /></button>;
   return (
     <Row
       line={line}
       className="is-lit is-plain"
       lead={picture}
-      state={live === null && moving ? moving : slides ? openText(shown) : e.state === 'unknown' ? 'No report yet' : prettyState(e.state)}
-      control={slides ? (
+      state={live === null && moving ? moving : unsure ? 'Position unknown' : slides ? openText(shown) : e.state === 'unknown' ? 'No report yet' : prettyState(e.state)}
+      control={slides && moving && live === null && supportsFeature(e, 8) ? stop : slides ? (
         <Rail value={pos} label={line.name} text={openText} atEnd onLive={setLive}
           onSet={(v) => call('cover', 'set_cover_position', { position: v })} />
       ) : (
         <div className="sh-pair">
-          {moving && supportsFeature(e, 8)
-            ? <button type="button" className="sh-rb" aria-label={`Stop ${line.name}`} onClick={() => call('cover', 'stop_cover')}><Square size={13} fill="currentColor" /></button>
-            : <>
-                <button type="button" className="sh-rb" aria-label={`Open ${line.name}`} disabled={e.state === 'open' && !e.attributes.assumed_state} onClick={() => call('cover', 'open_cover')}><ChevronUp size={18} /></button>
-                <button type="button" className="sh-rb" aria-label={`Close ${line.name}`} disabled={e.state === 'closed' && !e.attributes.assumed_state} onClick={() => call('cover', 'close_cover')}><ChevronDown size={18} /></button>
-              </>}
+          {moving && supportsFeature(e, 8) ? stop : <>
+            <button type="button" className="sh-rb" aria-label={`Open ${line.name}`} disabled={e.state === 'open' && !unsure} onClick={() => call('cover', 'open_cover')}><ChevronUp size={18} /></button>
+            {unsure && supportsFeature(e, 8) && stop}
+            <button type="button" className="sh-rb" aria-label={`Close ${line.name}`} disabled={e.state === 'closed' && !unsure} onClick={() => call('cover', 'close_cover')}><ChevronDown size={18} /></button>
+          </>}
         </div>
       )}
-    />
-  );
-}
-
-function FanRow({ line, e }: P) {
-  const call = useLineCall(line.ids);
-  const [live, setLive] = useState<number | null>(null);
-  const on = e.state === 'on';
-  const speeds = supportsFeature(e, 1);
-  const level = on ? Number(e.attributes.percentage ?? 100) : 0;
-  const shown = live ?? level;
-  const flip = () => call('fan', on ? 'turn_off' : 'turn_on');
-  return (
-    <Row
-      line={line}
-      className={`is-plain ${shown > 0 ? 'is-lit' : ''}`}
-      lead={<Disc on={shown > 0} label={`${line.name} on or off`} onToggle={flip}><FanPicture on={shown > 0} speed={speeds ? shown : undefined} /></Disc>}
-      state={speeds && (e.state !== 'unknown' || live !== null) ? percent(shown) : onOff(e)}
-      control={speeds
-        ? <Rail value={level} label={`${line.name} speed`} text={percent} onLive={setLive}
-            step={Number(e.attributes.percentage_step) || 5}
-            onSet={(v) => (v > 0 ? call('fan', 'set_percentage', { percentage: v }) : call('fan', 'turn_off'))} />
-        : <Toggle on={on} label={line.name} onToggle={flip} />}
     />
   );
 }

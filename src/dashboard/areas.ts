@@ -58,6 +58,9 @@ export interface FloorRegistryEntry {
 export interface DeviceRegistryEntry {
   id: string;
   area_id: string | null;
+  manufacturer?: string | null;
+  /** The device it is reached through: a vent's air conditioner, a lamp's bridge. */
+  via_device_id?: string | null;
 }
 
 export interface EntityRegistryEntry {
@@ -67,6 +70,7 @@ export interface EntityRegistryEntry {
   entity_category?: string | null; // 'diagnostic' | 'config' | null
   hidden_by?: string | null; // set ⇒ hidden by user/integration
   disabled_by?: string | null; // set ⇒ disabled (no live state)
+  platform?: string; // the integration it comes from
 }
 
 // --- Name-keyword fallback (mirrors generateDefault.ts ROOM_KEYWORDS) ---------

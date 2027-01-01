@@ -10,7 +10,7 @@ import { useDashboard } from '../dashboard/store';
 import { friendly, prettyState } from '../util';
 import { useFrame } from './frameContext';
 import { indoors, peopleWords } from './now';
-import type { HomeModel } from './model';
+import { watched, type HomeModel } from './model';
 import { SideScroll } from './SideScroll';
 import { headline } from './status';
 
@@ -22,6 +22,7 @@ const SKY: Record<string, typeof Cloud> = {
 const SKY_WORD: Record<string, string> = { partlycloudy: 'Partly cloudy', 'clear-night': 'Clear', 'lightning-rainy': 'Storm', lightning: 'Storm', 'windy-variant': 'Windy' };
 
 export function Weather({ id }: { id: string }) {
+  const { openSheet } = useDashboard();
   const e = useEntity(id);
   if (!e || e.state === 'unavailable' || e.state === 'unknown') return null;
   const Icon = SKY[e.state] ?? CloudMoon;
@@ -29,10 +30,10 @@ export function Weather({ id }: { id: string }) {
   const known = Number.isFinite(t) && e.attributes.temperature != null;
   const word = SKY_WORD[e.state] ?? prettyState(e.state);
   return (
-    <span className="sh-wx" title={`Outside: ${word}`}>
+    <button type="button" className="sh-wx" title={`Outside: ${word}`} onClick={() => openSheet(id)}>
       <Icon size={19} strokeWidth={1.9} role="img" aria-label={word} />
       {known ? `${Math.round(t)}°` : word}
-    </span>
+    </button>
   );
 }
 
@@ -64,9 +65,9 @@ function hello(): string {
 export function Say({ model }: { model: HomeModel }) {
   const deps = useMemo(
     () => [
-      ...model.house.flatMap((l) => l.ids),
-      ...model.floors.flatMap((f) => f.rooms.flatMap((r) => [...r.lines.flatMap((l) => l.ids), ...r.temperatures])),
-      ...model.watch.smoke, ...model.watch.water, ...model.watch.alarms,
+      ...model.house.flatMap(watched),
+      ...model.floors.flatMap((f) => f.rooms.flatMap((r) => [...r.lines.flatMap(watched), ...r.temperatures])),
+      ...model.watch.smoke, ...model.watch.heard, ...model.watch.water, ...model.watch.alarms, ...model.watch.people,
     ],
     [model],
   );

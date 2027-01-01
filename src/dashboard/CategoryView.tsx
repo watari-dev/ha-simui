@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { CardGrid } from '../editor/CardGrid';
 import { EditorToolbar, EmptyState } from '../editor/chrome';
-import { useHassSource, useEntityKeys } from '../hass/context';
+import { useAggregate, useHassSource, useEntityKeys } from '../hass/context';
 import { Header } from '../home/Header';
+import { watched } from '../home/model';
+import { lightsOf, tabSay } from '../home/now';
+import { AllOff } from '../home/useAllOff';
 import { useHomeModel } from '../home/useHomeModel';
 import '../home/home.css';
 import { useAreas, useRegistry } from './areas';
 import { BlockGrid } from './BlockGrid';
+import { OwnPage } from './OwnPage';
 import { pageName, usePageTabs } from './pageTabs';
 import { tabBlocks } from './presets/fromHome';
 import { getPreset, type Surface } from './presets/index';
@@ -42,7 +46,7 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
   // Made again only when devices come or go. Every block follows its own values.
   const surface = useMemo<Surface>(() => {
     if (!ready) return { blocks: [] };
-    const ctx = { states: source.getStates(), areas, registry };
+    const ctx = { states: source.getStates(), areas, registry, asks: source.asks };
     if (categoryId === 'scenes') return buildScenes(ctx);
     const made = getPreset(categoryId)?.build(ctx) ?? { blocks: [] };
     return AS_ON_HOME.has(categoryId) ? { ...made, blocks: tabBlocks(model, categoryId) } : made;
@@ -56,6 +60,10 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
   });
   const { tabs, more } = usePageTabs(model, categoryId, [{ label: 'Customise this page', onClick: onEditToggle }]);
   const name = pageName(categoryId);
+  // The same sentence, and the same "All off", as on the automatic page.
+  const rooms = useMemo(() => (model && AS_ON_HOME.has(categoryId) ? model.floors.flatMap((f) => f.rooms) : []), [model, categoryId]);
+  const lights = useMemo(() => rooms.filter((r) => !r.aside).flatMap(lightsOf), [rooms]);
+  const said = useAggregate((s) => (rooms.length ? tabSay(categoryId, model!, s) : ''), useMemo(() => [...(rooms.length ? model!.house : []), ...rooms.flatMap((r) => r.lines)].flatMap(watched), [rooms, model]));
 
   // Opened from "Customise this page": go straight to editing, once the home is known.
   const begun = useRef(false);
@@ -70,8 +78,9 @@ export function CategoryView({ categoryId, startEditing }: { categoryId: string;
     return (
       <div className="sh">
         <div className="sh-in">
-          <Header model={model} title={name} tabs={tabs} tab={categoryId} more={more} />
-          {surface.statusStrip && <SurfaceStrip pills={surface.statusStrip} />}
+          <Header model={model} title={name} say={said || undefined} tabs={tabs} tab={categoryId} more={more} action={categoryId === 'lights' && <AllOff lines={lights} />} />
+          {override && onReset && <OwnPage blocks={blocks} onReset={onReset} />}
+          {!AS_ON_HOME.has(categoryId) && surface.statusStrip && <SurfaceStrip pills={surface.statusStrip} />}
           {blocks.length > 0 ? <BlockGrid blocks={blocks} />
             : ready && <p className="sh-empty">{override ? 'This page is empty. Use More, then Customise this page, to add cards.' : EMPTY[categoryId] ?? `Nothing in ${name} yet.`}</p>}
         </div>

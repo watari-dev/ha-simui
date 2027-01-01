@@ -50,7 +50,7 @@ function worksADoor(id: string, e: HassEntity | undefined): boolean {
 const LEAVE_ALONE = new RegExp([
   /fridge|refrigerat|freezer|\bservers?\b|router|modem|\bnas\b|synology|\b(server|network) ?rack\b|\bbridge\b|\bups\b|homepod|\balarm(?! ?clock)|dish ?washer|washer|washing ?machine|(?<!hair ?)dryer/,
   /batter|\bpoe\b|gateway|\bhub\b|\bnetwork\b|\bwi-?fi\b|\baccess ?point\b|\binternet\b|\bnvr\b|raspberry ?pi|home ?assistant|\bsump\b|heat ?pump|boiler/,
-  /aquarium|medical|cpap/,
+  /aquarium|medical|cpap|\bcontroller\b|thermostat|izone/,
   /kühl|gefrier|waschm|trockner|spülm|spüler|frigo|réfrig|congél|congel|nevera|lavadora|lavavajil|lavatrice|lavastovig|koelkast|vriezer|vaatwas|wasmachine/,
   /kylskåp|frys|diskmaskin|tvättmaskin|lodówk|zmywark|pralk|lave-/,
 ].map((r) => r.source).join('|'), 'i');

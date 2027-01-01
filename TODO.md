@@ -3,13 +3,22 @@
 Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. How things work now is in
 [docs/](docs/README.md).
 
-**Status (31 December 2026):** the redesign is released, and 0.7.0 is the latest version.
+**Status (1 January 2027):** 0.8.0 is the latest version.
 
 ## Redesign
 
 - [ ] **Owner: use it in your own Home Assistant** for a few days, on the phone too, and say what is off.
 - [ ] Look at it in the real iPhone and Mac Companion apps. So far only browsers were checked.
 - [ ] Try live video with real cameras, a real doorbell, and full screen on a real iPhone.
+
+## Found when every control was checked, not built
+
+- [ ] Energy: follow what is set up in Home Assistant's own Energy page, and say how much is "Not measured".
+- [ ] Alarm: change the mode while it is on, and name the open doors before it is turned on.
+- [ ] Media: browse and pick something to play. Doorbell: talk back.
+- [ ] Lights: pick a colour while a lamp is off, and favourite colours.
+- [ ] A bathroom or balcony that belongs to a room shows inside that room.
+- [ ] How long a door has been open, from the history, when Home Assistant has just started.
 
 ## Release
 
