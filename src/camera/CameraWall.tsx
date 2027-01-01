@@ -101,8 +101,8 @@ const offline = (cams: CameraInfo[]) => {
 };
 
 /** Home: one camera, as large as the space that is left. */
-export const BigCamera = ({ cam, onOpen, onMenu }: { cam: CameraInfo; onOpen: () => void; onMenu: (x: number, y: number) => void }) =>
-  <CameraPicture key={cam.id} cam={cam} className="is-big" onOpen={onOpen} onMenu={onMenu} />;
+export const BigCamera = ({ cam, label, onOpen, onMenu }: { cam: CameraInfo; /** `short`: something else says where it is. */ label?: 'short'; onOpen: () => void; onMenu: (x: number, y: number) => void }) =>
+  <CameraPicture key={cam.id} cam={cam} label={label} className="is-big" onOpen={onOpen} onMenu={onMenu} />;
 
 /** Security: every camera. The ones out of reach are lines under the pictures. */
 export function CameraWall({ cameras, onOpen, onMenu }: { cameras: CameraInfo[]; onOpen: Open; onMenu?: Menu }) {

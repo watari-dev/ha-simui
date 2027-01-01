@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useAggregate, useEntity, useHassSource } from '../../hass/context';
-import { acWords, aims, leader } from '../../home/ac';
+import { acWords, aims, leader, tintOf } from '../../home/ac';
 import { kinFor } from '../../home/kin';
 import { FanDetail } from './FanDetail';
 import { ZoneLines } from './ZoneLines';
@@ -55,7 +55,7 @@ function Thermostat({ e, zones }: { e: HassEntity; zones: string[] }) {
   const damp = num(a.current_humidity);
   const action = String(a.hvac_action ?? '');
   const doing = off ? 'Off' : DOING[action] ?? MODE[e.state] ?? prettyState(e.state);
-  const tint = off ? 'off' : /heat/.test(action || e.state) && !/_/.test(action || e.state) ? 'heat' : /cool/.test(action || e.state) && !/_/.test(action || e.state) ? 'cool' : 'plain';
+  const tint = tintOf(e);
   const sub = [now !== null && `${reading(now)}° now`, damp !== null && `${reading(damp)}% humidity`].filter(Boolean).join(', ');
   // The switch stands in only where the modes have no "off" of their own.
   const power = !modes.includes('off') && can(e, FEAT.ON) && can(e, FEAT.OFF);

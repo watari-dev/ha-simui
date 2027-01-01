@@ -12,7 +12,7 @@ import type { Block } from '../dashboard/types';
 import { useAggregate, useHassSource } from '../hass/context';
 import { OwnPage } from '../dashboard/OwnPage';
 import { useFrame } from './frameContext';
-import { Glance } from './Glance';
+import { Board } from './board/Board';
 import { Header } from './Header';
 import { HomeActionsProvider, sheetId, type HomeActions } from './homeContext';
 import { Empty, HomeRooms, HouseStrip, useColumns } from './HomeRooms';
@@ -122,9 +122,9 @@ function Home({ model }: { model: HomeModel }) {
             {small ? (
               <WholeHome model={model} where={config?.homeCameras ?? 'row'} onMenu={onMenu} onRoom={openRoom} onSheet={openSheet} onSecurity={() => openCategory('security')} />
             ) : columns > 0 && (
-              <Glance model={model} narrow={columns < 2}>
+              <Board model={model} narrow={columns < 2}>
                 {!frame.list && <RoomTiles model={model} onOpen={openRoom} />}
-              </Glance>
+              </Board>
             )}
             {/* Two columns and no list: the rooms go under them. */}
             {!small && !frame.list && columns >= 2 && <RoomTiles model={model} onOpen={openRoom} />}

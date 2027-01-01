@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useOverlayRoot } from './OverlayRoot';
+import { tapped } from './tapped';
 
 interface SheetProps {
   open: boolean;
@@ -12,6 +13,12 @@ interface SheetProps {
   className?: string;
   onClose: () => void;
   children: ReactNode;
+}
+
+/** It grows out of what was pressed: how far that is from the middle, the top and the bottom of the window. Nothing is measured for it. */
+function growFrom(): CSSProperties | undefined {
+  const at = tapped();
+  return at ? { '--from-x': `${Math.round(at.x - window.innerWidth / 2)}px`, '--from-top': `${Math.round(at.y)}px`, '--from-bottom': `${Math.round(window.innerHeight - at.y)}px` } as CSSProperties : undefined;
 }
 
 const FOCUSABLE =
@@ -25,8 +32,7 @@ const focusedIn = (el: HTMLElement | null): HTMLElement | null =>
  * The native detail Sheet (tap = bottom sheet on phone /
  * popover on desktop). A portal to <body>: a dim backdrop (click / Esc to close)
  * plus a panel that slides up from the bottom on narrow viewports and centres as
- * a popover on wide ones. Minimal fast motion (~140ms) — it appears, it doesn't
- * perform. Traps focus while open and restores it on close; role=dialog +
+ * a popover on wide ones. It grows out of what was pressed, quickly. Traps focus while open and restores it on close; role=dialog +
  * aria-modal. Dependency-free beyond React + lucide.
  */
 export function Sheet({ open, title, subtitle, className, onClose, children }: SheetProps) {
@@ -34,6 +40,7 @@ export function Sheet({ open, title, subtitle, className, onClose, children }: S
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const labelId = useId();
+  const from = useMemo(() => (open ? growFrom() : undefined), [open]);
 
   // Esc to close + focus trap, scoped to the lifetime of an open sheet.
   const onKeyDown = useCallback(
@@ -93,7 +100,8 @@ export function Sheet({ open, title, subtitle, className, onClose, children }: S
     <div className="simui-overlay simui-sheet-backdrop" onClick={onClose}>
       <div
         ref={panelRef}
-        className={`simui-sheet${className ? ` ${className}` : ''}`}
+        className={`simui-sheet${from ? ' is-grown' : ''}${className ? ` ${className}` : ''}`}
+        style={from}
         role="dialog"
         aria-modal="true"
         aria-label={title ? undefined : 'Details'}

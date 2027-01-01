@@ -104,15 +104,14 @@
 .sd-dial.is-heat { --ring: var(--heat); }
 .sd-dial.is-cool { --ring: var(--chill); }
 .sd-dial svg { display: block; width: 100%; overflow: visible; border-radius: 50%; }
-.sd-dial > svg path { fill: none; stroke-linecap: round; stroke-width: 11; }
-.sd-dial-track { stroke: var(--btn); }
+:is(.sd-dial, .sd-ring) path { fill: none; stroke-linecap: round; stroke-width: 2.4; }
+.sd-dial-track { stroke: color-mix(in srgb, var(--text) 20%, transparent); }
 .sd-dial-fill { stroke: var(--ring); transition: stroke 0.2s; }
-.sd-dial.is-off .sd-dial-fill { opacity: 0.35; }
 .sd-dial-knob { fill: var(--ring); stroke: #fff; stroke-width: 4; filter: drop-shadow(0 1px 3px #0006); pointer-events: none; }
-.sd-dial-now { fill: var(--text); pointer-events: none; }
-.sd-dial .sd-dial-grab { stroke: transparent; stroke-width: 38; pointer-events: stroke; touch-action: none; cursor: grab; }
-.sd-dial > b { position: absolute; inset: 0 0 14px 8px; display: grid; place-items: center; font-size: 50px; font-weight: 600; letter-spacing: -0.045em; pointer-events: none; }
-.sd-dial.is-off > b { color: var(--muted); }
+.sd-dial-now { stroke: var(--text); pointer-events: none; }
+.sd-dial svg .sd-dial-grab { stroke: transparent; stroke-width: 38; pointer-events: stroke; touch-action: none; cursor: grab; }
+.sd-dial-face > b { position: absolute; inset: 0 0 14px 8px; display: grid; place-items: center; font-size: 50px; font-weight: 600; letter-spacing: -0.045em; pointer-events: none; }
+.sd-dial.is-off b { color: var(--muted); }
 .sd-dial-buttons { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 12px; }
 
 /* ---- pictures of the thing, large ---- */

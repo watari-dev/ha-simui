@@ -1,7 +1,7 @@
 # Design principles
 
 How simUI looks and feels, and why. The owner approved this look on 31 December 2026 after turning several
-down, and the way around it (a list of rooms, one-screen Home) on the same day. The approved picture of cards and lines is
+down, and the way around it (a list of rooms, one-screen Home) on the same day. Home got its large cards on 1 January 2027. The approved picture of cards and lines is
 [`design/home-mock.html`](design/home-mock.html); of the layout, [`images/home.webp`](images/home.webp).
 
 The aim: calm, exact and warm, like a well-made object. Show the right information, not the most.
@@ -23,6 +23,9 @@ A name too long for its place takes a second line. A song title does not: the ca
 
 - Home says what needs somebody and holds the few things people do every day. It fits one laptop screen. It never lists the
   home. Everything else is in its room or on the page of its kind.
+- On Home the few things people do every day are large: the door on its own camera picture, the temperature as a dial, a slider for each
+  room, the cover of what plays. Everywhere else a device is one line (section 1).
+- Pictures bring the colour. The cards around them stay grey.
 - Every room is always one click away and **always in the same place**. Order never follows what is on, and the panel never learns
   its own order: people find things by where they were.
 - A small home needs no list: Home shows every room as a card.
@@ -128,6 +131,6 @@ Never list every entity. A page that needs a big home to look good is a bug.
 ## Pop-ups
 
 Tap a name: a sheet with everything that device can do. Right-click or hold: a short menu with the likely action
-first. On a phone a sheet comes from the bottom; on a wide screen it hangs near the top and grows downwards, so
+first. A sheet grows out of what was pressed, in a quarter of a second. On a phone it stands at the bottom; on a wide screen it hangs near the top and grows downwards, so
 what you hold never moves. All of them render inside
 `OverlayRoot`, because Home Assistant's shadow tree has no page-wide styles.

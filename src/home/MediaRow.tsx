@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Pause, Play, SkipForward, Speaker, Tv } from 'lucide-react';
+import { useAggregate } from '../hass/context';
 import type { HassEntity } from '../types';
 import { prettyState, supportsFeature } from '../util';
 import type { Line } from './model';
 import { Disc, Row, Toggle } from './Row';
 import { useLineCall } from './useLine';
 
-const FEAT = { PAUSE: 1, NEXT: 32, ON: 128, OFF: 256, PLAY: 16384 };
+const LIVE = ['playing', 'buffering', 'paused', 'on', 'idle', 'standby', 'off'];
+const rank = (state: string | undefined) => (LIVE.indexOf(state ?? '') + 99) % 99;
+/** One speaker can be known to Home Assistant twice: the copy that is doing something. */
+export const useBestPlayer = (ids: string[]): string => useAggregate((s) => (ids.length > 1 ? [...ids].sort((a, b) => rank(s[a]?.state) - rank(s[b]?.state)) : ids)[0], ids);
+
+export const FEAT = { PAUSE: 1, PREVIOUS: 16, NEXT: 32, ON: 128, OFF: 256, PLAY: 16384 };
 
 export function MediaRow({ line, e }: { line: Line; e: HassEntity }) {
   const call = useLineCall(line.ids);
@@ -76,7 +82,7 @@ export function MediaRow({ line, e }: { line: Line; e: HassEntity }) {
 }
 
 /** A tape measure along the card: one tick is a slice of the song. */
-function Progress({ e, playing }: { e: HassEntity; playing: boolean }) {
+export function Progress({ e, playing }: { e: HassEntity; playing: boolean }) {
   const total = Number(e.attributes.media_duration);
   const at = Number(e.attributes.media_position);
   const stamp = Date.parse(String(e.attributes.media_position_updated_at ?? ''));

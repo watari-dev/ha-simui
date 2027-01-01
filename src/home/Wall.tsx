@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Page } from '../dashboard/pageTabs';
 import { useDashboard } from '../dashboard/store';
-import { GlanceDoors, useShort } from './Glance';
-import { GlanceScenes } from './GlanceScenes';
+import { DoorsCard } from './DoorsCard';
 import { LeaveWall, Say, Weather } from './Header';
 import type { HomeModel } from './model';
 import { lightsOf, roomsOf } from './now';
 import { RoomTiles } from './RoomTiles';
+import { Scenes } from './Scenes';
 import { SideScroll } from './SideScroll';
 import { AllOff } from './useAllOff';
+import { useShort } from './useShort';
 
 const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, o);
 const CLOCK = part({ hour: 'numeric', minute: '2-digit' });
@@ -41,8 +42,8 @@ export function Wall({ model, tabs, children }: { model: HomeModel; tabs: Page[]
         <Clock weather={model.weather} />
         <Say model={model} />
         <div className="sh-wallfoot">
-          <GlanceDoors model={model} most={short ? 2 : 3} onAll={() => openCategory('security')} onOpen={openSheet} />
-          <div className="sh-wallkeys"><AllOff lines={lights} label="All lights off" /><GlanceScenes chosen={config?.homeScenes} only="night" /></div>
+          <DoorsCard model={model} most={short ? 2 : 3} onAll={() => openCategory('security')} onOpen={openSheet} />
+          <div className="sh-wallkeys"><AllOff lines={lights} label="All lights off" /><Scenes chosen={config?.homeScenes} only="night" /></div>
         </div>
       </div>
       <div>

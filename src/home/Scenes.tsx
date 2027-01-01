@@ -24,16 +24,16 @@ export function useScenes() {
 }
 
 /** Up to four buttons for the whole home. */
-export const GlanceScenes = memo(function GlanceScenes({ chosen, only, most = 4, onAll }: { chosen?: string[]; most?: number; /** One kind, for the wall. */ only?: SceneKind; onAll?: () => void }) {
+export const Scenes = memo(function Scenes({ chosen, only, most = 4, onAll }: { chosen?: string[]; most?: number; /** One kind, for the wall. */ only?: SceneKind; onAll?: () => void }) {
   const all = useScenes();
   const shown = useMemo(() => pickScenes(all, chosen).filter((x) => !only || x.kind === only).slice(0, most), [all, chosen, only, most]);
   if (!shown.length) return null;
   const buttons = shown.map((s) => <SceneButton key={s.id} id={s.id} name={s.name} kind={s.kind} />);
   if (only) return <>{buttons.slice(0, 1)}</>;
   return (
-    <section className="sh-room">
-      <h2><b>Scenes</b>{onAll && all.length > shown.length && <button type="button" className="sh-link" aria-label="All scenes" onClick={onAll}>All<ChevronRight size={15} aria-hidden /></button>}</h2>
-      <div className="sh-scenes">{buttons}</div>
+    <section className="sh-scenes" aria-label="Scenes">
+      {buttons}
+      {onAll && all.length > shown.length && <button type="button" className="sh-scene is-all" aria-label="All scenes" title="All scenes" onClick={onAll}><span>All scenes</span><ChevronRight size={18} aria-hidden /></button>}
     </section>
   );
 });
@@ -54,7 +54,7 @@ function SceneButton({ id, name, kind }: { id: string; name: string; kind: Scene
   };
   const Icon = said === 'done' ? Check : ICONS[kind];
   return (
-    <button type="button" className="sh-scene" disabled={said === 'busy'} onClick={run}>
+    <button type="button" className={`sh-scene${said === 'done' ? ' is-done' : ''}`} disabled={said === 'busy'} onClick={run}>
       <Icon size={18} strokeWidth={1.9} aria-hidden /><span>{name}</span>
       <span className="simui-sr-only" role="status">{said === 'done' ? 'Done' : said === 'failed' ? 'That did not work' : ''}</span>
       {said === 'failed' && <small>Did not work</small>}

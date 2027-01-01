@@ -5,35 +5,15 @@
 .has-bar .sh-in.is-glance { min-height: 0; padding-bottom: 28px; }
 .sh-body { display: flex; flex-direction: column; min-width: 0; }
 .is-glance .sh-body { flex: 1 0 auto; }
-.sh-glance { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.sh-glance.is-one { grid-template-columns: minmax(0, 1fr); }
-.sh-glance > div { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.sh-glance.is-one > div { gap: 24px; }
-.sh-glance .sh-room, .sh-tilefloors .sh-room { height: auto; }
-.sh-glance .sh-card { flex: none; }
-.sh-glance .sh-room h2 { min-height: 28px; margin-bottom: 7px; }
-/* The camera takes the height nothing else needs. */
-.sh-glance .sh-cam.is-big { flex: 1 1 150px; min-height: clamp(150px, 21dvh, 200px); max-height: 620px; aspect-ratio: auto; }
-.sh-glance.is-one .sh-cam.is-big { flex: none; aspect-ratio: 16 / 10; }
-.sh-glance .sh-act { margin-right: -6px; }
 .sh .sh-link { position: relative; display: inline-flex; align-items: center; gap: 2px; font-size: 13.5px; font-weight: 500; letter-spacing: -0.005em; color: var(--muted); }
 .sh-link::before { content: ''; position: absolute; inset: -13px -8px; }
 .sh .sh-link:hover { color: var(--text); }
 /* In line with the names above it. */
 .sh .sh-quiet.is-in { padding: 6px 14px 11px 71px; }
 
-.sh-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.sh .sh-scene { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 46px; padding: 6px 18px; border-radius: 23px; background: var(--cell); font-size: 14px; font-weight: 600; transition: background 0.15s, transform 0.12s; }
-.sh-scene:only-child { grid-column: 1 / -1; }
-.sh-scene svg { flex: none; color: var(--muted); }
-.sh-scene > span:not(.simui-sr-only) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sh-scene small { margin-left: auto; font-size: 12.5px; color: var(--hot); white-space: nowrap; }
-.sh-scene:active:not(:disabled) { transform: scale(0.98); }
-@media (hover: hover) { .sh .sh-scene:hover { background: var(--surface-hover); } }
-
 /* ── room tiles ──────────────────────────────────────────────────────────── */
 .sh-tilefloors { display: grid; gap: 24px; }
-.is-glance .sh-glance + .sh-tilefloors { margin-top: 28px; }
+.is-glance .sh-board + .sh-tilefloors { margin-top: 28px; }
 .sh-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 10px; }
 .sh-tile { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 64px; padding: 0 12px 0 11px; border-radius: 22px; background: var(--cell); --lamp: oklch(0.89 0.085 84); }
 .sh-tile .sh-disc { width: 42px; height: 42px; }

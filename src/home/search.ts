@@ -10,12 +10,12 @@ export type Found =
   | { kind: 'device'; key: string; name: string; note: string; line: Line };
 
 const plain = (s: string) => s.toLowerCase().replace(/\ba\/c\b/g, 'ac').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
-const wordsIn = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const wordsIn = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 const MOST = 12;
 
 /** What people call a thing when they look for it. */
-const SAID: Partial<Record<Line['kind'], string>> = { light: 'light', fan: 'fan', lock: 'door lock', camera: 'camera', cover: 'blind curtain shade', climate: 'heating thermostat', media: 'music speaker', garage: 'garage gate', contact: 'sensor' };
+export const SAID: Partial<Record<Line['kind'], string>> = { light: 'light', fan: 'fan', lock: 'door lock', camera: 'camera', cover: 'blind curtain shade', climate: 'heating thermostat', media: 'music speaker', garage: 'garage gate', contact: 'sensor' };
 /** What people type when they mean a page. Its own name comes first; these are for when nothing else is called that. */
 const ABOUT: Record<string, string> = {
   sensors: 'battery batteries motion temperature humidity readings', server: 'server nas computer network wifi updates backups containers', climate: 'heating cooling thermostat',

@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import {
   Blinds, Bot, ChevronDown, ChevronUp, Lamp, LampCeiling, Lightbulb, Plug, Square, WashingMachine, Zap,
 } from 'lucide-react';
-import { useAggregate, useEntity, useHassSource } from '../hass/context';
+import { useEntity, useHassSource } from '../hass/context';
 import type { HassEntity } from '../types';
 import { domainOf, prettyState, supportsFeature } from '../util';
 import { AcRow, ZoneRow } from './AcRow';
@@ -15,7 +15,7 @@ import { useGuarded } from '../dashboard/rows/useGuarded';
 import { AlarmRow, ContactRow, GarageRow, LockRow, SirenRow, ValveRow } from './doors';
 import { Disc, Row, Toggle } from './Row';
 import { Rail } from './Rail';
-import { MediaRow } from './MediaRow';
+import { MediaRow, useBestPlayer } from './MediaRow';
 import { useHomeActions } from './homeContext';
 import { BlindPicture, PanePicture } from './pictures';
 import { hueOf, lampColor, showsColor } from './lampColor';
@@ -26,9 +26,6 @@ import { isDead } from './status';
 const onOff = (e: HassEntity) => (e.state === 'on' ? 'On' : e.state === 'unknown' ? 'No report yet' : 'Off');
 const percent = (v: number) => (v <= 0 ? 'Off' : `${Math.round(v)}%`);
 
-const LIVE = ['playing', 'buffering', 'paused', 'on', 'idle', 'standby', 'off'];
-const rank = (state: string | undefined) => (LIVE.indexOf(state ?? '') + 99) % 99;
-
 /** One line, whatever it is. */
 export function LineRow(props: RowProps) {
   if (props.line.kind === 'media' && props.line.ids.length > 1) return <BestPlayer {...props} />;
@@ -38,7 +35,7 @@ export function LineRow(props: RowProps) {
 /** One speaker, known to Home Assistant twice: follow whichever copy is doing something. */
 function BestPlayer(props: RowProps) {
   const { line } = props;
-  const id = useAggregate((s) => [...line.ids].sort((a, b) => rank(s[a]?.state) - rank(s[b]?.state))[0], line.ids);
+  const id = useBestPlayer(line.ids);
   const one = useMemo(() => ({ ...line, ids: [id] }), [line, id]);
   return <OneLine {...props} line={one} />;
 }

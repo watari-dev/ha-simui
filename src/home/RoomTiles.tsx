@@ -2,7 +2,7 @@ import { memo, useMemo, type CSSProperties } from 'react';
 import { Turn } from '../components/Turn';
 import { useColumns } from './HomeRooms';
 import { floorSpans, roomsOf, tileWords } from './now';
-import { useRoomLights } from './GlanceLights';
+import { useRoomLights } from './roomLights';
 import type { HomeModel, HomeRoom } from './model';
 import { roomIcon } from './roomIcon';
 import { useRoomNow } from './RoomList';

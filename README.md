@@ -26,7 +26,7 @@ disclosure, graceful degradation), and adaptive across phone, tablet, and deskto
 
 ## What it looks like
 
-![Home on a laptop: the rooms at the left, one sentence on top, then doors, a camera, scenes, lights and climate](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/home.webp)
+![Home on a laptop: the rooms at the left, one sentence on top, then the front door on its camera, a dial for the temperature, a slider for each room and the music](https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/home.webp)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/watari-dev/ha-simui/main/docs/images/phone-home.webp" width="24%" alt="Home on a phone, light">
@@ -61,10 +61,10 @@ frontend. No manual file copy, no YAML, no token (it inherits HA auth).
 
 ## What it does
 
-- **Lands on Home** — one sentence that says what needs you ("Kitchen door is unlocked."), then your doors, a camera, the
-  lights that are on, climate and sound. On a laptop it is one screen.
+- **Lands on Home** — one sentence that says what needs you ("Kitchen door is unlocked."), then your front door on its
+  camera picture, the temperature as a dial, a slider for every room, and what plays. On a laptop it is one screen.
 - **Every room, one click away** — a list at the left on a wide screen, tiles and a bar at the bottom on a phone, always in the
-  same order. Press `/` to find any room or device. A small home shows all its rooms on Home instead.
+  same order. Press `/` to find any room or device, or type an order: "kitchen off", "bedroom 40%". A small home shows all its rooms on Home instead.
 - **A wall tablet mode** — a big clock, the doors and every room, readable from across the room.
 - **Device tabs** — Lights, Climate, Blinds, Media and Security across all rooms. Energy, Sensors, Scenes and
   System have their own pages.

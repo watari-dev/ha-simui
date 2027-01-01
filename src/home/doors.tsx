@@ -1,6 +1,7 @@
 // Ways in: garage doors and gates, locks, valves, door and window sensors, the alarm, sirens.
 // Nothing here opens or sounds on a tap. Opening takes a slide on the bolt.
 
+import type { ReactNode } from 'react';
 import { ArrowUpToLine, Droplet, Megaphone, Shield, ShieldAlert, ShieldCheck, Square } from 'lucide-react';
 import { SureButton } from '../dashboard/rows/controls';
 import { heldFor, prettyState, supportsFeature } from '../util';
@@ -17,35 +18,42 @@ import { watched } from './model';
 
 const MOVING: Record<string, string> = { opening: 'Opening', closing: 'Closing' };
 
-export function GarageRow({ line, e }: P) {
+/** What a door says and the bolt that works it. A row and the picture on Home both draw it. */
+export interface DoorFace { hot: boolean; open: boolean; words: string; control: ReactNode; /** The safe direction, when it is not safe now: "Lock", "Close". */ makeSafe?: { word: string; run: () => void } }
+
+export function useGarage({ line, e }: P): DoorFace & { pos: number } {
   const call = useLineCall(line.ids);
   const moving = MOVING[e.state];
   // While it closes, the useful thing is to open it again.
   const shut = e.state === 'closed' || e.state === 'closing';
   const pos = Number(e.attributes.current_position ?? (shut ? 0 : 100));
-  const person = e.attributes.device_class === 'door';
-  return (
-    <Row
-      line={line}
-      className={e.state === 'open' && !line.quiet ? 'is-hot' : ''}
-      lead={person ? <DoorPicture open={!shut} /> : <GaragePicture open={pos} />}
-      state={moving ?? (e.state === 'unknown' ? 'No report yet' : shut ? 'Closed' : pos < 100 ? `${Math.round(pos)}% open` : 'Open')}
-      control={moving && supportsFeature(e, 8) ? (
-        <button type="button" className="sh-pill" onClick={() => call('cover', 'stop_cover')}>
-          <Square size={11} fill="currentColor" aria-hidden /> Stop
-        </button>
-      ) : (
-        <Bolt
-          label={line.name}
-          safe={shut}
-          words={{ close: 'Close', open: 'Open' }}
-          icon={<ArrowUpToLine size={16} strokeWidth={2.2} style={shut ? undefined : { transform: 'rotate(180deg)' }} />}
-          onClose={() => call('cover', 'close_cover')}
-          onOpen={() => call('cover', 'open_cover')}
-        />
-      )}
-    />
-  );
+  return {
+    hot: e.state === 'open' && !line.quiet,
+    open: !shut,
+    pos,
+    words: moving ?? (e.state === 'unknown' ? 'No report yet' : shut ? 'Closed' : pos < 100 ? `${Math.round(pos)}% open` : 'Open'),
+    makeSafe: e.state === 'open' ? { word: 'Close', run: () => void call('cover', 'close_cover') } : undefined,
+    control: moving && supportsFeature(e, 8) ? (
+      <button type="button" className="sh-pill" onClick={() => call('cover', 'stop_cover')}>
+        <Square size={11} fill="currentColor" aria-hidden /> Stop
+      </button>
+    ) : (
+      <Bolt
+        label={line.name}
+        safe={shut}
+        words={{ close: 'Close', open: 'Open' }}
+        icon={<ArrowUpToLine size={16} strokeWidth={2.2} style={shut ? undefined : { transform: 'rotate(180deg)' }} />}
+        onClose={() => call('cover', 'close_cover')}
+        onOpen={() => call('cover', 'open_cover')}
+      />
+    ),
+  };
+}
+
+export function GarageRow(p: P) {
+  const f = useGarage(p);
+  const person = p.e.attributes.device_class === 'door';
+  return <Row line={p.line} className={f.hot ? 'is-hot' : ''} lead={person ? <DoorPicture open={f.open} /> : <GaragePicture open={f.pos} />} state={f.words} control={f.control} />;
 }
 
 const LOCK: Record<string, string> = {
@@ -53,30 +61,34 @@ const LOCK: Record<string, string> = {
   unknown: 'No report yet',
 };
 
-export function LockRow({ line, e }: P) {
+export function useLock({ line, e }: P): DoorFace {
   const call = useLineCall(line.ids);
   const { open } = useHomeActions();
   const locked = e.state === 'locked' || e.state === 'locking';
   const standing = useAggregate((s) => ajar(line, s), watched(line));
   // A lock that wants a code is worked from its sheet, which has the keypad.
   const code = !!e.attributes.code_format;
-  return (
-    <Row
-      line={line}
-      className={!standing && (locked || e.state === 'unknown') ? '' : 'is-hot'}
-      lead={<DoorPicture open={standing || e.state === 'open'} />}
-      state={standing ? 'Open' : LOCK[e.state] ?? prettyState(e.state)}
-      control={(
-        <LockBolt
-          name={line.name}
-          locked={locked}
-          busy={['locking', 'unlocking', 'opening'].includes(e.state)}
-          onLock={() => (code ? open(line) : void call('lock', 'lock'))}
-          onUnlock={() => (code ? open(line) : void call('lock', 'unlock'))}
-        />
-      )}
-    />
-  );
+  const lock = () => (code ? open(line) : void call('lock', 'lock'));
+  return {
+    hot: standing || !(locked || e.state === 'unknown'),
+    open: standing || e.state === 'open',
+    words: standing ? 'Open' : LOCK[e.state] ?? prettyState(e.state),
+    makeSafe: !standing && ['unlocked', 'jammed', 'open'].includes(e.state) ? { word: 'Lock', run: lock } : undefined,
+    control: (
+      <LockBolt
+        name={line.name}
+        locked={locked}
+        busy={['locking', 'unlocking', 'opening'].includes(e.state)}
+        onLock={lock}
+        onUnlock={() => (code ? open(line) : void call('lock', 'unlock'))}
+      />
+    ),
+  };
+}
+
+export function LockRow(p: P) {
+  const f = useLock(p);
+  return <Row line={p.line} className={f.hot ? 'is-hot' : ''} lead={<DoorPicture open={f.open} />} state={f.words} control={f.control} />;
 }
 
 export function ValveRow({ line, e }: P) {

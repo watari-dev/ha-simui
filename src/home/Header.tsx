@@ -73,8 +73,9 @@ export function Say({ model }: { model: HomeModel }) {
   );
   const [first, second, hot] = useAggregate((s) => {
     const [a, b, c] = headline(model, s, hello()).split('\n');
-    const t = indoors(model, s);
-    return [a, [b, t === null ? '' : `${t}° inside.`].filter(Boolean).join(' '), c ?? ''].join('\n');
+    // Few words: they are large. How warm it is stands on its own, unless there is nothing else to say.
+    const t = b ? null : indoors(model, s);
+    return [a, t === null ? b : `${t}° inside.`, c ?? ''].join('\n');
   }, deps).split('\n');
   return <h1 className={`sh-say${hot ? ' is-hot' : ''}`}>{first}{second && <span>{second}</span>}</h1>;
 }

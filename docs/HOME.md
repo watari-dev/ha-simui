@@ -53,6 +53,13 @@ again from the device registry. Rows, sheets and cards all ask it (`kinFor`).
 - `Find.tsx` finds rooms, pages, devices, scenes, scripts and helpers (`search.ts` has the rules), and a room's main readings. Also by
   maker, by a word like "aircon", by kind ("kitchen light" is every light there), and pages by what is on them ("battery", "wifi"). `/` goes to it from any page, except on a wall
   tablet.
+- **The same box takes orders** (`orders.ts`): "kitchen off", "bedroom 40%", "lock front door", "lights off", "aircon 21", "close
+  blinds", the name of a scene. At most three ways to read it, then the devices that match.
+  - It works like a switch: it never unlocks, never opens a way in and never touches a guarded socket. Asked for that, it finds the
+    device, and opening stays a slide on its bolt.
+  - Every command goes out at once (`atOnce`), so a jammed lock does not hold up the other doors.
+  - Home Assistant says "done" when it told a lock, not when the lock did it. So "Done" comes from the doors themselves (`shutSays`),
+    else it says which one is jammed or is not locked.
 - `navigation.ts` keeps the place in the address. A sheet, More, Find and editing are each one step, so Back
   closes them. Home comes back at the height it was left.
 - While somebody arranges or edits, the list and the bar are out of sight.
@@ -61,14 +68,21 @@ again from the device registry. Rows, sheets and cards all ask it (`kinFor`).
 
 - **A small home** (up to six rooms and 24 lines, `isSmall` in `now.ts`): every device in its room's card. No list. The alarm,
   energy, whole-home heating and a running dryer go in the card at the top.
-- **Any other home** (`Glance.tsx`): doors, one camera, what is running and up to four scenes; lights by room, climate, sound, and
-  energy when there is space. It is meant to fit one laptop screen, so the camera takes what is left and a low window gets a
-  line less of everything, and two scenes.
+- **Any other home** (`board/Board.tsx`): a few large things people look at and press every day. It fits one laptop screen. (Without a camera it can be a little
+  higher.)
+  - **The door** (`DoorStage`): the camera's picture with the bolt of the front door on it. Other doors are labels on the picture, the
+    ones that need somebody first, in `--hot`, with their own Lock. Without a camera it is a card of doors (`DoorsCard.tsx`).
+  - **The air** (`AirStage`): one dial, for the climate that was running when the page was made. Another one that comes on goes in the small
+    cards and never pushes this one away.
+  - **The lights** (`LightDeck`): one slider for each room, the lit ones first to get a place, always in the order of the home. A room
+    switched off keeps its place. Six rooms, four in a low window or on a phone, twelve when a home has nothing beside the lights.
+  - **The sound** (`SoundStage`): what plays, with its cover. A speaker that only plays the TV's sound does not count.
+  - Then up to four scenes, and small cards for what else is going on: a second speaker, a dryer, a robot, another climate that runs.
 - **Doors** are the front door and the garage, always in the same place. Another lock that is open joins them. Doors with only a
   sensor are one line: "Open: Bedroom and Garden". A home without locks shows its open doors as lines.
 - **The headline** goes: danger, a lock, a garage door, then what is locked. An open patio door is in the quieter second line, unless the
   alarm is on, nobody is home, or the home has no locks.
-- On a phone the air conditioner comes right after the doors, before the rooms.
+- On a phone the air and the sound stand side by side under the door, then the lights, the scenes and the rooms.
 - A door that was just shut, and a room that just went dark, stay for a minute (`useLinger.ts`). A line must not
   vanish from under a finger.
 - After **All off**, Undo brings back exactly the lights it turned off. It is there for eight seconds. A room's own switch brings back the last ones that shone
@@ -112,6 +126,10 @@ laptop, and near 8 ms on a processor four times slower.
   `lazy` shows nothing for 300 ms. Show what a device can do from the start, dimmed (`off`) while it does nothing, so
   nothing moves under the finger. `WarmSheets.tsx` makes one sheet of each kind out of sight while nothing happens: the first of
   a kind costs twice as much. A sheet with its work, drawing included, stays under 8 ms on a laptop.
+- **A pop-up grows out of what was pressed** (`components/tapped.ts`, `growFrom` in `Sheet.tsx`). It moves by `transform` alone. Opened from
+  the keyboard it has no such place, and comes in as before.
+- **A switch for a room shows what was asked at once**, and goes back when Home Assistant did not do it within eight seconds.
+  The sample home answers 40 ms late for the same reason: a switch that only works with instant answers shows there.
 - **A slider** (`Rail.tsx`) moves by `transform`, measures itself only when the finger lands, and sends one command at a time. Keep long
   lists in the same sheet in a `memo`.
 - A waiting page differs from an open one only by its height. A property that children inherit would be worked out again for each

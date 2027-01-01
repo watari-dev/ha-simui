@@ -177,8 +177,7 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
     new Set(lines.filter((x) => x.l.kind === kind && x.l.ids.some((id) => states[id] && test(states[id]))).map((x) => x.room)).size;
   const lit = new Set(active('light').filter((x) => lines.includes(x)).map((x) => x.room)).size;
   const playing = roomsWith('media', (e) => e.state === 'playing');
-  const inRooms = (n: number) => `${lower(countWord(n))} room${n === 1 ? '' : 's'}`;
-  const parts: string[] = open.length && !loud && !danger ? [open.length === 1 ? `${where(open[0])} is open` : `${countWord(open.length)} others are open`] : [];
+  const parts: string[] = open.length && !loud && !danger ? [open.length === 1 ? `${where(open[0])} open` : `${countWord(open.length)} others open`] : [];
   const lamps = [...new Set(lines.filter((x) => x.l.kind === 'light').flatMap((x) => x.l.ids))];
   const quietLamps = lamps.filter((id) => isBlank(states[id])).length;
   // A light in a hidden room is none of Home's business, but "all" would be untrue.
@@ -187,9 +186,9 @@ export function headline(m: HomeModel, states: HassEntities, hello: string): str
   // "In one room" says nothing where there is only one, or none.
   const few = m.floors.reduce((n, f) => n + f.rooms.filter((r) => r.lines.length).length, 0) < 2;
   const on = few ? lamps.filter((id) => states[id]?.state === 'on').length : 0;
-  if (lit) add(few ? `${countWord(on)} light${on === 1 ? '' : 's'} on` : `Lights on in ${inRooms(lit)}`);
+  if (lit) add(few ? `${countWord(on)} light${on === 1 ? '' : 's'} on` : `${countWord(lit)} room${lit === 1 ? '' : 's'} lit`);
   else if (lamps.length && !hiddenLit && quietLamps < lamps.length) add(quietLamps ? `Lights off, ${lower(countWord(quietLamps))} offline` : 'All lights off');
-  if (playing) parts.push(few ? (parts.length ? 'something is playing' : 'Something is playing') : `${parts.length ? 'sound' : 'Sound'} in ${inRooms(playing)}`);
+  if (playing) parts.push(few ? (parts.length ? 'something is playing' : 'Something is playing') : `${parts.length ? 'sound' : 'Sound'} in ${lower(countWord(playing))}${lit ? '' : playing === 1 ? ' room' : ' rooms'}`);
   const second = parts.join(', ');
   return `${first}\n${second ? `${second.charAt(0).toUpperCase()}${second.slice(1)}.` : ''}${danger ? '\nhot' : ''}`;
 }

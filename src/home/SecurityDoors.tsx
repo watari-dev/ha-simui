@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAggregate } from '../hass/context';
-import { PlacedRow } from './Glance';
+import { PlacedRow } from './PlacedRow';
 import type { HomeModel } from './model';
 import { idsOf, openness, placed } from './now';
 

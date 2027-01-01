@@ -1,7 +1,7 @@
 {
   "name": "simui",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.9.0",
   "type": "module",
   "license": "MIT",
   "description": "A beautiful, information-dense React UI layer for Home Assistant, embedded as a custom panel.",

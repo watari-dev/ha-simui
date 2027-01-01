@@ -49,6 +49,13 @@ export function pressZone(ac: string, zones: string[], zone: string, s: HassEnti
   return turn(open.length === 1 ? ac : zone, false, s);
 }
 
+/** What colour a thermostat works in. Between two temperatures it has none. */
+export function tintOf(e: HassEntity): 'heat' | 'cool' | 'plain' | 'off' {
+  if (e.state === 'off') return 'off';
+  const doing = String(e.attributes.hvac_action ?? '') || e.state;
+  return /_/.test(doing) ? 'plain' : /heat/.test(doing) ? 'heat' : /cool/.test(doing) ? 'cool' : 'plain';
+}
+
 /** Modes with a temperature to reach. */
 export const aims = (e: HassEntity): boolean => !['off', 'fan_only', 'dry', 'unknown', 'unavailable'].includes(e.state);
 const takes = (e: HassEntity | undefined): boolean => !!e && e.attributes.temperature != null && supportsFeature(e, FEAT.TARGET);

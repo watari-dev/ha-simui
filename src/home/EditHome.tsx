@@ -7,7 +7,7 @@ import { ArrangeLines, isArranged, useArranged } from './ArrangeLines';
 import type { ArrangedRoom } from './arranged';
 import { OTHER, type HomeFloor, type HomeModel, type HomeRoom } from './model';
 import { NameField } from './NameField';
-import { useScenes } from './GlanceScenes';
+import { useScenes } from './Scenes';
 import { isSmall, mainCamera, pickScenes, SCENES_ON_HOME } from './now';
 import { Toggle } from './Row';
 import { useHassSource } from '../hass/context';

@@ -1,5 +1,6 @@
 import type { RawRegistry } from '../dashboard/areas';
 import { SCENES } from './sampleCameras';
+import { COVERS } from './sampleCovers';
 import { samplePast, wattsAt } from './samplePast';
 import { SAMPLE_AREAS, sampleRooms } from './sampleRooms';
 import type { CallService, HassEntities, HassEntity, HassSource } from '../types';
@@ -29,7 +30,7 @@ const ENTITIES: HassEntity[] = [
   // Living Room
   ent('climate.hvac', 'cool', { friendly_name: 'Living Room Thermostat', current_temperature: 23, temperature: 21, supported_features: 385, hvac_modes: ['off', 'heat', 'cool'], min_temp: 7, max_temp: 35, target_temp_step: 0.5, hvac_action: 'cooling' }),
   ent('light.ceiling_lights', 'on', { friendly_name: 'Living Room Ceiling', brightness: 204, color_mode: 'color_temp', color_temp_kelvin: 2700, supported_color_modes: ['color_temp'] }),
-  ent('media_player.living_room', 'playing', { friendly_name: 'Living Room', media_title: 'Midnight City', media_artist: 'M83', media_duration: 244, media_position: 92, volume_level: 0.45, supported_features: 64445 }),
+  ent('media_player.living_room', 'playing', { friendly_name: 'Living Room', entity_picture: COVERS.night, media_title: 'Midnight City', media_artist: 'M83', media_duration: 244, media_position: 92, volume_level: 0.45, supported_features: 64445 }),
   ent('cover.living_room_window', 'open', { friendly_name: 'Living Room Blinds', device_class: 'blind', current_position: 60, supported_features: 15 }),
   ent('fan.living_room_fan', 'off', { friendly_name: 'Living Room Fan', percentage: 0, supported_features: 49 }),
   // The clutter of a real room: bulbs, two groups of the same bulbs, and a status LED.
@@ -40,7 +41,7 @@ const ENTITIES: HassEntity[] = [
 
   // Kitchen
   ent('light.kitchen_lights', 'on', { friendly_name: 'Kitchen Lights', brightness: 180, rgb_color: [255, 200, 120], color_mode: 'rgb' }),
-  ent('media_player.kitchen', 'playing', { friendly_name: 'Kitchen', media_title: 'Redbone', media_artist: 'Childish Gambino', media_duration: 327, media_position: 210, volume_level: 0.3, supported_features: 64445 }),
+  ent('media_player.kitchen', 'playing', { friendly_name: 'Kitchen', entity_picture: COVERS.red, media_title: 'Redbone', media_artist: 'Childish Gambino', media_duration: 327, media_position: 210, volume_level: 0.3, supported_features: 64445 }),
   ent('cover.kitchen_window', 'closed', { friendly_name: 'Kitchen Blinds', device_class: 'blind', current_position: 0, supported_features: 15 }),
   ent('lock.kitchen_door', 'unlocked', { friendly_name: 'Kitchen Door' }),
   ent('binary_sensor.kitchen_window', 'off', { friendly_name: 'Kitchen Window', device_class: 'window' }),
@@ -78,7 +79,7 @@ const ENTITIES: HassEntity[] = [
   ent('camera.side_path', 'unavailable', { friendly_name: 'Side Path Camera' }),
 
   // Whole-home (no room hint)
-  ent('climate.ecobee', 'heat_cool', { friendly_name: 'Ecobee', current_temperature: 22, target_temp_low: 19, target_temp_high: 24, min_temp: 7, max_temp: 35, hvac_action: 'idle' }),
+  ent('climate.ecobee', 'cool', { friendly_name: 'Ecobee', current_temperature: 23, temperature: 21, target_temp_step: 0.5, min_temp: 7, max_temp: 35, supported_features: 385, hvac_modes: ['off', 'heat', 'cool'], hvac_action: 'cooling' }),
   ent('lock.front_door', 'locked', { friendly_name: 'Front Door' }),
   ent('climate.upstairs_ac', 'off', { friendly_name: 'Upstairs A/C', current_temperature: 22.5, supported_features: 384, hvac_modes: ['off', 'cool', 'fan_only'] }),
   ent('alarm_control_panel.home', 'disarmed', { friendly_name: 'Alarm', supported_features: 7 }),
@@ -181,7 +182,9 @@ export function createMockSource(from?: { states: HassEntities; registry: RawReg
   let states: HassEntities = { ...(from?.states ?? SNAPSHOT) };
   const listeners = new Set<() => void>();
 
-  const callService: CallService = (domain, service, data, target) => {
+  // The answer comes a moment later, as it does from Home Assistant.
+  const callService: CallService = async (domain, service, data, target) => {
+    await new Promise((done) => setTimeout(done, 40));
     const raw = target?.entity_id;
     const ids = raw ? (Array.isArray(raw) ? raw : [raw]) : [];
     // A command to a group reaches its members, as it does in Home Assistant.
@@ -196,7 +199,6 @@ export function createMockSource(from?: { states: HassEntities; registry: RawReg
     }
     states = { ...states }; // new map; unchanged entities keep identity
     listeners.forEach((l) => l());
-    return Promise.resolve();
   };
 
   return {

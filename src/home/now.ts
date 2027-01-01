@@ -15,6 +15,10 @@ import { ajar, dangerSay, isBlank, isDead, list, lower, markOf, plainLower, says
 import { warmthOf } from './warmth';
 
 export interface Placed { line: Line; room: HomeRoom | null }
+/** The room a device away from its room has to name. Empty when its own name says it. */
+export const placeOf = (p: Placed): string => (p.room && !saysWhere(p.line.name, p.room.name) ? p.room.name : '');
+/** The same in one piece: "Bedroom Window". */
+export const placedName = (p: Placed): string => { const place = placeOf(p); return place && p.line.kind !== 'media' && !p.line.name.includes(' ') ? `${place} ${p.line.name}` : p.line.name; };
 
 const everyRoom = (m: HomeModel): HomeRoom[] => m.floors.flatMap((f) => f.rooms).filter((r) => !r.aside && (r.lines.length > 0 || r.sensors.length > 0));
 
@@ -74,7 +78,7 @@ export function openness(p: Placed, states: HassEntities): number {
   return p.line.kind === 'garage' ? 1 : 2;
 }
 
-const FRONT = /front|main|entry|entrance|haupt|entrée|voor/i;
+export const FRONT = /front|main|entry|entrance|haupt|entrée|voor/i;
 
 /** At rest: the front door and the garage, the two people reach for. */
 export function mainDoors(all: Placed[]): Placed[] {
@@ -276,7 +280,10 @@ export function soundNow(all: Placed[], s: HassEntities): { playing: Placed[]; i
     const g = s[id]?.attributes.group_members as string[] | undefined;
     return Array.isArray(g) && g.length > 1 && g[0] !== id && on.has(g[0]);
   });
-  const playing = active.filter((p) => !follows(p));
+  // A soundbar that plays what the TV shows is the TV once more.
+  const ofTv = (p: Placed) => !!p.room && p.line.ids.some((id) => /^tv$/i.test(String(s[id]?.attributes.media_title ?? '')))
+    && active.some((x) => x !== p && x.room === p.room && (TV.test(x.line.name) || x.line.ids.some((id) => s[id]?.attributes.device_class === 'tv')));
+  const playing = active.filter((p) => !follows(p) && !ofTv(p));
   const quiet = all.filter((p) => markOf(p.line, s) === 'i' && !TV.test(p.line.name) && s[p.line.ids[0]]?.attributes.device_class !== 'tv');
   return { playing, idle: playing.length ? null : quiet[0] ?? null };
 }

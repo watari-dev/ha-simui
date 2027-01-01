@@ -1,0 +1,238 @@
+/* Home: a few large things. What goes where is in docs/HOME.md. Text on a camera's picture or on a cover keeps its colours in both themes. */
+
+.is-glance .sh-say { font-size: clamp(27px, 3.55cqw, 42px); line-height: 1.1; letter-spacing: -0.04em; }
+.is-glance .sh-say span { margin: 0; font-size: inherit; line-height: inherit; font-weight: inherit; letter-spacing: inherit; color: color-mix(in srgb, var(--muted) 84%, var(--bg)); }
+@media (max-height: 819px) { .is-glance .sh-say { font-size: clamp(27px, 3.2cqw, 34px); } .is-glance .sh-head { margin: 4px 6px 16px; } }
+
+.sh-board { container: board / inline-size; flex: 1 0 auto; display: flex; flex-direction: column; gap: 14px; }
+/* Two columns whose rows line up: the picture beside the dial, the lights beside the sound. */
+.sh-boardgrid { flex: 1 0 auto; max-height: 980px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(288px, 31.5cqw, 372px); grid-template-rows: minmax(256px, 1fr) auto; gap: 16px; }
+.sh-boardgrid > div { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; gap: 16px; min-width: 0; }
+.sh-boardgrid > div > :only-child { grid-row: 1 / -1; }
+.sh-boardgrid.is-single { grid-template-columns: minmax(0, 1fr); }
+/* Without a picture nothing wants the height: the grid is as high as what is in it, and the lights end where the side does. */
+.sh-boardgrid.is-loose { flex: none; grid-template-rows: auto; }
+.sh-boardgrid.is-loose > div { display: flex; flex-direction: column; grid-row: auto; }
+.is-loose .sh-air.is-dial { height: 340px; }
+.sh-boardgrid.is-loose .sh-room { height: auto; }
+.sh-boardgrid.is-loose .sh-deck { flex: 1 0 auto; }
+.sh-stack { display: grid; gap: 12px; }
+.sh-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sh-board.is-one { gap: 12px; }
+
+.sh-big { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 28px; background: var(--cell); overflow: hidden; -webkit-touch-callout: none; }
+
+/* ── the front door ──────────────────────────────────────────────────────── */
+.sh-stagebox { position: relative; min-width: 0; min-height: 0; border-radius: 28px; overflow: hidden; color: #fff; container: stage / inline-size; }
+.sh-stagebox .sh-cam.is-big { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: inherit; }
+.sh-stagebox .sh-cam.is-big:active { transform: none; }
+.is-one .sh-stagebox { aspect-ratio: 358 / 232; }
+.sh-stagebox.has-door .sh-cam::after { background: linear-gradient(#0000 40%, #0b0c0ed9); }
+/* The picture's own words stand over the door's, without the name: "Motion now", "Picture from 3 min ago". */
+.sh-stagebox.has-door .sh-camcap { left: 26px; right: 46%; bottom: 86px; }
+.sh-stagebox.has-door .sh-camcap b { display: none; }
+.sh-onpic { position: absolute; z-index: 2; top: 18px; left: 18px; right: 18px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.sh-onpic > * { pointer-events: auto; }
+.sh .sh-chip { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 15px 0 12px; border-radius: 19px; background: #0b0c0e9e; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; max-width: 100%; }
+.sh .sh-chip:has(> button) { padding: 0; }
+.sh .sh-chip > button:first-child { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 15px 0 12px; border-radius: 19px; }
+.sh-chip svg { flex: none; }
+.sh .sh-chip.is-hot { background: #ff8068; color: #1c0b07; }
+.sh .sh-chip > .sh-chipdo { height: 30px; margin: 0 4px 0 -6px; padding: 0 13px; border-radius: 15px; background: #1c0b07; color: #fff; font-size: 13px; position: relative; transition: transform 0.12s; }
+.sh-chipdo::before { content: ''; position: absolute; inset: -8px -4px; }
+.sh-chipdo:active { transform: scale(0.95); }
+.sh-chipdo:disabled { opacity: 0.55; }
+.sh .sh-chip.is-cam { margin-left: auto; }
+/* On a phone the picture has no room for doors that are as they should be. */
+.sh-board.is-one :is(.sh-chip.is-calm, .sh-onpic > :nth-child(n + 4 of .sh-chip:not(.is-calm))) { display: none; }
+.sh-stagebox :is(.sh-chip, .sh-chip button, .sh-stagefoot button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sh-stagefoot { position: absolute; z-index: 2; left: 26px; right: 20px; bottom: 20px; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; }
+.sh-stagefoot > * { pointer-events: auto; }
+.sh-stagefoot > button { min-width: 0; text-shadow: 0 1px 2px #0008; }
+.sh-stagefoot > button:first-child { flex: 0 1 auto; border-radius: 12px; }
+.sh-stagefoot b { display: block; font-size: 29px; line-height: 1.15; font-weight: 600; letter-spacing: -0.035em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-stagefoot > button > span { display: block; margin-top: 2px; font-size: 15px; color: #ffffffd1; white-space: nowrap; }
+.sh-stagefoot.is-hot > button > span { color: #ffa48f; }
+.sh-stagefoot > :last-child:not(:first-child) { margin-left: auto; }
+.sh .sh-stagefoot .sh-pill { height: 50px; padding: 0 22px; border-radius: 25px; background: #0b0c0e9e; color: #fff; }
+.sh-stagefoot .sh-bolt { width: 196px; height: 58px; border-radius: 29px; background: #0b0c0e9e; }
+.sh-stagefoot .sh-bolt i { left: 5px; top: 5px; width: 88px; height: 48px; border-radius: 24px; background: #f1f2f3; }
+.sh-stagefoot .sh-bolt.is-locked i { left: calc(100% - 93px); }
+.sh-stagefoot .sh-bolt i svg { width: 20px; height: 20px; }
+.sh-stagefoot .sh-bolt span { inset: 0 0 0 93px; justify-content: center; font-size: 14.5px; font-weight: 600; color: #ffffffc8; }
+.sh-stagefoot .sh-bolt.is-locked span { inset: 0 93px 0 0; justify-content: center; }
+.sh-stagefoot .sh-bolt.is-armed { box-shadow: 0 0 0 2px #fff; }
+@container stage (max-width: 480px) {
+  .sh-onpic { top: 12px; left: 12px; right: 12px; gap: 6px; }
+  .sh-stagefoot { left: 18px; right: 12px; bottom: 12px; }
+  .sh-stagefoot b { font-size: 22px; }
+  .sh-stagefoot > button > span { font-size: 13.5px; margin-top: 0; }
+  .sh-stagebox.has-door .sh-camcap { left: 18px; bottom: 66px; }
+  .sh-stagefoot .sh-bolt { width: 150px; height: 52px; border-radius: 26px; }
+  .sh-stagefoot .sh-bolt i { width: 68px; height: 42px; border-radius: 21px; }
+  .sh-stagefoot .sh-bolt.is-locked i { left: calc(100% - 73px); }
+  .sh-stagefoot .sh-bolt span { left: 73px; font-size: 13.5px; }
+  .sh-stagefoot .sh-bolt.is-locked span { inset: 0 73px 0 0; }
+}
+
+/* ── the air ─────────────────────────────────────────────────────────────── */
+.sh-air.is-dial { padding: 16px 16px 16px; gap: 10px; min-height: 0; }
+.sh-air .sd-dial { position: relative; flex: 1; min-height: 0; width: auto; margin: 0; display: flex; }
+.sh-air .sd-dial-face { position: relative; flex: 1; min-width: 0; container: dial / size; display: grid; place-items: center; }
+/* The gap at the bottom of the ring is where the buttons are, so the ring may use their height too. */
+.sh-air :is(.sd-dial-face > svg, .sd-ring) { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 24px; }
+.sh .sh-air .sd-dial-mid { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; max-width: 62cqmin; padding: 4px 10px; border-radius: 20px; text-align: center; }
+.sh-air .sd-dial-mid b { font-size: clamp(44px, 27cqmin, 84px); line-height: 1; font-weight: 500; letter-spacing: -0.06em; text-indent: 0.2em; }
+.sh-air .is-off .sd-dial-mid b { color: color-mix(in srgb, var(--text) 62%, transparent); }
+.sh-air .sd-dial-mid span { margin-top: 5px; font-size: clamp(12.5px, 4.6cqmin, 14.5px); font-weight: 600; line-height: 1.25; color: var(--tint); }
+.simui-root[data-theme='light'] .sh-air { --tint: var(--muted) !important; }
+.sh-air .sd-dial-buttons { left: 0; right: 0; bottom: 0; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.sh-air .sd-dial-buttons > * { pointer-events: auto; }
+.sh .sh-air .sd-dial-buttons .sh-rb { width: 50px; height: 50px; }
+.sh .sh-dialname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 auto; padding: 8px 4px; color: var(--muted); font-size: 14px; }
+.sh .sh-dialname:hover { color: var(--text); }
+.sh-air.is-dial .sh-step { flex: 1; justify-content: space-between; }
+.sh .sh-air.is-dial .sh-step button { width: 50px; height: 50px; }
+.sh-air.is-dial .sh-step b { color: var(--muted); }
+.sh .sh-air .sh-power { position: absolute; z-index: 2; top: 14px; right: 14px; background: var(--btn); color: var(--muted); }
+.sh .sh-air .sh-power[aria-pressed='true'] { color: var(--text); }
+.sh-air .sh-zones { flex: none; }
+@container board (max-width: 900px) { .sh .sh-air.is-dial .sh-zones button { padding: 0 5px; font-size: 12.5px; letter-spacing: -0.02em; } }
+
+.sh-air.is-square { display: block; height: 176px; }
+.sh-air.is-wide { flex-flow: row wrap; align-items: center; gap: 12px; padding: 16px 16px 16px 20px; }
+.sh .sh-airsay { display: flex; flex-direction: column; min-width: 0; }
+.sh-airsay b, .sh-air:not(.is-dial) .sh-step b { font-size: 52px; line-height: 1; font-weight: 500; letter-spacing: -0.06em; }
+.sh-airsay span { font-size: 13.5px; font-weight: 600; color: var(--tint); }
+.sh-airsay small { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh .sh-air:not(.is-dial) .sh-step button { width: 46px; height: 46px; }
+/* A square: the number on top, what it does, and the buttons in the corners. */
+.sh-air.is-square .sh-airsay { position: absolute; inset: 0; padding: 74px 16px 0 18px; }
+.sh-air.is-square .sh-airsay:has(b) { padding-top: 16px; }
+.sh-air.is-square .sh-airsay:has(b) span { margin-top: 6px; }
+.sh-air.is-square .sh-step { display: block; }
+.sh-air.is-square .sh-step b { position: absolute; top: 16px; left: 18px; text-align: left; pointer-events: none; }
+.sh-air.is-square .sh-step b.is-range { top: auto; bottom: 24px; left: 60px; right: 60px; text-align: center; font-size: 15px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--muted); }
+.sh .sh-air.is-square .sh-step button { position: absolute; bottom: 14px; }
+.sh-air.is-square .sh-step button:first-child { left: 14px; }
+.sh-air.is-square .sh-step button:last-child { right: 14px; }
+.sh .sh-air.is-square .sh-power { top: 12px; right: 12px; }
+.sh .sh-air.is-square.is-off .sh-power { top: auto; bottom: 14px; right: 14px; width: 46px; height: 46px; background: var(--btn); color: var(--text); }
+.sh-air.is-wide .sh-airsay { flex: 1 1 110px; }
+.sh-air.is-wide .sh-step { order: 1; }
+.sh-air.is-wide .sh-step b { min-width: 78px; font-size: 42px; text-indent: 0.14em; }
+.sh-air.is-wide .sh-step b.is-range { font-size: 24px; letter-spacing: -0.04em; text-indent: 0; }
+.sh .sh-air.is-wide .sh-power { position: relative; order: 2; top: 0; right: 0; }
+.sh-air.is-wide .sh-zones { order: 3; }
+
+/* ── the sound ───────────────────────────────────────────────────────────── */
+.sh-sound { padding: 18px; }
+.sh .sh-song { display: flex; align-items: center; gap: 16px; min-width: 0; border-radius: 18px; }
+.sh-song > :is(img, i) { flex: none; width: 104px; height: 104px; border-radius: 18px; object-fit: cover; background: var(--btn); }
+.sh-song > i { display: grid; place-items: center; color: var(--muted); }
+.sh-song > span { min-width: 0; }
+.sh-song b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; font-size: 22px; line-height: 1.12; font-weight: 600; letter-spacing: -0.035em; }
+.sh-song small { display: block; margin-top: 4px; font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-sound .sh-ticks { position: relative; display: block; left: 0; right: 0; bottom: 0; flex: none; height: 14px; margin: 16px 0 2px; --w: 2px; --t: repeating-linear-gradient(90deg, currentColor 0 var(--w), transparent var(--w) 7px); }
+.sh-keys { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: auto; padding-top: 12px; }
+.sh .sh-keys .sh-rb { width: 46px; height: 46px; }
+.sh .sh-keys .is-main { width: 54px; height: 54px; }
+.sh .sh-sound:not(.is-quiet) .is-main, .sh .sh-sound .is-main:hover:not([aria-pressed]) { background: var(--text) !important; color: var(--bg); }
+.sh-sound .is-main svg.lucide-play { margin-left: 2px; }
+/* A column of its own: the cover takes the height. */
+.sh-boardgrid:not(.is-loose) .sh-sound:only-child .sh-song { flex: 1; flex-direction: column; align-items: stretch; min-height: 0; }
+.sh-boardgrid:not(.is-loose) .sh-sound:only-child .sh-song > :is(img, i) { flex: 1 1 0; width: 100%; min-height: 0; }
+/* Nothing plays: one line of it. */
+.sh-sound.is-quiet:not(.is-square), .sh-sound.is-wide { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; column-gap: 12px; }
+.sh-sound.is-quiet .sh-song > i, .sh-sound.is-wide .sh-song > :is(img, i) { width: 64px; height: 64px; border-radius: 14px; }
+.sh-sound:is(.is-quiet, .is-wide) .sh-keys { margin: 0; padding: 0; gap: 8px; }
+.sh-sound:is(.is-quiet, .is-wide) .sh-song b { font-size: 18px; }
+.sh-sound.is-quiet:not(.is-square) .sh-song small { white-space: normal; }
+.sh-sound.is-wide { padding: 14px 16px; }
+.sh-sound.is-wide .sh-ticks { grid-row: 2; grid-column: 1 / -1; margin: 12px 0 0; height: 10px; }
+.sh-sound.is-wide .sh-rb:first-child:not(.is-main) { display: none; }
+/* On a phone the cover is the card. */
+.sh-sound.is-square { height: 176px; padding: 0; }
+.sh .sh-sound.is-square .sh-song { position: absolute; inset: 0; align-items: flex-end; border-radius: inherit; padding: 14px 76px 14px 16px; }
+.sh-sound.is-square .sh-song > :is(img, i) { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.sh-sound.is-square .sh-song > i { inset: 16px auto auto 16px; width: 44px; height: 44px; border-radius: 50%; }
+.sh-sound.is-square .sh-song > i svg { width: 20px; height: 20px; }
+.sh-sound.is-square.has-art .sh-song::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000 25%, #0b0c0ee0); }
+.sh-sound.is-square .sh-song > span { position: relative; z-index: 1; }
+.sh-sound.is-square .sh-song b { font-size: 16px; letter-spacing: -0.02em; }
+.sh-sound.is-square .sh-song small { font-size: 12.5px; margin-top: 2px; }
+.sh-sound.is-square .sh-song small:nth-last-child(2) { display: none; }
+.sh-sound.is-square.has-art { color: #fff; }
+.sh-sound.is-square.has-art small { color: #ffffffc4; }
+.sh-sound.is-square .sh-keys { position: absolute; z-index: 1; right: 12px; bottom: 12px; padding: 0; }
+.sh .sh-sound.is-square .is-main { width: 48px; height: 48px; }
+.sh .sh-sound.is-square.has-art .is-main { background: #f1f2f3 !important; color: #17191c; }
+
+/* ── the lights ──────────────────────────────────────────────────────────── */
+.sh-deck { padding: 14px 24px 20px 18px; container: deck / inline-size; }
+.sh-deck > header { display: flex; align-items: center; gap: 14px; min-height: 32px; margin: 0 -6px 8px 6px; }
+.sh-deck h2 { flex: 1; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.sh-deck > div { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; align-content: space-evenly; }
+.sh-deck.is-one > div { grid-template-columns: minmax(0, 1fr); }
+.sh-lamp { contain: layout style; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; column-gap: 11px; min-height: 52px; --lamp: oklch(0.89 0.085 84); }
+.sh .sh-lamp .sh-disc { grid-row: 1 / 3; width: 38px; height: 38px; position: relative; }
+.sh-lamp button.sh-disc::before { content: ''; position: absolute; inset: -7px -5px; }
+.sh .sh-lampname { grid-column: 2 / 4; display: flex; align-items: baseline; gap: 10px; min-width: 0; min-height: 26px; border-radius: 8px; }
+.sh-lampname b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-lampname span { font-size: 13.5px; color: var(--muted); }
+.sh-lamp:not(.is-lit) b { color: var(--muted); }
+.sh-lamp .sh-rail { grid-column: 2 / 4; margin: 0 10px; }
+.sh-lamp .sh-rail::before, .sh-lamp .sh-fill { inset: 5px -10px; border-radius: 5px; }
+.sh-lamp .sh-tog { grid-column: 3; grid-row: 1 / 3; }
+.sh-lamp:has(.sh-tog) .sh-lampname { grid-column: 2; grid-row: 1 / 3; flex-direction: column; gap: 1px; justify-content: center; }
+.sh-lamp:not(:has(.sh-rail)) .sh-lampname { grid-row: 1 / 3; align-items: center; }
+.sh-lamp:has(.sh-tog) .sh-lampname { align-items: flex-start; }
+.sh-lamp:has(.sh-tog) .sh-lampname b { flex: none; max-width: 100%; }
+.sh-lamp:not(.is-lit) .sh-fill { display: none; }
+.sh-lamp:not(.is-lit) .sh-rail i { background: #8b9199; border-color: #8b9199; box-shadow: none; }
+.sh-lamp .sh-disc:not(button) { background: none; box-shadow: inset 0 0 0 1.5px var(--btn); }
+@supports (color: oklch(from red l c h)) {
+  .simui-root[data-theme='light'] .sh-lamp.is-lit .sh-rail { --fill: oklch(from var(--lamp) 0.8 calc(c * 1.45) h); }
+}
+@container deck (max-width: 470px) { .sh-deck > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── scenes, and what else is going on ───────────────────────────────────── */
+.sh-scenes { display: flex; gap: 10px; }
+.sh .sh-scene { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 54px; padding: 6px 16px; border-radius: 27px; background: var(--cell); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; transition: background 0.18s, color 0.18s, transform 0.12s; }
+.sh-scene svg { flex: none; color: var(--muted); }
+.sh-scene > span:not(.simui-sr-only) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-scene small { font-size: 12.5px; color: var(--hot); white-space: nowrap; }
+.sh-scene:active:not(:disabled) { transform: scale(0.98); }
+.sh .sh-scene.is-all { flex: none; width: 54px; padding: 0; }
+.sh-scene.is-all span { display: none; }
+@media (hover: hover) { .sh .sh-scene:hover { background: var(--surface-hover); } }
+.sh .sh-scene.is-done { background: var(--text); color: var(--bg); }
+.sh-scene.is-done svg { color: inherit; }
+.sh-also { display: flex; flex-wrap: wrap; gap: 10px; }
+.sh-also > .sh-card { flex: 1 1 250px; padding: 3px 0; border-radius: 27px; }
+.sh-also .sh-row { min-height: 56px; padding: 6px 12px; }
+.sh-also .sh-row:has(.sh-ticks) { padding-bottom: 6px; min-height: 56px; }
+.sh-also .sh-tt .is-name { display: block; white-space: nowrap; }
+.sh-also :is(.sh-zones, .sh-ticks) { display: none; }
+.sh-board > .sh-aside { margin-top: -4px; }
+@container home (max-width: 640px) {
+  .sh-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sh .sh-scene { min-height: 52px; }
+  .sh .sh-scene.is-all { width: auto; grid-column: 1 / -1; min-height: 44px; gap: 4px; background: none; color: var(--muted); font-size: 14px; }
+  .sh-scene.is-all span { display: block; }
+  .sh-board.is-one .sh-tilefloors { margin: 14px 0; }
+  .sh-deck { padding: 12px 18px 16px 14px; }
+  .sh-deck > div { gap: 10px; }
+  .sh-also > .sh-card { flex-basis: 100%; }
+}
+@media (max-height: 819px) {
+  .sh-board { gap: 12px; }
+  .sh-boardgrid { gap: 14px; }
+  .sh-boardgrid > div { gap: 14px; }
+  .sh-sound { padding: 14px 16px; }
+  .sh-board:not(.is-one) .sh-song > :is(img, i) { width: 76px; height: 76px; border-radius: 15px; }
+  .sh-board:not(.is-one) .sh-song b { font-size: 19px; }
+  .sh-board:not(.is-one) .sh-sound .sh-ticks { height: 10px; margin: 12px 0 0; }
+  .sh-board:not(.is-one) .sh-scene { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .sh-big *, .sh-chipdo { transition: none !important; } }

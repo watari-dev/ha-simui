@@ -7,6 +7,22 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
+A new Home, and a find box that does what you type.
+
+### Added
+- **A new Home.** The camera's picture with the bolt of the front door on it, the temperature as a dial, a slider for every room, and what
+  plays with its cover. On one screen, on a computer and a tablet. A small home still shows every device.
+- **Type what you want**: "kitchen off", "bedroom 40%", "lock front door", "lights off", or the name of a scene. It never unlocks or opens
+  a door. After "lock" it waits for the locks themselves, and names one that is jammed.
+- A pop-up grows out of what you pressed.
+
+### Changed
+- A room's switch on Home answers at once, also when the lamps take seconds.
+- A speaker that only plays the TV's sound is no longer a second thing that plays.
+- An air conditioner that is off shows how warm it is inside, when it has no thermometer of its own.
+
 ## [0.8.2] - 2027-01-01
 
 Pop-ups open at once, and a slider stays with your finger.
