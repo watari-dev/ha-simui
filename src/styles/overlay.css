@@ -1,20 +1,25 @@
 /* What opens on top: sheets and menus. */
 
 /* ---- sheet: from the bottom on a phone, in the middle on anything wider ---- */
-.simui-sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: #0009; animation: simui-fade 0.16s; }
+.simui-sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: #0009; animation: simui-fade 0.12s; }
 [data-theme='light'] .simui-sheet-backdrop { background: #15171a59; }
-.simui-sheet { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: min(92vh, 92dvh); overflow: hidden; border-radius: 26px 26px 0 0; background: var(--surface); box-shadow: 0 -12px 40px #0006; animation: simui-up 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.simui-sheet { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: min(92vh, 92dvh); overflow: hidden; border-radius: 26px 26px 0 0; background: var(--surface); box-shadow: 0 -12px 40px #0006; animation: simui-up 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); will-change: transform; }
 .simui-sheet-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px 22px; }
 .simui-sheet-title { flex: 1; margin: 0; min-width: 0; font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .simui-sheet-sub { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .simui-sheet-body { overflow: auto; overscroll-behavior: contain; padding: 8px 22px calc(22px + var(--safe-bottom)); }
 @media (min-width: 720px) {
-  .simui-sheet-backdrop { align-items: center; padding: 24px; }
-  .simui-sheet { max-width: 460px; border-radius: 26px; box-shadow: 0 24px 70px #0007; animation-name: simui-rise; animation-duration: 0.18s; }
+  /* Hung from the top, not centred: one that grows does so downwards, and what you hold stays put. */
+  .simui-sheet-backdrop { align-items: flex-start; padding: clamp(24px, 13vh, 150px) 24px 24px; }
+  .simui-sheet-backdrop:has(> :is(.is-wide, .is-picker, .is-camera)) { align-items: center; padding: 24px; }
+  .simui-sheet { max-width: 460px; max-height: 100%; border-radius: 26px; box-shadow: 0 24px 70px #0007; animation-name: simui-rise; animation-duration: 0.13s; }
 }
 @keyframes simui-fade { from { opacity: 0; } }
 @keyframes simui-up { from { transform: translateY(40%); opacity: 0; } }
-@keyframes simui-rise { from { transform: translateY(12px); opacity: 0; } }
+@keyframes simui-rise { from { transform: translateY(8px); opacity: 0; } }
+
+/* A sheet that is made before anybody asks (WarmSheets.tsx). */
+.simui-warm { position: fixed; top: 0; left: 0; width: 416px; height: 1px; overflow: hidden; visibility: hidden; contain: strict; pointer-events: none; }
 
 /* ---- menu. `max-content` with a cap: its rows are width 100%, so it would fill the window. ---- */
 .simui-ctxmenu { position: fixed; z-index: 200; display: flex; flex-direction: column; width: max-content; min-width: 220px; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 7px; border-radius: 20px; background: var(--surface-2); box-shadow: 0 16px 44px #0008; outline: none; animation: simui-fade 0.1s; }

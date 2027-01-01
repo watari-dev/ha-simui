@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { HassEntity } from '../../types';
 import { useDeviceFacts } from './DeviceInfo';
@@ -20,7 +20,7 @@ export interface MoreProps {
 }
 
 /** One closed line. Nothing in it is asked for until it opens. */
-export function MoreDetails(props: MoreProps) {
+export const MoreDetails = memo(function MoreDetails(props: MoreProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -31,7 +31,7 @@ export function MoreDetails(props: MoreProps) {
       <div id={id} hidden={!open}>{open && <Inside {...props} />}</div>
     </div>
   );
-}
+});
 
 function Inside({ e, omit = [], now, unit, title, noHistory, noChanges }: MoreProps) {
   const device = useDeviceFacts(e.entity_id);

@@ -140,11 +140,17 @@
 @keyframes sh-spin { to { transform: rotate(360deg); } }
 
 /* ── controls ────────────────────────────────────────────────────────────── */
-.sh-rail { position: relative; flex: 0 0 calc(46% - 10px); height: 20px; margin-right: 10px; cursor: ew-resize; touch-action: pan-y; }
-.sh-rail::before { content: ''; position: absolute; inset: 6px -10px; border-radius: 4px; background: linear-gradient(var(--fill, var(--lamp)), var(--fill, var(--lamp))) 0 0 / calc((100% - 20px) * var(--p) + 10px) 100% no-repeat, var(--btn); }
-.sh-row:not(.is-lit) .sh-rail::before { background: var(--btn); }
+.sh-rail { position: relative; flex: 0 0 calc(46% - 10px); height: 20px; margin-right: 10px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sh-rail::before { content: ''; position: absolute; inset: 6px -10px; border-radius: 4px; background: var(--btn); }
+/* `b` and the knob are as wide as the rail, and are pushed along it: 50% is half way. */
+.sh-fill { position: absolute; inset: 6px -10px; border-radius: 4px; overflow: hidden; pointer-events: none; }
+.sh-fill b { position: absolute; inset: 0 10px; background: var(--fill, var(--lamp)); }
+.sh-fill b::before { content: ''; position: absolute; inset: 0 100% 0 auto; width: 20px; background: inherit; }
+.sh-knob { position: absolute; inset: 0; pointer-events: none; }
+.sh-rail:active :is(b, .sh-knob) { will-change: transform; }
+.sh-row:not(.is-lit) .sh-fill, .sh-rail.is-hue .sh-fill { display: none; }
 .sh-rail::after { content: ''; position: absolute; inset: -12px -10px; }
-.sh-rail i { position: absolute; top: 0; left: calc(var(--p) * 100%); width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--fill, var(--lamp)); border: 4px solid #fff; box-shadow: 0 1px 5px #0006; }
+.sh-rail i { position: absolute; top: 0; left: 0; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--fill, var(--lamp)); border: 4px solid #fff; box-shadow: 0 1px 5px #0006; }
 .sh-row:not(.is-lit) .sh-rail i { background: #8b9199; border-color: #8b9199; box-shadow: none; }
 .sh .sh-rail:focus-visible, .sh-card .sh-rail:focus-visible { outline: none; }
 .sh-rail:focus-visible i { outline: 2px solid var(--text); outline-offset: 2px; }

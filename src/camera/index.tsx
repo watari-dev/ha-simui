@@ -17,7 +17,7 @@ const Big = lazyPart(wall, 'BigCamera');
 const Live = lazyPart(sheet, 'CameraSheet');
 
 /** Fetch the live view ahead of the first tap. */
-export const warmCameras = () => { for (const f of [wall, sheet]) f().catch(() => {}); };
+export const warmCameras = () => { for (const p of [Live, Strip, Wall, Room, Big]) void p.warm(); };
 
 const Holder = ({ row }: { row?: boolean }) => (
   <section className="sh-cams" aria-hidden><h3><b>Cameras</b></h3><div className={`sh-camgrid${row ? ' is-row' : ''}`}><i className="sh-cam" /></div></section>

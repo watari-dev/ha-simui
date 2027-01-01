@@ -108,6 +108,12 @@ laptop, and near 8 ms on a processor four times slower.
   frame, then the list comes, then the page.
 - Do not ask for sizes (`offsetTop`, `clientWidth`) or move the focus while a page opens: the browser then lays it out
   twice. Never do it on a page with `.is-waiting`.
+- **A pop-up is there in its first frame, and keeps its shape.** `lazyPart` draws a part that was warmed straight away; React's own
+  `lazy` shows nothing for 300 ms. Show what a device can do from the start, dimmed (`off`) while it does nothing, so
+  nothing moves under the finger. `WarmSheets.tsx` makes one sheet of each kind out of sight while nothing happens: the first of
+  a kind costs twice as much. A sheet with its work, drawing included, stays under 8 ms on a laptop.
+- **A slider** (`Rail.tsx`) moves by `transform`, measures itself only when the finger lands, and sends one command at a time. Keep long
+  lists in the same sheet in a `memo`.
 - A waiting page differs from an open one only by its height. A property that children inherit would be worked out again for each
   of them.
 

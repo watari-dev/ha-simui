@@ -5,7 +5,7 @@ import { useEntityKeys, useHassSource, useAggregate } from '../../hass/context';
 import { byText, friendly, prettyState } from '../../util';
 import { useAct } from '../../components/useAct';
 import { fetchRawRegistry } from '../areas';
-import { Rail } from '../../home/Rail';
+import { Rail, Track } from '../../home/Rail';
 import { Body, Headline, Line, Pick, Slider, Switch, optionsOf } from './parts';
 import { can, isGone, stateWords } from './words';
 
@@ -143,7 +143,7 @@ function Progress({ e, playing, onSeek }: { e: HassEntity; playing: boolean; onS
     <div className="sd-progress">
       {onSeek
         ? <Rail value={pct} label="Place in the song" text={(v) => clock((v / 100) * total)} atEnd onLive={setLive} onSet={(v) => onSeek(Math.round((v / 100) * total))} />
-        : <span className="sh-rail" aria-hidden style={{ '--p': pct / 100 } as React.CSSProperties} />}
+        : <span className="sh-rail" aria-hidden><Track p={pct / 100} /></span>}
       <div className="sd-axis"><span>{clock(shown)}</span><span>{clock(total)}</span></div>
     </div>
   );
@@ -152,18 +152,25 @@ function Progress({ e, playing, onSeek }: { e: HassEntity; playing: boolean; onS
 /** "Bedroom HomePod mini (5) (MA)" is a name for the integration, not for people. */
 const speaker = (e: HassEntity) => friendly(e).replace(/(\s*\((\d+|ma)\))+$/i, '');
 
+type Makes = Map<string, string>;
+/** The make of each speaker. Kept, so the next sheet has them in its first frame. */
+const makes = new WeakMap<object, Makes>();
+
 /** Other speakers of the same make that can play along. */
 function PlayIn({ e }: { e: HassEntity }) {
   const source = useHassSource();
   const keys = useEntityKeys();
-  const [platform, setPlatform] = useState<Map<string, string>>();
+  const [platform, setPlatform] = useState(() => makes.get(source));
   useEffect(() => {
+    if (platform) return;
     let live = true;
     void fetchRawRegistry(source).then((raw) => {
-      if (live) setPlatform(new Map((raw?.entities as { entity_id: string; platform?: string; hidden_by?: string | null }[] | undefined)?.filter((x) => !x.hidden_by).map((x) => [x.entity_id, x.platform ?? ''])));
+      const found: Makes = new Map((raw?.entities as { entity_id: string; platform?: string; hidden_by?: string | null }[] | undefined)?.filter((x) => !x.hidden_by && x.entity_id.startsWith('media_player.')).map((x) => [x.entity_id, x.platform ?? '']));
+      if (raw) makes.set(source, found);
+      if (live) setPlatform(found);
     });
     return () => { live = false; };
-  }, [source]);
+  }, [source, platform]);
   const others = useMemo(() => {
     if (!platform) return [];
     return Object.values(source.getStates()).filter((x) => x.entity_id.startsWith('media_player.') && x.entity_id !== e.entity_id && !isGone(x) && can(x, FEAT.GROUP)

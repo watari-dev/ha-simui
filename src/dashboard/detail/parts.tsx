@@ -60,12 +60,12 @@ export function Switch({ on, label, onSet }: { on: boolean; label: string; onSet
 }
 
 /** One line: a name at the left, a control at the right. */
-export function Line({ name, sub, children }: { name: ReactNode; sub?: ReactNode; children: ReactNode }) {
-  return <div className="sd-line"><span>{name}{sub && <small>{sub}</small>}</span>{children}</div>;
+export function Line({ name, sub, off, children }: { name: ReactNode; sub?: ReactNode; off?: boolean; children: ReactNode }) {
+  return <div className={`sd-line${off ? ' is-off' : ''}`} inert={off}><span>{name}{sub && <small>{sub}</small>}</span>{children}</div>;
 }
 
 /** A name, the number, and a slider under them. */
-export function Slider({ name, label, value, min = 0, max = 100, step = 1, text, look, lamp, atEnd, lead, onSet, onLive }: {
+export function Slider({ name, label, value, min = 0, max = 100, step = 1, text, look, lamp, atEnd, lead, off, onSet, onLive }: {
   /** Leave out for the main slider: the headline already shows its number. */
   name?: string;
   label: string;
@@ -79,6 +79,8 @@ export function Slider({ name, label, value, min = 0, max = 100, step = 1, text,
   lamp?: string;
   atEnd?: boolean;
   lead?: ReactNode;
+  /** In its place, but it does nothing now: the colour of a lamp that is off. */
+  off?: boolean;
   onSet: (v: number) => void | Promise<boolean>;
   onLive?: (v: number | null) => void;
 }) {
@@ -88,7 +90,7 @@ export function Slider({ name, label, value, min = 0, max = 100, step = 1, text,
   const say = (p: number) => text(real(p));
   const pct = clamp(((value - min) / range) * 100, 0, 100);
   return (
-    <div className={`sd-field${look ? ` is-${look}` : ''}`} style={lamp ? { '--lamp': lamp } as CSSProperties : undefined}>
+    <div className={`sd-field${look ? ` is-${look}` : ''}${off ? ' is-off' : ''}`} inert={off} style={lamp ? { '--lamp': lamp } as CSSProperties : undefined}>
       {name && <div className="sd-label"><span>{name}</span><b>{text(live ?? value)}</b></div>}
       <div className="sd-railbox">
         {lead}

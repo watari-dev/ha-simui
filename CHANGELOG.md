@@ -7,6 +7,22 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.8.2] - 2027-01-01
+
+Pop-ups open at once, and a slider stays with your finger.
+
+### Fixed
+- The first pop-up after opening the page stayed empty for a third of a second.
+- The pop-up of a lamp changed its height when the lamp came on, so the slider moved away while you held it. What a lamp
+  can do now has its place from the start, and is dimmed while the lamp is off. On a wide screen a pop-up grows downwards.
+- With a lamp that answers slowly, the slider jumped back to the old place. It now waits for the answer.
+- While you drag, a new command is sent only when the one before it was answered. Slow lamps no longer get a queue, and the
+  place where you let go always counts.
+
+### Changed
+- Opening a pop-up takes at most 6 ms of work on a laptop in a large home, the first one included, and usually 3.
+- Sliders are moved by the graphics card, and dragging one no longer draws the rest of the pop-up again.
+
 ## [0.8.1] - 2027-01-01
 
 Every page, control and device type was opened and pressed, on a computer, a tablet and a phone.

@@ -27,19 +27,16 @@ import { friendly } from '../util';
 import { useAreas } from './areas';
 import { capital, plainName, withoutRoom } from '../home/names';
 
-const later = {
-  room: () => import('./RoomView'), category: () => import('./CategoryView'),
-  detail: () => import('./DetailContent'), editor: () => import('../editor/EditorOverlay'),
-};
-const RoomView = lazyPart(later.room, 'RoomView');
-const CategoryView = lazyPart(later.category, 'CategoryView');
-const DetailContent = lazyPart(later.detail, 'DetailContent');
-const EditorOverlay = lazyPart(later.editor, 'EditorOverlay');
+const RoomView = lazyPart(() => import('./RoomView'), 'RoomView');
+const CategoryView = lazyPart(() => import('./CategoryView'), 'CategoryView');
+const DetailContent = lazyPart(() => import('./DetailContent'), 'DetailContent');
+const WarmSheets = lazyPart(() => import('./WarmSheets'), 'WarmSheets');
+const EditorOverlay = lazyPart(() => import('../editor/EditorOverlay'), 'EditorOverlay');
 /** Home is up: fetch the rest while nobody waits, so the first sheet opens at once. */
 const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 400));
-export const warm = () => idle(() => {
-  later.detail().catch(() => {});
-  idle(() => { later.category().catch(() => {}); later.room().catch(() => {}); });
+export const warm = (then: () => void) => idle(() => {
+  void DetailContent.warm().then(() => idle(then));
+  idle(() => { void CategoryView.warm(); void RoomView.warm(); });
 });
 
 export function DashboardView() {
@@ -55,7 +52,8 @@ export function DashboardView() {
   // Not `document.querySelector`: Home Assistant's shadow tree hides the mount from it.
   const root = useOverlayRoot()?.closest<HTMLElement>('.simui-root') ?? null;
 
-  useEffect(() => { if (config) warm(); }, [!!config]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [warming, setWarming] = useState(false);
+  useEffect(() => { if (config) warm(() => setWarming(true)); }, [!!config]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep a docked wall tablet awake while in kiosk (no-op where unsupported).
   useScreenWakeLock(kiosk);
@@ -125,6 +123,7 @@ export function DashboardView() {
         </Opening>
       </OnePage>
       <OneSheet onClose={closeSheet} />
+      {warming && <Suspense fallback={null}><WarmSheets /></Suspense>}
       {/* No editing in kiosk — the floating editor chrome stays unmounted. Outside
           kiosk it mounts once at the router level and self-gates on `editor.active`,
           driving every surface (home / room / category) from a single instance. */}

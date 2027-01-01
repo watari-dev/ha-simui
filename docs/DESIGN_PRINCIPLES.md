@@ -128,5 +128,6 @@ Never list every entity. A page that needs a big home to look good is a bug.
 ## Pop-ups
 
 Tap a name: a sheet with everything that device can do. Right-click or hold: a short menu with the likely action
-first. On a phone a sheet comes from the bottom; on a wide screen it is in the middle. All of them render inside
+first. On a phone a sheet comes from the bottom; on a wide screen it hangs near the top and grows downwards, so
+what you hold never moves. All of them render inside
 `OverlayRoot`, because Home Assistant's shadow tree has no page-wide styles.

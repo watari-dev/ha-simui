@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { HassEntity } from '../../types';
 import { prettyState } from '../../util';
 import { Choice } from '../../components/Controls';
-import { useAct } from '../../components/useAct';
+import { useAct, type Act } from '../../components/useAct';
 import { hueOf, lampColor } from '../../home/lampColor';
 import { Body, Headline, Line, Slider, Switch } from './parts';
 import { isGone, stateWords } from './words';
@@ -27,11 +27,12 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
   const hue = hueOf(e);
   const showing = on && white && e.attributes.color_mode === 'color_temp';
   const [minK, maxK] = kelvinOf(e);
-  const effects = on && Array.isArray(e.attributes.effect_list) ? (e.attributes.effect_list as string[]) : [];
+  const effects = Array.isArray(e.attributes.effect_list) ? (e.attributes.effect_list as string[]) : [];
   const effect = e.attributes.effect as string | undefined;
   // A white lamp reports a colour as well, and a coloured one a warmth. Only one of them is what you see.
   const tinted = !showing && (hue?.[1] ?? 0) > 5;
-  const words = isGone(e) || !dims ? stateWords(e) : shown > 0 ? `${shown}%` : 'Off';
+  const gone = isGone(e);
+  const words = gone || !dims ? stateWords(e) : shown > 0 ? `${shown}%` : 'Off';
 
   return (
     <Body e={e} problem={problem} more={{ omit: OMIT, noHistory: !!ids, noChanges: !!ids }}>
@@ -41,7 +42,7 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
         sub={lit}
         control={<Switch on={on} label="Light" onSet={(v) => act(v ? 'light.turn_on' : 'light.turn_off')} />}
       />
-      {!isGone(e) && dims && (
+      {!gone && dims && (
         <Slider
           label="Brightness"
           value={level}
@@ -51,8 +52,11 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
           onSet={(v) => (v > 0 ? act('light.turn_on', { brightness_pct: v }) : act('light.turn_off'))}
         />
       )}
-      {on && white && (
+      {/* Everything this lamp can do has its place from the start: a sheet that grows when the lamp comes on
+          moves the slider away from under the finger. */}
+      {!gone && white && (
         <Slider
+          off={!on}
           name="Warmth"
           label="Warmth"
           look="warmth"
@@ -65,43 +69,50 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
           onSet={(k) => act('light.turn_on', { color_temp_kelvin: k })}
         />
       )}
-      {on && color && (
+      {!gone && color && (
         <Slider
+          off={!on}
           name="Colour"
           label="Colour"
           look="hue"
           value={hue?.[0] ?? 0}
           max={359}
-          text={tinted ? hueName : () => ''}
+          text={on && tinted ? hueName : () => ''}
           onSet={(h) => act('light.turn_on', { hs_color: [h, tinted ? Math.max(20, Math.round(hue?.[1] ?? 0)) : 80] })}
         />
       )}
       {/* Pale colours, and the way back for a lamp with no white setting. */}
-      {on && color && (tinted || !white) && (
+      {!gone && color && (
         <Slider
+          off={!on}
           name="Strength of colour"
           label="Strength of colour"
           look="strength"
-          value={hue?.[1] ?? 0}
-          text={(v) => (v < 5 ? 'White' : `${v}%`)}
-          lamp={lampColor(e)}
+          value={tinted ? hue?.[1] ?? 0 : 0}
+          text={(v) => (!on ? '' : v < 5 ? 'White' : `${v}%`)}
+          lamp={on ? lampColor(e) : 'var(--plain)'}
           onSet={(s) => act('light.turn_on', { hs_color: [Math.round(hue?.[0] ?? 0), s] })}
         />
       )}
-      {effects.length > 0 && (
-        <Line name="Effect">
-          <Choice
-            label="Effect"
-            value={effect && !NO_EFFECT.test(effect) ? effect : effects.find((v) => NO_EFFECT.test(v))}
-            placeholder="None"
-            options={effects.map((v) => ({ value: v, label: NO_EFFECT.test(v) ? 'None' : prettyState(v) }))}
-            onPick={(v) => act('light.turn_on', { effect: v })}
-          />
-        </Line>
-      )}
+      {!gone && effects.length > 0 && <Effects list={effects} effect={effect} off={!on} act={act} />}
     </Body>
   );
 }
+
+/** Some lamps have over two hundred. They are not written again while a finger moves a slider. */
+const Effects = memo(function Effects({ list, effect, off, act }: { list: string[]; effect?: string; off: boolean; act: Act }) {
+  return (
+    <Line name="Effect" off={off}>
+      <Choice
+        label="Effect"
+        value={effect && !NO_EFFECT.test(effect) ? effect : list.find((v) => NO_EFFECT.test(v))}
+        placeholder="None"
+        options={list.map((v) => ({ value: v, label: NO_EFFECT.test(v) ? 'None' : prettyState(v) }))}
+        onPick={(v) => act('light.turn_on', { effect: v })}
+      />
+    </Line>
+  );
+}, (a, b) => a.effect === b.effect && a.off === b.off && a.act === b.act && (a.list === b.list || a.list.join() === b.list.join()));
 
 const HUES: [number, string][] = [[15, 'Red'], [40, 'Orange'], [65, 'Yellow'], [165, 'Green'], [195, 'Turquoise'], [250, 'Blue'], [290, 'Violet'], [340, 'Pink'], [361, 'Red']];
 const hueName = (h: number): string => HUES.find(([to]) => h < to)?.[1] ?? 'Red';

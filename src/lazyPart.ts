@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from 'react';
+import { createElement, use, type ComponentType, type FunctionComponent, type JSX } from 'react';
 
 const KEY = 'simui:reloaded';
 
@@ -28,5 +28,21 @@ export async function part<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
-export const lazyPart = <M, K extends keyof M>(load: () => Promise<M>, name: K) =>
-  lazy(async () => ({ default: (await part(load))[name] as ComponentType<M[K] extends ComponentType<infer P> ? P : never> }));
+type PropsOf<T> = T extends ComponentType<infer P> ? P : never;
+
+/**
+ * Not React's `lazy`: that one waits even for a part that is already here, and React then keeps
+ * the empty place on screen for 300 ms. A part that was warmed is drawn in the same frame.
+ */
+export function lazyPart<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  let here: ComponentType<PropsOf<M[K]>> | undefined;
+  let coming: Promise<void> | undefined;
+  const keep = (m: M) => { here = m[name] as ComponentType<PropsOf<M[K]>>; };
+  const Part = (props: PropsOf<M[K]>): JSX.Element => {
+    if (!here) use((coming ??= part(load).then(keep)));
+    return createElement(here as FunctionComponent<object>, props as object);
+  };
+  /** Fetch it while nobody waits. Without a network nothing happens: it is asked for again when needed. */
+  Part.warm = () => load().then(keep, () => {});
+  return Part;
+}

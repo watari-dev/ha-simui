@@ -7,7 +7,7 @@
 .sd :is(button, a, select, input, [role='slider']):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .sd button:disabled { opacity: 0.4; cursor: default; }
 
-.sd-head { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+.sd-head { display: flex; align-items: center; gap: 16px; min-height: 54px; }
 .sd-head > div { flex: 1; min-width: 0; }
 .sd-say { font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -0.035em; overflow-wrap: anywhere; text-wrap: balance; }
 .sd-say.is-hot { color: var(--hot); }
@@ -23,9 +23,14 @@
 .sd-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .sd-label { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
 .sd-label b { font-weight: 600; color: var(--text); }
+.sd :is(.sd-field, .sd-line).is-off { opacity: 0.35; }
+.sd-field.is-off .sh-knob { display: none; }
 .sd-railbox { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 .sd .sh-rail { flex: 1; height: 28px; margin: 0 14px; }
-.sd .sh-rail::before { inset: 8px -14px; border-radius: 6px; background: linear-gradient(var(--lamp), var(--lamp)) 0 0 / calc((100% - 28px) * var(--p) + 14px) 100% no-repeat, var(--btn); }
+.sd .sh-rail::before { inset: 8px -14px; border-radius: 6px; }
+.sd .sh-fill { inset: 8px -14px; border-radius: 6px; }
+.sd .sh-fill b { inset: 0 14px; }
+.sd :is(.is-warmth, .is-strength) .sh-fill, .simui-qc .is-warmth .sh-fill { display: none; }
 .sd .sh-rail::after { inset: -8px -14px; }
 .sd .sh-rail i { width: 28px; height: 28px; margin-left: -14px; border-width: 5px; }
 .sd .is-warmth .sh-rail::before, .simui-qc .is-warmth .sh-rail::before { background: linear-gradient(90deg, oklch(0.86 0.1 78), oklch(0.95 0.03 88) 55%, oklch(0.9 0.045 245)); }
@@ -138,7 +143,9 @@
 .sd-song { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 22px; line-height: 1.18; font-weight: 600; letter-spacing: -0.03em; }
 .sd-progress .sh-rail { display: block; height: 20px; margin: 0; }
 /* One tick per slice of the song; the part already played is dark. */
-.sd .sd-progress .sh-rail::before { inset: 4px 0; border-radius: 0; background: linear-gradient(var(--text), var(--text)) 0 0 / calc(100% * var(--p)) 100% no-repeat, var(--faint); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px); }
+.sd .sd-progress .sh-rail::before { inset: 4px 0; border-radius: 0; background: var(--faint); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px); }
+.sd .sd-progress .sh-fill { inset: 4px 0; border-radius: 0; mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px); }
+.sd .sd-progress .sh-fill b { inset: 0; background: var(--text); }
 .sd .sd-progress .sh-rail i { top: 0; width: 4px; height: 20px; margin-left: -2px; border: 0; border-radius: 2px; background: var(--text); box-shadow: none; }
 .sd-axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12.5px; color: var(--muted); }
 .sd-transport { display: flex; align-items: center; justify-content: center; gap: 12px; }
