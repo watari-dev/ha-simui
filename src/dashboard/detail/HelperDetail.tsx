@@ -69,7 +69,8 @@ export function TextDetail({ e }: { e: HassEntity }) {
 
   const save = async () => {
     const el = box.current;
-    if (!el || busy || el.value.length < min) return;
+    // An empty box never wipes a password: nobody can see what is lost.
+    if (!el || busy || el.value.length < min || (secret && !el.value)) return;
     const value = el.value;
     if (secret) el.value = '';
     setBusy(true);

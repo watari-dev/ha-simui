@@ -17,6 +17,7 @@ import { MediaDetail } from './detail/MediaDetail';
 import { Below } from './detail/parts';
 import { RobotDetail } from './detail/RobotDetail';
 import { BinaryDetail, SensorDetail } from './detail/SensorDetail';
+import { CalendarDetail, CounterDetail, DateTimeDetail, TimerDetail, TodoDetail } from './detail/WhenDetail';
 import { HumidifierDetail, WaterHeaterDetail } from './detail/WaterDetail';
 import { isBlank } from '../home/status';
 import { can } from './detail/words';
@@ -30,6 +31,8 @@ const SHEETS: Record<string, Sheet> = {
   sensor: SensorDetail, binary_sensor: BinaryDetail, select: SelectDetail, input_select: SelectDetail, number: NumberDetail, input_number: NumberDetail,
   text: TextDetail, input_text: TextDetail, scene: RunDetail, script: RunDetail, button: RunDetail, input_button: RunDetail,
   person: PersonDetail, device_tracker: PersonDetail, weather: WeatherDetail, update: UpdateDetail,
+  date: DateTimeDetail, time: DateTimeDetail, datetime: DateTimeDetail, input_datetime: DateTimeDetail, calendar: CalendarDetail, todo: TodoDetail,
+  timer: TimerDetail, counter: CounterDetail,
 };
 
 /** What a sheet holds: one device, or the several devices behind one line. */

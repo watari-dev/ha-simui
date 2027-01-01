@@ -51,9 +51,11 @@ export function lineName(name: string, room: string, fallback: string): string {
   // Only a word said twice in a row: "Left Window, Left Blind" needs both.
   n = n.split(' ').filter((w, i, all) => w.toLowerCase() !== all[i - 1]?.toLowerCase()).join(' ');
   if (!n || n.toLowerCase() === room.toLowerCase()) n = fallback;
-  // "iRobot" and "eWeLink" are written that way.
-  return /^[a-z][A-Z]/.test(n) ? n : n.charAt(0).toUpperCase() + n.slice(1);
+  return capital(n);
 }
+
+/** A name that begins with a capital. "iRobot" and "eWeLink" are written that way. */
+export const capital = (n: string): string => (/^[a-z][A-Z]/.test(n) ? n : n.charAt(0).toUpperCase() + n.slice(1));
 
 /** True for names that say nothing about which lamp it is. */
 export function isVague(name: string): boolean {

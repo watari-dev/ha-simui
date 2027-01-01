@@ -49,6 +49,8 @@ export function EditHome({ model, onDone }: { model: HomeModel; onDone: () => vo
   );
 }
 
+const FEW = 6;
+
 /** The camera and the scenes on Home, in a home with a list of rooms. */
 function OnHome({ model, arrange }: { model: HomeModel; arrange: Arrange }) {
   const source = useHassSource();
@@ -57,6 +59,10 @@ function OnHome({ model, arrange }: { model: HomeModel; arrange: Arrange }) {
   const { homeCameras, homeCamera, homeScenes } = arrange.look;
   const seen = homeCameras !== 'off';
   const chosen = pickScenes(scenes, homeScenes).map((x) => x.id);
+  // A home can have dozens of scenes and scripts. The rooms below are what most people came for.
+  const [all, setAll] = useState(false);
+  const [first] = useState(() => new Set([...chosen, ...scenes.map((x) => x.id).filter((id) => !chosen.includes(id))].slice(0, FEW)));
+  const left = scenes.filter((x) => !first.has(x.id)).length;
   const flip = (id: string) => arrange.setLook({ homeScenes: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] });
   return (
     <>
@@ -73,10 +79,11 @@ function OnHome({ model, arrange }: { model: HomeModel; arrange: Arrange }) {
         <div className="sh-arrcams">
           <b>Scenes on Home</b><span className="sh-arrnote">{chosen.length} of {SCENES_ON_HOME}</span>
           <div className="sh-arrchips" role="group" aria-label="Scenes on Home">
-            {scenes.map((x) => {
+            {scenes.filter((x) => all || first.has(x.id) || chosen.includes(x.id)).map((x) => {
               const on = chosen.includes(x.id);
               return <button key={x.id} type="button" className="sh-pill" aria-pressed={on} disabled={!on && chosen.length >= SCENES_ON_HOME} onClick={() => flip(x.id)}>{x.name}</button>;
             })}
+            {left > 0 && <button type="button" className="sh-quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `${left} more`}</button>}
           </div>
         </div>
       )}

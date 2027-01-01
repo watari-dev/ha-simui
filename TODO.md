@@ -3,7 +3,7 @@
 Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. How things work now is in
 [docs/](docs/README.md).
 
-**Status (1 January 2027):** 0.8.0 is the latest version.
+**Status (1 January 2027):** 0.8.1 is the latest version.
 
 ## Redesign
 
@@ -28,7 +28,7 @@ Open work only. `[~]` partly done, `[ ]` to do. Delete a line when it is done. H
 
 - [ ] **More than one dashboard or named view**, with a quiet switcher in the top bar and
       a default. Decide the shape first: `{ dashboards: [...] }`, or one dashboard with named views?
-- [~] **Missing widgets**: text and date-time helpers, calendar, markdown, picture-glance.
+- [~] **Missing widgets**: markdown, picture-glance. (Dates, calendars, to-do lists, timers and counters have a sheet.)
 - [ ] **Settings / options flow** and one reset for the whole layout. (Reset per surface exists.)
 - [~] **Accessibility**: contrast check and a full screen-reader pass.
 

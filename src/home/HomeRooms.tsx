@@ -1,6 +1,6 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAggregate } from '../hass/context';
-import { watched, type HomeFloor, type HomeModel, type HomeRoom, type Line } from './model';
+import { OTHER, watched, type HomeFloor, type HomeModel, type HomeRoom, type Line } from './model';
 import { landing } from '../dashboard/navigation';
 import { Turn } from '../components/Turn';
 import { aboveFold, cardHeight, toColumns } from './pack';
@@ -93,10 +93,10 @@ export const HomeRooms = memo(function HomeRooms({ model, tab, only, quiet, onOp
       ))}
       {gone.length > 0 && (
         <p className="sh-quiet">
-          Offline in {gone.map((r, i) => <Fragment key={r.id}>{i > 0 && ', '}<button type="button" onClick={() => onOpen(r.id)}>{r.name}</button></Fragment>)}
+          {gone.length === 1 && gone[0].id === OTHER ? '' : 'Offline in '}{gone.map((r, i) => <Fragment key={r.id}>{i > 0 && ', '}<button type="button" onClick={() => onOpen(r.id)}>{r.id !== OTHER ? r.name : gone.length === 1 ? 'Show what is offline' : 'no room'}</button></Fragment>)}
         </p>
       )}
-      {!floors.length && !gone.length && !quiet && <Empty>{tab ? 'Nothing here right now.' : 'No rooms to show. Use More, then Arrange Home, to bring some back.'}</Empty>}
+      {!floors.length && !gone.length && !quiet && <Empty>{tab ? 'Nothing here right now.' : model.floors.some((f) => f.rooms.some((r) => r.hidden)) ? 'No rooms to show. Use More, then Arrange Home, to bring some back.' : 'Nothing to show yet. Lights, locks and other devices you add to Home Assistant appear here by themselves.'}</Empty>}
     </div>
   );
 });

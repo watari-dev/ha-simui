@@ -21,13 +21,21 @@ export function useAllOff(lines: Line[]) {
     return () => window.clearTimeout(t);
   }, [was]);
 
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!failed) return;
+    const t = window.setTimeout(() => setFailed(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [failed]);
+  // "Undo" stands for something that was done, so it goes when Home Assistant did not do it.
   const send = (service: string, id: string[], data?: Record<string, unknown>) =>
-    void Promise.resolve(call('light', service, data, { entity_id: id })).catch(() => {});
+    void Promise.resolve(call('light', service, data, { entity_id: id })).catch(() => { setWas(null); setFailed(true); });
   const off = () => {
     const states = source.getStates();
     const lamps = litLamps(lines, states);
     if (!lamps.length) return;
     remember(ids, states);
+    setFailed(false);
     setWas(lamps.map((id) => ({ id, brightness: Number(states[id].attributes.brightness) || undefined })));
     send('turn_off', lamps);
   };
@@ -38,12 +46,12 @@ export function useAllOff(lines: Line[]) {
     for (const [brightness, id] of alike) send('turn_on', id, brightness ? { brightness } : undefined);
     setWas(null);
   };
-  return { any, off, undo, canUndo: !!was };
+  return { any, off, undo, canUndo: !!was, failed };
 }
 
 /** "All off", and for a few seconds after it "Undo". Nothing when it is dark already. */
 export function AllOff({ lines, label = 'All off' }: { lines: Line[]; label?: string }) {
-  const { any, off, undo, canUndo } = useAllOff(lines);
+  const { any, off, undo, canUndo, failed } = useAllOff(lines);
   if (canUndo) return <button type="button" className="sh-act" onClick={undo}><Undo2 size={14} aria-hidden />Undo</button>;
-  return any ? <button type="button" className="sh-act" aria-label={label === 'All off' ? 'Turn all lights off' : label} onClick={off}><Power size={14} aria-hidden />{label}</button> : null;
+  return any ? <button type="button" className="sh-act" aria-label={label === 'All off' ? 'Turn all lights off' : label} onClick={off}><Power size={14} aria-hidden />{failed ? 'Did not work' : label}</button> : null;
 }

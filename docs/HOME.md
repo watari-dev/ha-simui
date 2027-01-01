@@ -50,7 +50,8 @@ again from the device registry. Rows, sheets and cards all ask it (`kinFor`).
 
 - The list and the tiles keep Home Assistant's floors and the owner's order. **What is on never moves a room.**
 - Places with nothing to press (a cupboard with a thermometer) and devices in no room wait behind "3 more places" at the end of the list.
-- `Find.tsx` finds rooms, pages, devices, scenes, scripts and helpers (`search.ts` has the rules), also by maker or by a word like "aircon". `/` goes to it from any page, except on a wall
+- `Find.tsx` finds rooms, pages, devices, scenes, scripts and helpers (`search.ts` has the rules), and a room's main readings. Also by
+  maker, by a word like "aircon", by kind ("kitchen light" is every light there), and pages by what is on them ("battery", "wifi"). `/` goes to it from any page, except on a wall
   tablet.
 - `navigation.ts` keeps the place in the address. A sheet, More, Find and editing are each one step, so Back
   closes them. Home comes back at the height it was left.
@@ -113,7 +114,8 @@ laptop, and near 8 ms on a processor four times slower.
 ## What people can change
 
 - **More → Arrange Home**: move rooms, hide a room or a device. Right-click or hold a device to hide it too.
-- **More → Arrange Home**, at its top: which camera is on Home, if any, and up to four scenes. In a small home the cameras are in one
+- **More → Arrange Home**, at its top: which camera is on Home, if any, and up to four scenes. Six are listed, the rest
+  are behind "N more". In a small home the cameras are in one
   row, in their rooms, or off ([CAMERAS.md](CAMERAS.md)).
 - **More → Arrange this room**, on a room's page.
 - **More → Add your own cards**: cards from the editor, shown at the bottom of Home ([EDITOR.md](EDITOR.md)).

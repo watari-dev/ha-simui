@@ -12,6 +12,7 @@ import { useArrange } from '../home/useArrange';
 import { useHomeModel } from '../home/useHomeModel';
 import type { HomeRoom } from '../home/model';
 import '../home/home.css';
+import { OwnPage } from './OwnPage';
 import { usePageTabs } from './pageTabs';
 import { useDashboard } from './store';
 import { useEditableSurface } from './useEditableSurface';
@@ -72,6 +73,7 @@ function RoomCards({ room }: { room: ArrangedRoom }) {
       <div className="sh">
         <div className="sh-in">
           <Header model={model} title={name} say={say} back tabs={tabs} tab={null} more={more} />
+          {room.custom && <OwnPage blocks={blocks} onReset={() => patchRoom(room.id, { custom: false })} />}
           {blocks.length > 0 ? <BlockGrid blocks={blocks} /> : <p className="sh-empty">Nothing in {name} yet.</p>}
         </div>
       </div>

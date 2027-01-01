@@ -7,6 +7,33 @@ All notable changes to simUI are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.8.1] - 2027-01-01
+
+Every page, control and device type was opened and pressed, on a computer, a tablet and a phone.
+
+### Added
+- Details for dates and times, calendars (the next seven days), to-do lists (tick off, add), timers and counters.
+- Find knows a room's temperature and other readings, every light when you type "kitchen light", and pages by what is on them,
+  like "battery" or "wifi".
+- An old address, or a page that is gone, opens Home.
+- A room you arranged by hand can go back to the automatic page.
+
+### Changed
+- System starts with what is wrong, and shows each machine once, with short names.
+- Sensors is sorted by kind, so the same thing in every room is side by side. It is less than half as long on a phone.
+- Arrange Home shows six scenes, and the rest when you ask.
+
+### Fixed
+- A room could fall back to the old page with cards after you added new devices to it.
+- Raising the volume of a muted player left it muted.
+- An empty password box could be saved over the password.
+- "Undo" could show after "All off" when Home Assistant had not done it.
+- The Security page could miss that an alarm sensor had gone off while it was open.
+- Steppers lost the decimals of small steps.
+- A sensor that is offline now says so on its room's page, and a stuck one says to check it.
+- Words: times read as times, "Animal detected" says Yes or No, a lot of free disk is no longer red, and homes without rooms or
+  devices get sentences that fit.
+
 ## [0.8.0] - 2027-01-01
 
 Every control was checked against what Home Assistant really does with it. Less on every page, too.

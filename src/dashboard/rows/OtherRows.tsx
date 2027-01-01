@@ -8,7 +8,7 @@ import { Rail } from '../../home/Rail';
 import { Disc, Row, Toggle } from '../../home/Row';
 import { useLineCall } from '../../home/useLine';
 import type { HassEntity } from '../../types';
-import { clamp, domainOf, formatNumber, prettyState, relativeTime, supportsFeature } from '../../util';
+import { clamp, domainOf, formatNumber, prettyState, relativeTime, stepText, supportsFeature } from '../../util';
 import { Pick, Stepper, SureButton } from './controls';
 
 export interface RowProps { line: Line; e: HassEntity }
@@ -84,13 +84,13 @@ export function NumberRow({ line, e }: RowProps) {
   // The slider knows 0 to 100, so it only fits a range with few enough steps.
   const slides = a.mode !== 'box' && max > min && (max - min) / step <= 100;
   const at = (p: number) => clamp(Number((min + Math.round(((max - min) * p) / 100 / step) * step).toFixed(4)), min, max);
-  const text = (p: number) => `${formatNumber(at(p))}${unit}`;
+  const text = (p: number) => `${stepText(at(p), step)}${unit}`;
   return (
     <Row
       line={line}
       className={slides ? 'is-lit is-plain' : ''}
       lead={<Disc on={false} label=""><Zap {...ICON} /></Disc>}
-      state={live === null ? `${formatNumber(value)}${unit}` : text(live)}
+      state={live === null ? `${stepText(value, step)}${unit}` : text(live)}
       control={slides
         ? <Rail value={((value - min) / (max - min)) * 100} label={line.name} text={text} atEnd onLive={setLive} onSet={(p) => set(at(p))} />
         : <Stepper name={line.name} value={value} step={step} min={min} max={max} onSet={set} />}
@@ -191,7 +191,7 @@ export function VolumeRow({ line, e }: RowProps) {
       className={`is-plain ${shown > 0 ? 'is-lit' : ''}`}
       lead={<Disc on={shown > 0} label={`${line.name} ${mute ? 'sound on' : 'mute'}`} onToggle={() => call('media_player', 'volume_mute', { is_volume_muted: !mute })}>{mute ? <VolumeX {...ICON} /> : <Volume2 {...ICON} />}</Disc>}
       state={mute ? 'Muted' : has ? `Volume ${percent(shown).toLowerCase()}` : prettyState(e.state)}
-      control={has ? <Rail value={v} label={`${line.name} volume`} text={percent} onLive={setLive} onSet={(p) => call('media_player', 'volume_set', { volume_level: p / 100 })} /> : null}
+      control={has ? <Rail value={v} label={`${line.name} volume`} text={percent} onLive={setLive} onSet={(p) => { if (mute && p > 0) void call('media_player', 'volume_mute', { is_volume_muted: false }); call('media_player', 'volume_set', { volume_level: p / 100 }); }} /> : null}
     />
   );
 }

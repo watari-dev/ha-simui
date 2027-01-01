@@ -58,3 +58,9 @@
 .sh-arrmore small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .sh-arrmore svg { flex: none; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sh-arropen svg { transition: none; } }
+
+/* On a phone the name of the camera gets a line of its own. */
+@media (max-width: 520px) {
+  .sh-arrcams .simui-fsel-wrap { order: 3; flex: 1 0 100%; }
+  .sh-arrcams .simui-fsel { width: 100%; max-width: none; }
+}

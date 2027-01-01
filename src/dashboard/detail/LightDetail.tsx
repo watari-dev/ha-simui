@@ -13,6 +13,9 @@ const OMIT = [
   'rgbw_color', 'rgbww_color', 'xy_color', 'supported_color_modes', 'color_mode', 'effect', 'effect_list',
 ];
 
+/** What lamps call "no effect", when they have a word for it. */
+const NO_EFFECT = /^(none|off|no effect)$/i;
+
 /** `ids`: the lamps behind one line. `lit` says how many of them are on. */
 export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; lit?: string }) {
   const { act, problem } = useAct(ids ?? e.entity_id);
@@ -89,9 +92,9 @@ export function LightDetail({ e, ids, lit }: { e: HassEntity; ids?: string[]; li
         <Line name="Effect">
           <Choice
             label="Effect"
-            value={effect && effect.toLowerCase() !== 'none' && effect !== 'off' ? effect : undefined}
+            value={effect && !NO_EFFECT.test(effect) ? effect : effects.find((v) => NO_EFFECT.test(v))}
             placeholder="None"
-            options={effects.map((v) => ({ value: v, label: prettyState(v) }))}
+            options={effects.map((v) => ({ value: v, label: NO_EFFECT.test(v) ? 'None' : prettyState(v) }))}
             onPick={(v) => act('light.turn_on', { effect: v })}
           />
         </Line>

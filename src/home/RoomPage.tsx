@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useAggregate, useEntity } from '../hass/context';
+import { useAggregate, useEntity, useHassSource } from '../hass/context';
 import { RoomCameras } from '../camera';
 import { usePageTabs } from '../dashboard/pageTabs';
 import { useDashboard } from '../dashboard/store';
@@ -13,7 +13,7 @@ import { Turn } from '../components/Turn';
 import { useLineActions } from './HomePage';
 import { Empty, useColumns } from './HomeRooms';
 import { OTHER, watched, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
-import { withoutRoom } from './names';
+import { capital, withoutRoom } from './names';
 import { lightsOf, roomSay } from './now';
 import { LineRow } from './rows';
 import { isBlank, markOf } from './status';
@@ -52,6 +52,9 @@ function Page({ model, room: r }: { model: HomeModel; room: HomeRoom }) {
   const off = r.lines.filter((l) => r.hiddenLines.includes(l.key)).length;
   // Hubs, bridges and the sockets behind them: one line at the end, except where they are all there is.
   const wires = useMemo(() => (shown.every((l) => l.quiet) ? [] : shown.filter((l) => l.quiet && l.kind === 'switch')), [shown]);
+  // An alarm box and a bridge have switches too, and those are no sockets.
+  const source = useHassSource();
+  const sockets = wires.every((l) => l.ids.every((id) => /outlet|socket|plug|gpo|power ?point/i.test(`${id} ${source.getStates()[id]?.attributes.device_class ?? ''}`)));
   const ids = useMemo(() => [...r.lines.flatMap(watched), ...r.temperatures], [r]);
   const say = useAggregate((s) => roomSay(r, s), ids);
   const lights = useMemo(() => lightsOf(r), [r]);
@@ -76,10 +79,10 @@ function Page({ model, room: r }: { model: HomeModel; room: HomeRoom }) {
   if (r.sensors.length || wires.length) {
     const some = all ? [...r.sensors, ...(r.spare ?? [])] : r.sensors.slice(0, 4);
     const left = r.sensors.length + (r.spare?.length ?? 0) - some.length;
-    const words = [left > 0 ? `${left} more reading${left === 1 ? '' : 's'}` : '', wires.length ? `${wires.length} socket${wires.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+    const words = [left > 0 ? `${left} more reading${left === 1 ? '' : 's'}` : '', wires.length ? `${wires.length} ${sockets ? 'socket' : 'more switch'}${wires.length === 1 ? '' : sockets ? 's' : 'es'}` : ''].filter(Boolean).join(', ');
     parts.push({ h: 54 + some.length * 44 + (all ? wires.length * 58 : 0), node: (
       <section key="readings" className="sh-room">
-        <h2><b>{r.sensors.length ? 'Readings' : 'Sockets'}</b></h2>
+        <h2><b>{r.sensors.length ? 'Readings' : sockets ? 'Sockets' : 'More switches'}</b></h2>
         <div className="sh-card">
           {some.map((id) => <Reading key={id} id={id} room={r.name} onOpen={() => openSheet(id)} />)}
           {all && wires.map((l) => <LineRow key={l.key} line={l} />)}
@@ -130,17 +133,15 @@ function Section({ title, lines }: { title: string; lines: Line[] }) {
   );
 }
 
-const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 function Reading({ id, room, onOpen }: { id: string; room: string; onOpen: () => void }) {
   const e = useEntity(id);
-  if (!e || isBlank(e)) return null;
+  if (!e) return null;
   const n = Number(e.state);
   const unit = String(e.attributes.unit_of_measurement ?? '');
   return (
     <button type="button" className="sh-reading" onClick={onOpen} title={relativeTime(e.last_changed)}>
-      <span>{upper(withoutRoom(friendly(e), room) || friendly(e))}</span>
-      <b>{stuck(e) ? <small>Check the sensor</small> : Number.isFinite(n) ? formatNumber(n) : prettyState(e.state)}{!stuck(e) && <small>{unit.startsWith('°') || unit === '%' ? unit : ` ${unit}`}</small>}</b>
+      <span>{capital(withoutRoom(friendly(e), room) || friendly(e))}</span>
+      <b>{isBlank(e) ? <small>{e.state === 'unknown' ? 'No report yet' : 'Offline'}</small> : stuck(e) ? <small>Check the sensor</small> : Number.isFinite(n) ? formatNumber(n) : prettyState(e.state)}{!stuck(e) && !isBlank(e) && <small>{unit.startsWith('°') || unit === '%' ? unit : ` ${unit}`}</small>}</b>
       <ChevronRight size={16} aria-hidden />
     </button>
   );

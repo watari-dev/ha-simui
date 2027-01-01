@@ -11,7 +11,7 @@ import { leavesOf } from './curate';
 import { acSay } from './ac';
 import { OTHER, watched, type HomeModel, type HomeRoom, type Line, type LineKind } from './model';
 import { countWord } from './names';
-import { ajar, isBlank, isDead, list, lower, markOf, plainLower, saysWhere } from './status';
+import { ajar, dangerSay, isBlank, isDead, list, lower, markOf, plainLower, saysWhere } from './status';
 import { warmthOf } from './warmth';
 
 export interface Placed { line: Line; room: HomeRoom | null }
@@ -227,6 +227,9 @@ export function tabSay(tab: string, m: HomeModel, s: HassEntities): string {
     return on.length ? `${['Playing', inRooms(namesOf(on))].filter(Boolean).join(' ')}.` : rest('Nothing is playing', { ...x, gone: x.gone === x.all ? x.gone : 0 });
   }
   if (tab === 'security') {
+    // First what cannot wait. An open door is small news when there is water on the floor.
+    const danger = dangerSay(m, s);
+    if (danger) return danger;
     const all = inEvery('lock', 'garage', 'contact').filter((p) => !p.line.quiet);
     const at = all.map((p) => openness(p, s));
     const open = all.filter((_, i) => at[i] < 8).sort((a, b) => openness(a, s) - openness(b, s));

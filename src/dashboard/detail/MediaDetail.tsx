@@ -31,6 +31,11 @@ export function MediaDetail({ e }: { e: HassEntity }) {
   const middle = playing ? (pause ? 'pause' : can(e, FEAT.STOP) ? 'stop' : null) : can(e, FEAT.PLAY) ? 'play' : null;
   const press = (service: string, data?: Record<string, unknown>) => () => void act(`media_player.${service}`, data);
   const flip = (v: boolean) => act(v ? 'media_player.turn_on' : 'media_player.turn_off');
+  // Turning a muted speaker up means that somebody wants to hear it.
+  const loud = (v: number) => {
+    if (muted && v > 0) void act('media_player.volume_mute', { is_volume_muted: false });
+    return act('media_player.volume_set', { volume_level: v / 100 });
+  };
 
   return (
     <Body e={e} problem={problem} more={{ omit: OMIT }}>
@@ -65,7 +70,7 @@ export function MediaDetail({ e }: { e: HassEntity }) {
               label="Volume"
               value={muted ? 0 : volume}
               text={(v) => (muted && v === 0 ? 'Muted' : `${v}%`)}
-              onSet={(v) => act('media_player.volume_set', { volume_level: v / 100 })}
+              onSet={loud}
               lead={can(e, FEAT.MUTE) && (
                 <button type="button" className="sh-rb" aria-label="Mute" aria-pressed={muted} onClick={press('volume_mute', { is_volume_muted: !muted })}>
                   {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}

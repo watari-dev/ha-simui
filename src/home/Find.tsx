@@ -32,6 +32,7 @@ export function Find({ model, pages, input, hint, sheet, children }: {
     setTyped('');
     if (f.kind === 'room') openRoom(f.id);
     else if (f.kind === 'page') openCategory(f.id);
+    else if (f.kind === 'reading') openSheet(f.id);
     else openSheet(f.line.kind === 'energy' ? f.line.ids[0] : sheetId(f.line));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -45,7 +46,7 @@ export function Find({ model, pages, input, hint, sheet, children }: {
       e.preventDefault();
       go(f);
       // A sheet gives the keyboard back to the box when it closes.
-      if (f.kind !== 'device') e.currentTarget.blur();
+      if (f.kind === 'room' || f.kind === 'page') e.currentTarget.blur();
     } else if (e.key === 'Escape' && (typed || !sheet)) {
       e.stopPropagation();
       setTyped('');

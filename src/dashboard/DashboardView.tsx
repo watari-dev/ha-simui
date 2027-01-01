@@ -25,7 +25,7 @@ import { useEntity } from '../hass/context';
 import { lazyPart } from '../lazyPart';
 import { friendly } from '../util';
 import { useAreas } from './areas';
-import { plainName, withoutRoom } from '../home/names';
+import { capital, plainName, withoutRoom } from '../home/names';
 
 const later = {
   room: () => import('./RoomView'), category: () => import('./CategoryView'),
@@ -166,8 +166,11 @@ function PageBody({ route, customising, onCustomise }: { route: Route; customisi
       ? <HomePage tab={route.id} onCustomise={onCustomise} />
       : <CategoryView key={route.id} categoryId={route.id} startEditing={customising === route.id} />;
   }
+  const model = useHomeModel();
   const room = route.kind === 'room' ? config.rooms.find((r) => r.id === route.id) ?? (route.id === OTHER_ROOM.id ? OTHER_ROOM : undefined) : undefined;
-  if (!room) return <HomePage tab={null} onCustomise={onCustomise} />; // Home, or a link to a room that is gone
+  // Made from names before Home Assistant told us the rooms, and nothing leads to it any more.
+  const left = room && !room.areaId && room.id !== OTHER_ROOM.id && model && !model.floors.some((f) => f.rooms.some((r) => r.id === room.id));
+  if (!room || left) return <HomePage tab={null} onCustomise={onCustomise} />; // Home, or a link to a room that is gone
   return room.custom || editor.active ? <RoomView key={room.id} room={room} /> : <RoomPage key={room.id} room={room} />;
 }
 
@@ -181,13 +184,13 @@ function SheetHost({ entityId, onClose }: { entityId: string | null; onClose: ()
   const entity = useEntity(entityId ?? '');
   const areas = useAreas();
   const set = entityId ? parseSet(entityId) : null;
-  // Sensors from all over the home are in no one room.
-  const rooms = new Set((set?.ids ?? (entityId ? [entityId] : [])).map((id) => areas?.[id]?.areaName).filter(Boolean));
+  // Sensors from all over the home are in no one room, and a room that was guessed from a name is no place to send anybody.
+  const rooms = new Set((set?.ids ?? (entityId ? [entityId] : [])).map((id) => { const a = areas?.[id]; return a?.areaId.startsWith('heuristic:') ? undefined : a?.areaName; }).filter(Boolean));
   const room = rooms.size === 1 ? [...rooms][0] : undefined;
   const full = entityId ? set?.name ?? (entity ? friendly(entity) : entityId) : undefined;
   const short = full && room ? withoutRoom(full, room) || full : full;
   // The same name as on the line that opened it.
-  const title = short && entity ? (entityId!.startsWith('lock.') ? short.replace(/(?<=.)\s+lock$/i, '') : plainName(short, entity.attributes.device_class)) : short;
+  const title = short && entity?.entity_id.startsWith('weather.') && !/weather|forecast/i.test(short) ? 'Weather' : short && entity ? (entityId!.startsWith('lock.') ? short.replace(/(?<=.)\s+lock$/i, '') : capital(plainName(short, entity.attributes.device_class))) : short;
   // By presence, not by state: the picture changes its token every few minutes.
   const there = entityId?.startsWith('camera.') && !!entity;
   const camera = useMemo(() => (there && entity ? cameras?.find((c) => c.id === entityId) ?? loneCamera(entity) : null), [cameras, entityId, there]); // eslint-disable-line react-hooks/exhaustive-deps

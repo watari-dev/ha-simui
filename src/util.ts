@@ -21,6 +21,12 @@ export function formatNumber(n: number): string {
   return s === '-0' ? '0' : s;
 }
 
+/** The value of something that moves in steps: a step of 0.01 needs two digits, or a press seems to do nothing. */
+export function stepText(n: number, step: number): string {
+  const digits = Math.min(4, (String(step).split('.')[1] ?? '').length);
+  return digits > 1 || (digits && Math.abs(n) >= 100) ? n.toFixed(digits) : formatNumber(n);
+}
+
 export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }

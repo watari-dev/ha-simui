@@ -1,7 +1,7 @@
 import type { HassEntity } from '../../types';
 import { SensorGraph } from '../../graphs/SensorGraph';
 import '../../graphs/graphs.css';
-import { friendly } from '../../util';
+import { friendly, stuck } from '../../util';
 import { Body, Headline } from './parts';
 import { HistoryPane } from './HistoryPane';
 import { DoorScene } from './scenes';
@@ -14,11 +14,12 @@ export function SensorDetail({ e }: { e: HassEntity }) {
   const n = e.state.trim() === '' ? NaN : Number(e.state);
   const numeric = Number.isFinite(n);
   const day = /^(timestamp|date)$/.test(kind) ? dateWords(e.state) : null;
-  const words = numeric ? withUnit(reading(n), unit)
+  const top = stuck(e);
+  const words = top ? 'Check the sensor' : numeric ? withUnit(reading(n), unit)
     : day ?? undefined;
   return (
     <Body e={e} more={{ omit: ['unit_of_measurement', 'options', 'last_reset'], noHistory: true, noChanges: numeric || !!day }}>
-      <Headline e={e} words={words} sub={words ? null : undefined} />
+      <Headline e={e} words={words} sub={top ? `It says ${withUnit(reading(n), unit)}, the most it can show. Dust in the opening can do that.` : words ? null : undefined} />
       {numeric && <SensorGraph e={e} />}
     </Body>
   );

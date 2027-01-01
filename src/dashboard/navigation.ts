@@ -9,10 +9,15 @@ export type Route =
   | { kind: 'room'; id: string }
   | { kind: 'category'; id: string };
 
+const PAGES = ['lights', 'climate', 'blinds', 'media', 'security', 'power', 'switches', 'sensors', 'scenes', 'server'];
+/** What a page is called on screen, or was called once, in an address typed by hand or on a card. */
+const ALSO: Record<string, string> = { energy: 'power', system: 'server', covers: 'blinds', fans: 'climate', cameras: 'security' };
+
 /** `category/lights`, `room/<id>`, `home`. */
 function parseRoute(path: string): Route {
   const [kind, id] = path.replace(/^\/+/, '').split('/');
-  if (kind === 'category' && id) return { kind: 'category', id };
+  const page = ALSO[id] ?? id;
+  if (kind === 'category' && PAGES.includes(page)) return { kind: 'category', id: page };
   if (kind === 'room' && id) return { kind: 'room', id };
   return { kind: 'home' };
 }

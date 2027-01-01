@@ -55,11 +55,18 @@ export function dateWords(state: string): string | null {
   return Number.isFinite(t) ? new Date(t).toLocaleString([], m?.[1] ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }) : null;
 }
 
+/** "07:30:00" as this person's clock writes it. */
+export function timeWords(state: string): string | undefined {
+  const m = /^(\d\d):(\d\d)(:\d\d)?$/.exec(state);
+  return m ? new Date(2000, 0, 1, Number(m[1]), Number(m[2])).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : undefined;
+}
+
 /** One state of a device in words. `state` may be an old one, from its history. */
 export function stateWords(e: HassEntity, state: string = e.state): string {
   if (e.attributes.mode === 'password') return 'Hidden';
   if (state === 'unavailable') return 'Offline';
-  if (state === 'unknown') return 'Not known yet';
+  // These hold the last time they were used.
+  if (state === 'unknown') return /^(event|notify|conversation|tts|stt|wake_word)\./.test(e.entity_id) ? 'Not used yet' : 'Not known yet';
   const kind = String(e.attributes.device_class ?? '');
   switch (domainOf(e.entity_id)) {
     case 'lock': return LOCK[state] ?? prettyState(state);
@@ -73,6 +80,8 @@ export function stateWords(e: HassEntity, state: string = e.state): string {
     case 'person': case 'device_tracker': return state === 'not_home' ? 'Away' : prettyState(state);
     case 'update': return state === 'on' ? 'Update ready' : 'Up to date';
     case 'script': return state === 'on' ? 'Running' : 'Ready';
+    case 'zone': { const n = Number(state); return n === 0 ? 'Nobody here' : n === 1 ? 'One person here' : Number.isFinite(n) ? `${n} people here` : prettyState(state); }
+    case 'time': return timeWords(state) ?? prettyState(state);
     case 'siren': return state === 'on' ? 'Sounding' : 'Off';
     default: return dateWords(state) ?? prettyState(state);
   }

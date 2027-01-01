@@ -110,8 +110,13 @@ function untouched(room: Room, now: Room | undefined): boolean {
     const has = new Set(now.blocks.flatMap((b) => b.entityIds));
     // The same blocks in the same order, once devices that came or went are left out…
     if (shape(room, has) !== shape(now, had)) return false;
-    // …and not many taken out by hand: a removed device is still in the home.
-    return !had.size || [...has].filter((id) => !had.has(id)).length <= has.size / 4;
+    // …and not many taken out by hand: a removed device is still in the home. Sensors say nothing
+    // here: one new wall switch brings five of them, and which ones are shown has changed over time.
+    const isSensor = (id: string) => /^(binary_)?sensor\./.test(id);
+    const devices = [...has].filter((id) => !isSensor(id));
+    if (has.size - devices.length > 4 && ![...has].some((id) => isSensor(id) && had.has(id))) return false; // the whole card
+    const missing = (ids: Iterable<string>) => [...ids].filter((id) => !had.has(id)).length;
+    return !had.size || missing(has) <= has.size / 4 || missing(devices) <= Math.max(1, devices.length / 4);
   }
   if (room.areaId) return false; // nothing to compare it with
   return room.blocks.every((b) => {

@@ -1,7 +1,7 @@
 // What a sensor says, in words a person would use, and how much it matters.
 
 import type { HassEntities, HassEntity } from '../../types';
-import { clamp, domainOf, formatNumber, prettyState } from '../../util';
+import { clamp, domainOf, formatNumber, prettyState, stuck } from '../../util';
 import { isWayIn } from './guard';
 
 /** [on, off] for each kind of on/off sensor. */
@@ -64,7 +64,7 @@ function when(iso: string): string {
   return n < 1 ? 'Now' : mins > 0 ? `In ${long}` : `${long} ago`;
 }
 
-/** A value and its unit, ready to show: 1850 W reads "1.9 kW". */
+/** A value and its unit, ready to show: 1850 W reads "1.9 kW", and 17992 GB "18 TB". */
 export function reading(e: HassEntity): { value: string; unit: string } {
   const dc = String(e.attributes.device_class ?? '');
   if (e.attributes.mode === 'password') return { value: 'Hidden', unit: '' };
@@ -72,13 +72,21 @@ export function reading(e: HassEntity): { value: string; unit: string } {
   if (e.state === 'unavailable') return { value: 'Offline', unit: '' };
   if (domainOf(e.entity_id) === 'binary_sensor') {
     const w = WORDS[dc];
-    return { value: w ? w[e.state === 'on' ? 0 : 1] : prettyState(e.state), unit: '' };
+    // "Animal detected: Off" is an odd way to say no.
+    const asks = !w && /\b(detected|healthy|enabled|active|online|available|ready|is \w+)$/i.test(String(e.attributes.friendly_name ?? ''));
+    return { value: w ? w[e.state === 'on' ? 0 : 1] : asks ? (e.state === 'on' ? 'Yes' : 'No') : prettyState(e.state), unit: '' };
   }
-  if (dc === 'timestamp') return { value: when(e.state), unit: '' };
+  // Some integrations write a time and do not say that it is one.
+  if (dc === 'timestamp' || /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(e.state)) {
+    const said = when(e.state);
+    return { value: /up ?time/i.test(`${e.entity_id} ${e.attributes.friendly_name ?? ''}`) ? said.replace(/ ago$/, '') : said, unit: '' };
+  }
+  if (stuck(e)) return { value: 'Check the sensor', unit: '' };
   if (!isNumber(e)) return { value: prettyState(e.state), unit: '' };
   let n = Number(e.state);
   let unit = String(e.attributes.unit_of_measurement ?? '');
   if (unit === 'W' && Math.abs(n) >= 1000) { n /= 1000; unit = 'kW'; }
+  if (unit === 'GB' && Math.abs(n) >= 1000) { n /= 1000; unit = 'TB'; }
   const small = Math.abs(n) > 0 && Math.abs(n) < 1;
   return { value: small ? String(Number(n.toFixed(2))) : Math.abs(n) >= 1000 ? Math.round(n).toLocaleString() : formatNumber(n), unit: unit.startsWith('°') || unit === '%' || !unit ? unit : ` ${unit}` };
 }
@@ -86,6 +94,8 @@ export function reading(e: HassEntity): { value: string; unit: string } {
 /** How full something is, for processors, memory and disks. */
 export function fullness(e: HassEntity): number | null {
   if (e.attributes.unit_of_measurement !== '%' || e.attributes.device_class || !isNumber(e)) return null;
-  return /cpu|processor|memory|\bram\b|disk|storage|pool|used|usage|load/i.test(`${e.entity_id} ${e.attributes.friendly_name ?? ''}`)
+  const name = `${e.entity_id} ${e.attributes.friendly_name ?? ''}`;
+  if (/\b(free|available|remaining|left|idle)\b/i.test(name.replace(/_/g, ' '))) return null; // a lot of it is good news
+  return /cpu|processor|memory|\bram\b|disk|storage|pool|used|usage|load/i.test(name)
     ? clamp(Number(e.state), 0, 100) : null;
 }

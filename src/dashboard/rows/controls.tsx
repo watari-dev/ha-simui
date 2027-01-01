@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { clamp, formatNumber, prettyState } from '../../util';
+import { clamp, prettyState, stepText } from '../../util';
 
 const HOLD_ON = 350;
 
@@ -51,7 +51,7 @@ export function Stepper({ name, value, step, min, max, unit = '', onSet }: {
   return (
     <div className="sh-step">
       <button type="button" aria-label={`${name} down`} onClick={() => nudge(-step)}>−</button>
-      <b>{formatNumber(v)}{unit}</b>
+      <b>{stepText(v, step)}{unit}</b>
       <button type="button" aria-label={`${name} up`} onClick={() => nudge(step)}>+</button>
     </div>
   );

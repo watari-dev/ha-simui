@@ -15,7 +15,7 @@ import { useFrame } from './frameContext';
 import { Glance } from './Glance';
 import { Header } from './Header';
 import { HomeActionsProvider, sheetId, type HomeActions } from './homeContext';
-import { HomeRooms, HouseStrip, useColumns } from './HomeRooms';
+import { Empty, HomeRooms, HouseStrip, useColumns } from './HomeRooms';
 import { LineMenu, type MenuAt } from './LineMenu';
 import { LowBattery } from './LowBattery';
 import { folded, isSmall, lightsOf, tabSay } from './now';
@@ -180,7 +180,7 @@ function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; o
   const only = floors.some((f) => f.id === floor) ? floor : null;
   // The sentence and "All off" are about what is on the page: one floor, when one is chosen.
   const part = useMemo<HomeModel>(() => (only ? { ...model, house: [], floors: model.floors.filter((f) => f.id === only) } : model), [model, only]);
-  const say = useAggregate((s) => tabSay(tab, part, s), useMemo(() => [...part.house, ...part.floors.flatMap((f) => [...f.climate, ...f.rooms.flatMap((r) => r.lines)])].flatMap(watched), [part]));
+  const say = useAggregate((s) => tabSay(tab, part, s), useMemo(() => [...part.house, ...part.floors.flatMap((f) => [...f.climate, ...f.rooms.flatMap((r) => r.lines)])].flatMap(watched).concat(tab === 'security' ? [...part.watch.smoke, ...part.watch.heard, ...part.watch.alarms, ...part.watch.water] : []), [part, tab]));
   // What the page is not about waits at its end.
   const [every, setEvery] = useState(false);
   const away = useMemo(() => model.floors.filter((f) => !only || f.id === only).flatMap((f) => f.rooms).filter((r) => !r.aside).flatMap((r) => r.lines.filter((l) => folded(tab, l))).length, [model, tab, only]);
@@ -190,6 +190,8 @@ function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; o
     const rooms = only && new Set(model.floors.find((f) => f.id === only)?.rooms.map((r) => r.id));
     return rooms ? model.cameras.filter((c) => c.roomId && rooms.has(c.roomId)) : model.cameras;
   }, [model, only]);
+  const nothing = tab === 'security' && !house.length && !cameras.length && !part.watch.smoke.length && !part.watch.heard.length && !part.watch.water.length
+    && !part.floors.some((f) => f.rooms.some((r) => r.lines.some((l) => l.kind === 'lock' || l.kind === 'garage' || l.kind === 'contact')));
 
   return (
     <div className="sh">
@@ -205,6 +207,7 @@ function TabPage({ model, tab, onCustomise }: { model: HomeModel; tab: string; o
           {tab === 'security' && !only ? <HouseStrip lines={house} tab={tab}><SafetyRows model={model} states={source.getStates} /></HouseStrip>
             : house.length > 0 && <HouseStrip lines={house} tab={tab} />}
           {tab === 'security' && <SecurityDoors model={part} />}
+          {nothing && <Empty>No locks, alarm, door sensors or cameras yet. Add one in Home Assistant and it shows here.</Empty>}
           {tab === 'security' && <CameraWall cameras={cameras} onOpen={openSheet} onMenu={cameraMenu(model, onMenu)} />}
           {tab !== 'security' && <HomeRooms model={near} tab={tab} only={only} quiet={house.length > 0} onOpen={openRoom} onMenu={onMenu} />}
           {away > 0 && (

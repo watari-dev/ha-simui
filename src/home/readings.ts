@@ -16,14 +16,15 @@ export const ofRoom = (e: HassEntity, room: string): number => {
 };
 
 /** `sensors`: the best of each kind. `spare`: the same things measured again, by a fan or a plug. */
-export function readingsOf(entities: HassEntity[], room: string, chosen: (string | null | undefined)[]): { sensors: string[]; spare: string[] } {
+export function readingsOf(entities: HassEntity[], room: string, chosen: (string | null | undefined)[]): { sensors: string[]; spare: string[]; measures: string[] } {
   const found = entities.filter((e) => domainOf(e.entity_id) === 'sensor' && KINDS.includes(String(e.attributes.device_class)) && !/device_temp/.test(e.entity_id));
-  const [sensors, spare]: string[][] = [[], []];
+  const [sensors, spare, measures]: string[][] = [[], [], []];
   for (const kind of KINDS) {
     const of = found.filter((e) => e.attributes.device_class === kind)
       .sort((a, b) => Number(chosen.includes(b.entity_id)) - Number(chosen.includes(a.entity_id)) || ofRoom(a, room) - ofRoom(b, room) || byText(friendly(a), friendly(b)));
+    if (of.length) measures.push(kind);
     of.forEach((e, i) => (i ? spare : sensors).push(e.entity_id));
   }
   spare.push(...entities.filter((e) => e.attributes.device_class === 'pm10').map((e) => e.entity_id));
-  return { sensors, spare };
+  return { sensors, spare, measures };
 }

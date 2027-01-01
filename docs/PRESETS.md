@@ -19,16 +19,16 @@ builder is what it does now.
 | **Home** | what needs attention → doors, a camera, scenes → lights by room, climate, sound ([HOME.md](HOME.md)) | every room as a card |
 | **Lights, Climate, Blinds, Media, Security, Switches** | Home's own lines for that kind of device, by floor and room | rooms without any are left out |
 | **Energy** (`power.ts`) | how power flows now → what uses the most now → made and used, today or this week → where it came from → what used the most today | no solar: one big number and one line. No meters per circuit: no lists |
-| **Sensors** (`sensors.ts`) | what needs a look → one card per room, six readings, then "N more" | one card |
+| **Sensors** (`sensors.ts`) | what needs a look → one card per kind (temperature, humidity, air, water and smoke, doors, motion, power), each room once, then "N more" | only the kinds it finds |
 | **Scenes** (`scenes.ts`) | scenes and scripts, one tap to run | says how to make one |
-| **System** (`server.ts`) | what is down → updates → servers → virtual machines → containers → storage → backups | only the parts it finds |
+| **System** (`server.ts`) | what needs a look → updates → one card per machine → virtual machines → containers → services → storage → backups → network | only the parts it finds |
 
 Lights, Climate, Media and Security also have a version made of blocks. It is used only after someone picks **More →
 Customise this page**. From then on the page is their own copy, until they go back to the ready-made one.
 
 **System** works for any home with a server. Proxmox, Docker and TrueNAS share no device class, so it reads names, and
 puts every device in one group only. Stopping or starting something takes two taps. It uses our own controls only: no
-embedded pages.
+embedded pages. A machine that two integrations tell about is one card (`sameMachine`), with each fact once (`vitals`).
 
 ## Ready-made pages in the editor
 

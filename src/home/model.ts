@@ -57,6 +57,8 @@ export interface HomeRoom {
   temperatures: string[];
   /** For the room page: the best reading of each kind, and the ones that say the same again. */
   sensors: string[];
+  /** What each of `sensors` measures, for the find box. */
+  measures?: string[];
   spare?: string[];
   hidden: boolean;
   hiddenLines: string[];

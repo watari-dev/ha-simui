@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
-import { clamp, formatNumber } from '../util';
+import { clamp, stepText } from '../util';
 import { usePending, useTarget } from './useAct';
 
 // Small controls shared by sheets, cards and the right-click menu. Each one shows the wish at
@@ -70,7 +70,7 @@ export function Stepper({ label, value, min, max, step, unit = '°', less = 'Low
   return (
     <div className="sh-step" role="group" aria-label={label}>
       <button type="button" aria-label={`${less}: ${label}`} disabled={shown <= min} onClick={() => by(-step)}><Minus size={16} /></button>
-      <b aria-live="polite">{formatNumber(shown)}{unit}</b>
+      <b aria-live="polite">{stepText(shown, step)}{unit}</b>
       <button type="button" aria-label={`${more}: ${label}`} disabled={shown >= max} onClick={() => by(step)}><Plus size={16} /></button>
     </div>
   );
